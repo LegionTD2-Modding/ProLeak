@@ -48,7 +48,7 @@ def setup(game):
     game.lanes[5].bot(modes.bots.basic())
 ");
         var s = Seats(id, "solo")!;
-        Assert.Equal((1, 0, 0, 0), (s.RedHuman, s.RedOpen, s.BlueHuman, s.BlueOpen));
+        Assert.Equal((1, 0, 0, 0), (s.WestHuman, s.WestOpen, s.EastHuman, s.EastOpen));
         Assert.Equal((1, 1), (s.Min, s.Max));
     }
 
@@ -65,7 +65,7 @@ def setup(game):
         game.lanes[slot].bot(modes.bots.basic())
 ");
         var s = Seats(id, "crew")!;
-        Assert.Equal((1, 3, 0, 0), (s.RedHuman, s.RedOpen, s.BlueHuman, s.BlueOpen));
+        Assert.Equal((1, 3, 0, 0), (s.WestHuman, s.WestOpen, s.EastHuman, s.EastOpen));
         Assert.Equal((1, 4), (s.Min, s.Max));
     }
 
@@ -79,7 +79,7 @@ def setup(game):
         game.lanes[slot].open(modes.bots.basic())
 ");
         var s = Seats(id, "open")!;
-        Assert.Equal((0, 2, 0, 2), (s.RedHuman, s.RedOpen, s.BlueHuman, s.BlueOpen));
+        Assert.Equal((0, 2, 0, 2), (s.WestHuman, s.WestOpen, s.EastHuman, s.EastOpen));
         Assert.Equal((1, 4), (s.Min, s.Max));
     }
 
@@ -125,8 +125,8 @@ def setup(game):
 ");
         var two = new LobbyView(9000, 1, LobbyRole.Leader, InvitePolicy.Leader, new[]
         {
-            new LobbyMember(1, "Lea", "LLLLLLLLLLLLLLLL", Team.None, MemberState.Menu, Array.Empty<PluginHeld>(), true, "0.7.0", true),
-            new LobbyMember(2, "Ann", "AAAAAAAAAAAAAAAA", Team.None, MemberState.Menu, Array.Empty<PluginHeld>(), false, "0.7.0", true),
+            new LobbyMember(1, "Lea", "LLLLLLLLLLLLLLLL", 0, MemberState.Menu, Array.Empty<PluginHeld>(), true, "0.7.0", true),
+            new LobbyMember(2, "Ann", "AAAAAAAAAAAAAAAA", 0, MemberState.Menu, Array.Empty<PluginHeld>(), false, "0.7.0", true),
         }, "", "", false, false, null);
         _f.Game.ModePlayed = null;
         _f.Runtime.Bridge.GameModes.LobbyView = () => two;

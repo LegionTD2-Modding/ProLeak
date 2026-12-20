@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Lobby;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Modes;
+using ProLeak.Core.Text;
 using ProLeak.Server;
 using Python.Runtime;
 
@@ -74,9 +76,19 @@ public sealed class ModeHost
         _runningOwner = null;
     }
 
-    /// <summary>Sets up <paramref name="options"/> to play the mode: null, or why it cannot start.</summary>
-    public string? Prepare(ModeEntry entry, MatchOptions options)
+    /// <summary>The name of the player at this computer, for a seat function's player alone.</summary>
+    public Func<string> MyName { get; set; } = () => "Player";
+
+    /// <summary>
+    /// Sets up <paramref name="options"/> to play the mode: the lanes a seat function placed
+    /// (<paramref name="seated"/>) first, then the setup. Null, or why it cannot start.
+    /// </summary>
+    public string? Prepare(ModeEntry entry, MatchOptions options, SeatPlan? seated = null)
     {
+        if (seated?.Lanes != null && options.Place(seated.Lanes, seated.Host) is { } unplaced)
+        {
+            return $"the mode {entry.Id} could not seat the lobby: {unplaced}";
+        }
         var mode = new ModeRuntime(entry.Id, Guard, _gate, _handlerMs(entry.Owner));
         mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning,
             $"the mode {entry.Id} stopped: {reason}" + (mode.FaultDetail is { } detail ? "\n" + detail : ""));
@@ -144,8 +156,127 @@ public sealed class ModeHost
     /// <summary>The card of a mode for the lobby, or the reason its setup gives no seats.</summary>
     public CardState Card(ModeEntry entry)
     {
+        if (entry.Seat != null) { return SeatCard(entry); }
         if (Seats(entry) is not { } seats) { return new CardState(false, "This mode could not be prepared.", Array.Empty<ulong>(), false); }
         return CardStates.For(LobbyView(), entry.Title, seats, PluginOf(entry.Owner));
+    }
+
+    /// <summary>What a mode's seat function made of the lobby: the lanes and the host's account, or why not.</summary>
+    public sealed class SeatPlan
+    {
+        public SeatPlan(IReadOnlyDictionary<int, Placed>? lanes, string host, string? refusal)
+        {
+            Lanes = lanes;
+            Host = host;
+            Refusal = refusal;
+        }
+
+        /// <summary>Each lane's player or bot; null when the mode refused or its function failed.</summary>
+        public IReadOnlyDictionary<int, Placed>? Lanes { get; }
+
+        /// <summary>The account of the player at this computer; empty when they play alone.</summary>
+        public string Host { get; }
+
+        /// <summary>The mode's own refusal; null when it placed the lobby or its function failed.</summary>
+        public string? Refusal { get; }
+    }
+
+    /// <summary>The card's reason when a seat function fails or returns what cannot be played.</summary>
+    public const string SeatBroken = "This mode could not seat the lobby.";
+
+    // A seat mode's card: everyone signed in, the mode's own verdict on the lobby (drawn with a
+    // fixed seed, as a refusal does not depend on the draw), then the members' checks.
+    private CardState SeatCard(ModeEntry entry)
+    {
+        var view = LobbyView();
+        // This player's own account is the one signed in here, written down a moment later.
+        if (view.Members.FirstOrDefault(m => m.Steam != view.Me && m.PlayFabId.Length != AccountLength) is { } unsigned)
+        {
+            return new CardState(false, $"{unsigned.Name} is not signed in to Legion TD 2 yet.", Array.Empty<ulong>(), false);
+        }
+        var seated = Seating(entry, view, 0);
+        if (seated.Lanes == null) { return new CardState(false, seated.Refusal ?? SeatBroken, Array.Empty<ulong>(), false); }
+        return CardStates.Members(view, PluginOf(entry.Owner)) ?? CardState.Playable;
+    }
+
+    private const int AccountLength = 16;
+
+    /// <summary>
+    /// Runs the mode's seat function on <paramref name="view"/> (the player alone without a lobby),
+    /// drawing from <paramref name="seed"/>, and checks what it returns: lanes 1 to 8, each player
+    /// on exactly one. A failure is logged and gives neither lanes nor a refusal.
+    /// </summary>
+    public SeatPlan Seating(ModeEntry entry, LobbyView view, int seed)
+    {
+        if (entry.Seat == null) { throw new ArgumentException($"the mode {entry.Id} has no seat function"); }
+        var alone = view.Role == LobbyRole.None || view.Members.Count == 0;
+        // Each player by a key the function hands back: their Steam id, or "me" alone.
+        var players = alone
+            ? new Dictionary<string, (string Account, string Name, bool Leader, bool Me)> { ["me"] = ("", MyName(), true, true) }
+            : view.Members.ToDictionary(m => m.Steam.ToString(CultureInfo.InvariantCulture),
+                m => (Account: m.PlayFabId, m.Name, m.Leader, Me: m.Steam == view.Me));
+        object? Place(int slot)
+        {
+            if (view.Bots.Contains(slot)) { return new Dictionary<string, object?> { ["bot"] = true }; }
+            return view.Members.FirstOrDefault(m => m.Slot == slot) is { } m ? Player(m.Steam.ToString(CultureInfo.InvariantCulture)) : null;
+        }
+        Dictionary<string, object?> Player(string key) => new()
+        {
+            ["key"] = key, ["name"] = players[key].Name, ["leader"] = players[key].Leader, ["me"] = players[key].Me,
+        };
+        var lobby = new Dictionary<string, object?>
+        {
+            ["west"] = Enumerable.Range(MemberData.FirstSlot, MemberData.LastWestSlot).Select(Place).ToList(),
+            ["east"] = Enumerable.Range(MemberData.LastWestSlot + 1, MemberData.LastSlot - MemberData.LastWestSlot).Select(Place).ToList(),
+            ["others"] = alone ? new List<object?> { Player("me") }
+                : view.Members.Where(m => m.Slot == 0).Select<LobbyMember, object?>(m => Player(m.Steam.ToString(CultureInfo.InvariantCulture))).ToList(),
+            ["solo"] = alone,
+            ["seed"] = seed,
+        };
+        var host = players.Values.First(p => p.Me).Account;
+        string answer;
+        try
+        {
+            using (Py.GIL())
+            {
+                using var result = Call(entry.Owner, _handlerMs(entry.Owner), entry.Seat, Json.Write(lobby));
+                answer = result.ToString() ?? "";
+            }
+        }
+        catch (Exception e) { return Broken(entry, e.Message); }
+        if (JsonTree.Parse(answer) is not IReadOnlyDictionary<string, object?> reply) { return Broken(entry, "the answer is not a table"); }
+        if (JsonTree.Str(reply, "refuse") is { } refusal) { return new SeatPlan(null, host, refusal); }
+        if (!reply.TryGetValue("lanes", out var raw) || raw is not IReadOnlyDictionary<string, object?> table) { return Broken(entry, "the answer has no lanes"); }
+        var lanes = new Dictionary<int, Placed>();
+        var seen = new HashSet<string>();
+        foreach (var pair in table)
+        {
+            var (laneText, who) = (pair.Key, pair.Value);
+            if (!int.TryParse(laneText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lane) || lane < SlotOption.FirstSlot || lane > SlotOption.LastSlot)
+            {
+                return Broken(entry, $"lane {laneText} is no lane (lanes are 1 to 8)");
+            }
+            if (who is not IReadOnlyDictionary<string, object?> spec) { return Broken(entry, $"lane {lane} holds nothing"); }
+            if (JsonTree.Str(spec, "key") is { } key)
+            {
+                if (!players.TryGetValue(key, out var p)) { return Broken(entry, $"lane {lane} holds a player who is not in the lobby"); }
+                if (!seen.Add(key)) { return Broken(entry, $"{p.Name} has two lanes"); }
+                lanes[lane] = Placed.Player(p.Account, p.Name);
+            }
+            else if (JsonTree.Str(spec, "bot") is { } heal && float.TryParse(heal, NumberStyles.Float, CultureInfo.InvariantCulture, out var kingHeal))
+            {
+                lanes[lane] = Placed.Bot(BotSpec.Basic(kingHeal));
+            }
+            else { return Broken(entry, $"lane {lane} holds neither a player nor a bot"); }
+        }
+        if (players.FirstOrDefault(p => !seen.Contains(p.Key)) is { Key: not null } left) { return Broken(entry, $"{left.Value.Name} has no lane"); }
+        return new SeatPlan(lanes, host, null);
+    }
+
+    private SeatPlan Broken(ModeEntry entry, string why)
+    {
+        _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} could not seat the lobby: {why}");
+        return new SeatPlan(null, "", null);
     }
 
     /// <summary>Calls mode code as the mode's server scope, under its plugin's budget.</summary>

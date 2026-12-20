@@ -29,13 +29,31 @@ public sealed class LobbyLine
     /// <summary>A member declined to install a plugin and left; argument: the plugin id.</summary>
     public const string Declined = "declined";
 
+    /// <summary>The leader moves a member; argument: the slot, <c>0</c> for no team.</summary>
+    public const string Move = "move";
+
+    /// <summary>A chat line for everyone; argument: the text, escaped with <see cref="Escape"/>.</summary>
+    public const string Chat = "chat";
+
     private static readonly Dictionary<string, int> ArgCounts = new()
     {
         [Leave] = 1,
         [Install] = 3,
         [Invited] = 1,
         [Declined] = 1,
+        [Move] = 1,
+        [Chat] = 1,
     };
+
+    /// <summary>A text as one argument: no spaces, and never empty for a non-empty text.</summary>
+    public static string Escape(string text) => Uri.EscapeDataString(text);
+
+    /// <summary>An escaped argument's text; null when it is not one.</summary>
+    public static string? Unescape(string arg)
+    {
+        try { return Uri.UnescapeDataString(arg); }
+        catch (UriFormatException) { return null; }
+    }
 
     public LobbyLine(string op, IReadOnlyList<ulong> to, IReadOnlyList<string> args)
     {

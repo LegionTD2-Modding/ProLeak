@@ -50,8 +50,9 @@ public sealed class ModeCard
 /// <summary>A game mode a plugin registered.</summary>
 public sealed class ModeEntry
 {
-    public ModeEntry(string owner, string name, ModeCard card, string map, int players, PyObject? setup)
+    public ModeEntry(string owner, string name, ModeCard card, string map, int players, PyObject? setup, PyObject? seat = null)
     {
+        Seat = seat;
         Owner = owner;
         Name = name;
         Card = card;
@@ -69,6 +70,8 @@ public sealed class ModeEntry
     /// <summary>Players a side the mode is made for; 0 when it does not say.</summary>
     public int Players { get; }
     public PyObject? Setup { get; }
+    /// <summary>The mode's seat function, as its runner (lobby JSON in, lanes JSON out); null when its setup sets the lanes.</summary>
+    public PyObject? Seat { get; }
     /// <summary>The game's sounds, models and effects the mode uses, loaded as its server starts.</summary>
     public IReadOnlyList<string> Assets { get; set; } = Array.Empty<string>();
     /// <summary>Whether its games are recorded when Record games is on; ProLeak's own copy of the game is.</summary>
@@ -112,7 +115,7 @@ public sealed class ModeCatalog
     /// <summary>The ProLeak Local card's picture: the helmet lit part by part on its dark card art.</summary>
     public const string ClassicImage = "../../proleak/classic-card.gif";
 
-    public ModeEntry Register(string owner, string name, ModeCard card, string map, int players, PyObject? setup)
+    public ModeEntry Register(string owner, string name, ModeCard card, string map, int players, PyObject? setup, PyObject? seat = null)
     {
         if (card.Problem() is { } problem) { throw new ArgumentException(problem, nameof(card)); }
         if (string.IsNullOrEmpty(name) || name.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '-')))
@@ -121,7 +124,7 @@ public sealed class ModeCatalog
         }
         if (_modes.Any(m => m.Owner == owner && m.Name == name)) { throw new ArgumentException($"{owner} already has a mode '{name}'", nameof(name)); }
         var shown = string.IsNullOrEmpty(card.Image) ? new ModeCard(card.Title, card.Subtitle, DefaultImage, card.Tooltip, card.Hue, card.Info, card.InfoPopup) : card;
-        var entry = new ModeEntry(owner, name, shown, map, Math.Max(0, players), setup);
+        var entry = new ModeEntry(owner, name, shown, map, Math.Max(0, players), setup, seat);
         _modes.Add(entry);
         return entry;
     }

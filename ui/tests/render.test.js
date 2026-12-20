@@ -1008,25 +1008,114 @@ test('a sub-heading shows as a heading of its own class, a heading without the c
   assert.strictEqual(find(el, (e) => e.children && e.children.includes('Developer mode')).props.className, 'proleak-heading');
 });
 
-test('the lobby\'s teams stand side by side, each with its title, side, note, count and players', () => {
+test('the lobby\'s teams stand side by side, each with its banner, count and slots', () => {
   const sent = [];
+  const lea = { type: 'member', wid: 'c/3', props: { name: 'Lea', icon: 'hud/img/icons/Lea.png', state: 'In a game', tone: 'busy', tags: ['Leader', 'You'] }, children: [] };
   const tree = { type: 'teams', wid: 'c/1', props: {}, children: [
-    { type: 'team', wid: 'c/2', props: { title: 'Red team', side: 'red', note: 'West', count: 1 }, children: [
-      { type: 'member', wid: 'c/3', props: { name: 'Lea', icon: 'hud/img/icons/Lea.png', state: 'In a game', tone: 'busy', tags: ['Leader', 'You'] }, children: [] }] },
-    { type: 'team', wid: 'c/4', props: { title: 'Blue team', side: 'blue', note: 'East', count: 0 }, children: [
-      { type: 'button', wid: 'c/5', props: { label: 'Join Blue', style: 'small' } }] }] };
+    { type: 'team', wid: 'c/2', props: { title: 'West team', side: 'west', count: 1, seats: 4 }, children: [
+      { type: 'slot', wid: 'c/6', props: { number: 1, state: 'player' }, children: [lea] },
+      { type: 'slot', wid: 'c/8', props: { number: 2, state: 'locked', join: false }, children: [] }] },
+    { type: 'team', wid: 'c/4', props: { title: 'East team', side: 'east', count: 0, seats: 4 }, children: [
+      { type: 'slot', wid: 'c/7', props: { number: 5, state: 'empty', join: true }, children: [
+        { type: 'button', wid: 'c/5', props: { label: 'Lock', style: 'small' } }] },
+      { type: 'slot', wid: 'c/9', props: { number: 6, state: 'empty', join: false }, children: [] }] }] };
   const el = page({ id: 'core/mods', title: 'Mods', tree }, (m) => sent.push(m), React, {});
   const teams = find(el, field('proleak-teams'));
   assert.strictEqual(teams.children.length, 2);
-  assert.ok(field('proleak-team-red')(teams.children[0]) && field('proleak-team-blue')(teams.children[1]));
+  assert.ok(field('proleak-team-west')(teams.children[0]) && field('proleak-team-east')(teams.children[1]));
   const head = find(teams.children[0], field('proleak-team-head'));
-  assert.deepStrictEqual(head.children.map((c) => c.children[0]), ['Red team', 'West', '1']);
-  const lea = find(el, field('proleak-member'));
-  assert.strictEqual(find(lea, field('proleak-member-avatar')).props.src, 'hud/img/icons/Lea.png');
-  assert.strictEqual(find(lea, field('proleak-member-name')).children[0], 'Lea');
-  assert.ok(find(lea, field('proleak-member-tag-leader')) && find(lea, field('proleak-member-tag-you')));
-  assert.ok(field('proleak-badge-busy')(find(lea, field('proleak-member-state'))));
-  assert.strictEqual(find(lea, field('proleak-member-actions')), null);
-  press(find(teams.children[1], field('proleak-small')));
-  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'c/5', kind: 'click' }]);
+  assert.deepStrictEqual(head.children.map((c) => c.children[0]), ['West team', '1 of 4']);
+  const lead = find(el, field('proleak-member'));
+  assert.strictEqual(find(lead, field('proleak-member-avatar')).props.src, 'hud/img/icons/Lea.png');
+  assert.strictEqual(find(lead, field('proleak-member-name')).children[0], 'Lea');
+  assert.ok(find(lead, field('proleak-member-tag-leader')) && find(lead, field('proleak-member-tag-you')));
+  assert.ok(field('proleak-badge-busy')(find(lead, field('proleak-member-state'))));
+  // The button column stands on every card, empty or not.
+  assert.deepStrictEqual(find(lead, field('proleak-member-actions')).children, []);
+  const locked = find(teams.children[0], field('proleak-slot-locked'));
+  assert.strictEqual(find(locked, field('proleak-slot-tile')).children[0].props.src, 'hud/img/shop/lock_big.png');
+  assert.strictEqual(find(locked, field('proleak-slot-label')).children[0], 'Locked');
+  const open = find(teams.children[1], field('proleak-slot-empty'));
+  assert.strictEqual(find(open, field('proleak-slot-label')).children[0], 'Join');
+  assert.ok(field('proleak-slot-join')(find(open, field('proleak-slot-tile'))));
+  find(open, field('proleak-slot-tile')).props.onMouseDown();
+  press(find(find(open, field('proleak-member-actions')), field('proleak-small')));
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'c/7', kind: 'click' }, { op: 'event', page: 'core/mods', wid: 'c/5', kind: 'click' }]);
+  const closed = find(el, (e) => field('proleak-slot-empty')(e) && find(e, (x) => x.children && x.children[0] === 'Empty'));
+  assert.ok(closed);
+  assert.strictEqual(find(closed, field('proleak-slot-tile')).props.onMouseDown, undefined);
+});
+
+test('a lobby card dragged onto a zone that takes its kind reports the card, a short press drags nothing', () => {
+  const sent = [];
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'column', wid: 'd/0', props: {}, children: [
+    { type: 'slot', wid: 'd/1', props: { number: 2, state: 'player' }, children: [
+      { type: 'member', wid: 'd/2', props: { name: 'Ann', icon: '', state: 'In menu', tone: 'neutral', tags: [], drag: '42', kind: 'player' }, children: [] }] },
+    { type: 'slot', wid: 'd/3', props: { number: 3, state: 'bot' }, children: [
+      { type: 'member', wid: 'd/4', props: { name: 'ProLeak BOT', icon: '', state: 'Bot', tone: 'neutral', tags: [], drag: 'bot3', kind: 'bot' }, children: [] }] },
+    { type: 'slot', wid: 'd/5', props: { number: 7, state: 'empty', join: true, drop: true, accepts: ['player', 'bot'] }, children: [] },
+    { type: 'pool', wid: 'd/6', props: { title: 'No team', note: '', empty: true, drop: true, accepts: ['player'] }, children: [] }] } };
+  const el = page(pg, (m) => sent.push(m), React, {});
+  const ann = find(el, (e) => field('proleak-member')(e) && find(e, (x) => x.children && x.children[0] === 'Ann'));
+  const bot = find(el, (e) => field('proleak-member')(e) && find(e, (x) => x.children && x.children[0] === 'ProLeak BOT'));
+  const slot = find(el, field('proleak-slot-empty'));
+  const pool = find(el, field('proleak-pool'));
+  assert.ok(field('proleak-draggable')(ann) && field('proleak-drop-bot')(slot) && !field('proleak-drop-bot')(pool));
+  const zone = (e) => ({ currentTarget: { className: e.props.className } });
+  // Pressed and released without moving: a click, nothing dropped.
+  ann.props.onMouseDown({ button: 0, clientX: 10, clientY: 10, target: {}, currentTarget: {} });
+  slot.props.onMouseEnter(zone(slot));
+  pg.dragEnd({});
+  assert.deepStrictEqual(sent, []);
+  ann.props.onMouseDown({ button: 0, clientX: 10, clientY: 10, target: {}, currentTarget: {} });
+  pg.dragMove({ clientX: 40, clientY: 12 });
+  slot.props.onMouseEnter(zone(slot));
+  pg.dragEnd({});
+  // A bot over No team: the pool does not take bots.
+  bot.props.onMouseDown({ button: 0, clientX: 0, clientY: 0, target: {}, currentTarget: {} });
+  pg.dragMove({ clientX: 30, clientY: 30 });
+  pool.props.onMouseEnter(zone(pool));
+  pg.dragEnd({});
+  // A press on a card's button stays a click.
+  ann.props.onMouseDown({ button: 0, clientX: 0, clientY: 0, target: { className: 'button proleak-small', parentNode: null }, currentTarget: {} });
+  assert.strictEqual(pg.drag, null);
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'd/5', kind: 'change', value: '42' }]);
+});
+
+test('the lobby chat lists its lines and sends what is typed on Enter, then empties the field', () => {
+  const sent = [];
+  const tree = { type: 'chat', wid: 'h/1', props: { lines: [{ name: 'Lea', text: 'gl hf', me: false }, { name: 'Ann', text: 'ty', me: true }],
+    placeholder: 'Say something to the lobby', most: 200 } };
+  const el = page({ id: 'core/mods', title: 'Mods', tree }, (m) => sent.push(m), React, {});
+  const lines = find(el, field('proleak-chat-lines'));
+  assert.deepStrictEqual(lines.children.map((l) => find(l, field('proleak-chat-text')).children[0]), ['gl hf', 'ty']);
+  assert.ok(field('proleak-chat-mine')(lines.children[1]));
+  const input = find(el, field('proleak-chat-input'));
+  assert.strictEqual(input.props.maxLength, 200);
+  const target = { value: '  ' };
+  input.props.onKeyDown({ keyCode: 13, target });
+  target.value = 'see you';
+  input.props.onKeyDown({ keyCode: 65, target });
+  input.props.onKeyDown({ keyCode: 13, target });
+  assert.strictEqual(target.value, '');
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'h/1', kind: 'change', value: 'see you' }]);
+  const none = page({ id: 'core/mods', title: 'Mods', tree: { type: 'chat', wid: 'h/1', props: { lines: [] } } }, () => {}, React, {});
+  assert.strictEqual(find(none, field('proleak-chat-empty')).children[0], 'No messages yet.');
+});
+
+test('the lobby\'s pool holds its players in rows of four under its head and says when it is empty', () => {
+  const sent = [];
+  const tree = { type: 'pool', wid: 'p/1', props: { title: 'No team', note: 'Wait here.', empty: false }, children: [
+    { type: 'button', wid: 'p/2', props: { label: 'Move here', style: 'small' } },
+    { type: 'member', wid: 'p/3', props: { name: 'Bob', icon: 'hud/img/icons/DefaultAvatar.png', state: 'In menu', tone: 'neutral', tags: [] }, children: [] }] };
+  const el = page({ id: 'core/mods', title: 'Mods', tree }, (m) => sent.push(m), React, {});
+  const pool = find(el, field('proleak-pool'));
+  const head = find(pool, field('proleak-pool-head'));
+  assert.deepStrictEqual([find(head, field('proleak-pool-title')).children[0], find(head, field('proleak-pool-note')).children[0]], ['No team', 'Wait here.']);
+  press(find(head, field('proleak-small')));
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'p/2', kind: 'click' }]);
+  assert.strictEqual(find(find(pool, field('proleak-pool-grid')), field('proleak-member-name')).children[0], 'Bob');
+  const none = page({ id: 'core/mods', title: 'Mods', tree: { type: 'pool', wid: 'p/1', props: { title: 'No team', note: '', empty: true }, children: [] } },
+    () => {}, React, {});
+  assert.strictEqual(find(none, field('proleak-pool-empty')).children[0], 'Nobody is waiting.');
 });

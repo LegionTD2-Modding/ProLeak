@@ -6,12 +6,12 @@ using System.Text;
 
 namespace ProLeak.Core.Lobby;
 
-/// <summary>A player's team in the lobby: Red is the west (slots 1 to 4), Blue the east.</summary>
+/// <summary>A player's team in the lobby: West (slots 1 to 4) or East (5 to 8).</summary>
 public enum Team
 {
     None,
-    Red,
-    Blue,
+    West,
+    East,
 }
 
 /// <summary>What a lobby member is doing.</summary>
@@ -78,19 +78,27 @@ public static class MemberData
         return held;
     }
 
-    public static string WriteTeam(Team team) => team switch
-    {
-        Team.Red => "red",
-        Team.Blue => "blue",
-        _ => "",
-    };
+    /// <summary>The lobby's slots: 1 to 4 West, 5 to 8 East.</summary>
+    public const int FirstSlot = 1;
+    public const int LastWestSlot = 4;
+    public const int LastSlot = 8;
 
-    public static Team ReadTeam(string text) => text switch
-    {
-        "red" => Team.Red,
-        "blue" => Team.Blue,
-        _ => Team.None,
-    };
+    /// <summary>A slot as member data: empty for no team.</summary>
+    public static string WriteSlot(int slot) => slot is >= FirstSlot and <= LastSlot ? slot.ToString(CultureInfo.InvariantCulture) : "";
+
+    /// <summary>The slot of <see cref="WriteSlot"/>; anything else is 0, no team.</summary>
+    public static int ReadSlot(string text) =>
+        text.Length == 1 && text[0] >= '0' + FirstSlot && text[0] <= '0' + LastSlot ? text[0] - '0' : 0;
+
+    /// <summary>The team a slot belongs to.</summary>
+    public static Team TeamOf(int slot) => slot is < FirstSlot or > LastSlot ? Team.None : slot <= LastWestSlot ? Team.West : Team.East;
+
+    /// <summary>Slots, comma-separated, in order.</summary>
+    public static string WriteSlots(IEnumerable<int> slots) => string.Join(",", slots.OrderBy(s => s).Select(WriteSlot));
+
+    /// <summary>The slots of <see cref="WriteSlots"/>, each once and in order; anything not a slot is skipped.</summary>
+    public static IReadOnlyList<int> ReadSlots(string text) =>
+        text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(ReadSlot).Where(s => s != 0).Distinct().OrderBy(s => s).ToList();
 
     public static string WriteState(MemberState state) => state switch
     {

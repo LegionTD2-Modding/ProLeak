@@ -394,9 +394,10 @@ internal sealed partial class LocalHost
             (map, o) = (fits.Map!, fits.Options!);
             if (prepare?.Invoke(o) is { } again) { return again; }
         }
-        // The leader's lobby takes the mode's seats: each member at their own client, by the team they picked.
+        // The leader's lobby takes the mode's seats: each member at their own client, by the team
+        // of their slot, unless the mode's seat function placed everyone already.
         var lobby = Lobby?.Session.View is { Role: ProLeak.Core.Lobby.LobbyRole.Leader } led ? led : null;
-        if (lobby != null)
+        if (lobby != null && !o.LanesFixed)
         {
             var (players, host, unseated) = LobbySeats.Players(lobby, playFabId);
             if (unseated != null) { return unseated; }

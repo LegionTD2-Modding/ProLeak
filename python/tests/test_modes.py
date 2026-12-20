@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from proleak import _runtime, modes
@@ -476,3 +478,104 @@ def test_a_server_filter_calls_only_for_its_lane_and_refuses_a_field_it_lacks(br
 def test_a_server_player_equals_its_slot(bridge):
     player = modes.Game(bridge.server_game).player(1)
     assert player == 1 and player == modes.Game(bridge.server_game).players[0] and player != 2
+
+
+def _player(key, name=None, leader=False, me=False):
+    return {"key": key, "name": name or key, "leader": leader, "me": me}
+
+
+def _lobby(west=(), east=(), others=(), solo=False, seed=0):
+    def places(team):
+        team = list(team) + [None] * (4 - len(team))
+        return [{"bot": True} if p == "bot" else None if p is None else _player(p) for p in team]
+    return modes.Lobby._read({"west": places(west), "east": places(east), "others": [_player(p) for p in others],
+                              "solo": solo, "seed": seed})
+
+
+def _lanes(seated):
+    return {lane: "bot" if isinstance(who, modes.Bot) else who.name for lane, who in seated.items()}
+
+
+def test_a_lobby_counts_its_teams_players_and_bots():
+    lobby = _lobby(west=["Lea", None, "bot"], east=["Ann"], others=["Bob"])
+    assert [p.name if isinstance(p, modes.LobbyPlayer) else p for p in lobby.west.places][::3] == ["Lea", None]
+    assert isinstance(lobby.west.places[2], modes.Bot)
+    assert (lobby.west.count, lobby.east.count, len(lobby.others), lobby.total) == (2, 1, 1, 4)
+    assert [p.name for p in lobby.players] == ["Lea", "Ann", "Bob"]
+    assert len(lobby.bots) == 1
+    assert lobby.solo is False
+
+
+def test_seat_default_keeps_grid_order():
+    assert _lanes(modes.seat_default(_lobby(west=["Lea", None, "bot"], east=[None, "Ann", None, "bot"]))) == \
+        {1: "Lea", 2: "bot", 5: "Ann", 6: "bot"}
+
+
+def test_seat_default_balances_others():
+    seated = modes.seat_default(_lobby(west=["Lea", "Ann"], others=["Bob", "Cid"]))
+    assert sorted(_lanes(seated).items())[:2] == [(1, "Lea"), (2, "Ann")]
+    assert sorted(_lanes(seated)[lane] for lane in (5, 6)) == ["Bob", "Cid"]
+
+
+def test_seat_default_moves_random_others():
+    reds = {_lanes(modes.seat_default(_lobby(others=["Lea", "Ann", "Bob", "Cid"], seed=seed)))[1] for seed in range(20)}
+    assert len(reds) > 1
+
+
+def test_seat_default_puts_a_lone_player_on_lane_1():
+    assert _lanes(modes.seat_default(_lobby(east=[None, None, "Lea"]))) == {1: "Lea"}
+    assert _lanes(modes.seat_default(_lobby(others=["Lea"], solo=True))) == {1: "Lea"}
+
+
+def test_seat_default_refuses_unequal_teams():
+    refused = modes.seat_default(_lobby(west=["Lea", "Ann"], east=["Bob"]))
+    assert isinstance(refused, modes.Refusal)
+    assert refused.reason == "West has 2 and East 1. Teams need the same number of players and bots."
+
+
+def test_seat_default_refuses_more_than_8():
+    lobby = _lobby(west=["bot"] * 4, east=["bot"] * 4, others=["Lea"])
+    assert modes.seat_default(lobby).reason == "There are more players and bots than lanes."
+
+
+def test_a_refusal_needs_a_reason():
+    assert modes.refuse("Only one.").reason == "Only one."
+    with pytest.raises(ValueError):
+        modes.refuse("  ")
+
+
+def test_a_seat_runner_returns_lanes_as_json(bridge):
+    @modes.mode("duo", title="Duo", subtitle="Two.", seat=lambda lobby: {1: lobby.players[0], 2: modes.bots.basic(king_heal=0.25)})
+    def setup(game):
+        pass
+
+    run = bridge.mode_seats["duo"]
+    raw = json.dumps({"west": [None] * 4, "east": [None] * 4, "others": [_player("s1", "Lea", me=True)], "solo": True, "seed": 3})
+    assert json.loads(run(raw)) == {"lanes": {"1": {"key": "s1"}, "2": {"bot": 0.25}}}
+
+
+def test_a_seat_runner_reports_a_refusal(bridge):
+    @modes.mode("solo", title="Solo", subtitle="One.", seat=lambda lobby: modes.refuse("Solo is for one player."))
+    def setup(game):
+        pass
+
+    raw = json.dumps({"west": [None] * 4, "east": [None] * 4, "others": [], "solo": False, "seed": 0})
+    assert json.loads(bridge.mode_seats["solo"](raw)) == {"refuse": "Solo is for one player."}
+
+
+def test_a_seat_runner_rejects_what_is_not_a_table(bridge):
+    @modes.mode("odd", title="Odd", subtitle="Odd.", seat=lambda lobby: {1: "Lea"})
+    def setup(game):
+        pass
+
+    raw = json.dumps({"west": [None] * 4, "east": [None] * 4, "others": [], "solo": False, "seed": 0})
+    with pytest.raises(TypeError, match="a player or a bot"):
+        bridge.mode_seats["odd"](raw)
+
+
+def test_a_mode_without_seat_registers_none(bridge):
+    @modes.mode("plain", title="Plain", subtitle="Plain.")
+    def setup(game):
+        pass
+
+    assert bridge.mode_seats["plain"] is None

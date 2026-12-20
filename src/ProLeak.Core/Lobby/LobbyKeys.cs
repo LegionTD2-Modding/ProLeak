@@ -11,7 +11,7 @@ public static class LobbyKeys
     public const string Protocol = "proleak-lobby";
 
     /// <summary>The lobby format this ProLeak speaks.</summary>
-    public const string ProtocolValue = "1";
+    public const string ProtocolValue = "2";
 
     /// <summary>A ProLeak version: the leader's in lobby data, the member's in member data.</summary>
     public const string Version = "version";
@@ -37,8 +37,14 @@ public static class LobbyKeys
     /// <summary>A member's PlayFab account.</summary>
     public const string PlayFab = "playfab";
 
-    /// <summary>A member's picked team: <c>red</c>, <c>blue</c> or empty.</summary>
-    public const string Team = "team";
+    /// <summary>A member's slot: <c>1</c> to <c>4</c> West, <c>5</c> to <c>8</c> East, empty for no team.</summary>
+    public const string Slot = "slot";
+
+    /// <summary>The slots the leader gave to bots, comma-separated.</summary>
+    public const string Bots = "bots";
+
+    /// <summary>The slots the leader locked, comma-separated: nobody takes them.</summary>
+    public const string Locked = "locked";
 
     /// <summary>A member's installed and enabled plugins.</summary>
     public const string Plugins = "plugins";

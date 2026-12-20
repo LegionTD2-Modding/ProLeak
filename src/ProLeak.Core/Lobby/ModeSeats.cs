@@ -6,27 +6,27 @@ namespace ProLeak.Core.Lobby;
 /// </summary>
 public sealed class ModeSeats
 {
-    public ModeSeats(int redHuman, int redOpen, int blueHuman, int blueOpen)
+    public ModeSeats(int westHuman, int westOpen, int eastHuman, int eastOpen)
     {
-        RedHuman = redHuman;
-        RedOpen = redOpen;
-        BlueHuman = blueHuman;
-        BlueOpen = blueOpen;
+        WestHuman = westHuman;
+        WestOpen = westOpen;
+        EastHuman = eastHuman;
+        EastOpen = eastOpen;
     }
 
-    public int RedHuman { get; }
-    public int RedOpen { get; }
-    public int BlueHuman { get; }
-    public int BlueOpen { get; }
+    public int WestHuman { get; }
+    public int WestOpen { get; }
+    public int EastHuman { get; }
+    public int EastOpen { get; }
 
     /// <summary>The fewest players the mode plays with: one per human lane, at least one.</summary>
-    public int Min => System.Math.Max(1, RedHuman + BlueHuman);
+    public int Min => System.Math.Max(1, WestHuman + EastHuman);
 
     /// <summary>The most players the mode seats.</summary>
-    public int Max => RedHuman + RedOpen + BlueHuman + BlueOpen;
+    public int Max => WestHuman + WestOpen + EastHuman + EastOpen;
 
-    public int Seats(Team team) => team == Team.Red ? RedHuman + RedOpen : team == Team.Blue ? BlueHuman + BlueOpen : Max;
-    public int Humans(Team team) => team == Team.Red ? RedHuman : team == Team.Blue ? BlueHuman : RedHuman + BlueHuman;
+    public int Seats(Team team) => team == Team.West ? WestHuman + WestOpen : team == Team.East ? EastHuman + EastOpen : Max;
+    public int Humans(Team team) => team == Team.West ? WestHuman : team == Team.East ? EastHuman : WestHuman + EastHuman;
 }
 
 /// <summary>

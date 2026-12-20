@@ -284,7 +284,75 @@ var ProLeakRender = (function () {
       pg.keyListener = true;
       window.addEventListener('keydown', function (ev) { if (pg.keyDown) { pg.keyDown(ev); } }, true);
       window.addEventListener('mousedown', function (ev) { if (pg.mouseDown) { pg.mouseDown(ev); } }, true);
+      window.addEventListener('mousemove', function (ev) { if (pg.dragMove) { pg.dragMove(ev); } });
+      window.addEventListener('mouseup', function (ev) { if (pg.dragEnd) { pg.dragEnd(ev); } });
     }
+
+    // Lobby cards drag: a card pressed and moved a few pixels follows the mouse as a copy, and a
+    // drop zone that takes its kind lights up under it. Released over one, the zone reports the
+    // card's token. Buttons on a card stay clicks.
+    function hasClass(el, cls) { return !!el && typeof el.className === 'string' && (' ' + el.className + ' ').indexOf(' ' + cls + ' ') >= 0; }
+    function setClass(el, cls, on) {
+      if (!el || typeof el.className !== 'string' || hasClass(el, cls) === on) { return; }
+      el.className = on ? el.className + ' ' + cls : (' ' + el.className + ' ').replace(' ' + cls + ' ', ' ').trim();
+    }
+    function onButton(ev) {
+      for (var el = ev.target; el && el !== ev.currentTarget; el = el.parentNode) { if (hasClass(el, 'button')) { return true; } }
+      return false;
+    }
+    function dragStart(p, ev) {
+      if ((typeof ev.button === 'number' && ev.button !== 0) || onButton(ev)) { return; }
+      pg.drag = { card: String(p.drag), kind: String(p.kind || 'player'), x: ev.clientX || 0, y: ev.clientY || 0, el: ev.currentTarget,
+        started: false, ghost: null, over: null };
+    }
+    function dropClasses(p) {
+      return p.drop ? ' proleak-drop' + (p.accepts || []).map(function (k) { return ' proleak-drop-' + k; }).join('') : '';
+    }
+    function dropZone(node, props) {
+      var p = node.props || {};
+      if (!p.drop) { return; }
+      var accepts = p.accepts || [];
+      props.onMouseEnter = function (ev) {
+        var d = pg.drag;
+        if (!d || accepts.indexOf(d.kind) < 0) { return; }
+        d.over = { wid: node.wid, el: ev.currentTarget };
+        setClass(ev.currentTarget, 'proleak-drop-over', true);
+      };
+      props.onMouseLeave = function (ev) {
+        var d = pg.drag;
+        setClass(ev.currentTarget, 'proleak-drop-over', false);
+        if (d && d.over && d.over.wid === node.wid) { d.over = null; }
+      };
+    }
+    pg.dragMove = function (ev) {
+      var d = pg.drag;
+      if (!d) { return; }
+      if (!d.started) {
+        if (Math.abs((ev.clientX || 0) - d.x) + Math.abs((ev.clientY || 0) - d.y) < 6) { return; }
+        d.started = true;
+        if (typeof document !== 'undefined' && d.el && d.el.cloneNode) {
+          d.ghost = d.el.cloneNode(true);
+          d.ghost.className = 'proleak-member proleak-drag-ghost';
+          d.ghost.style.width = d.el.offsetWidth + 'px';
+          document.body.appendChild(d.ghost);
+          setClass(document.body, 'proleak-dragging-' + d.kind, true);
+        }
+      }
+      // The copy sits beside the pointer, so that the zone under the pointer gets the mouse.
+      if (d.ghost) {
+        d.ghost.style.left = ((ev.clientX || 0) + 14) + 'px';
+        d.ghost.style.top = ((ev.clientY || 0) + 14) + 'px';
+      }
+    };
+    pg.dragEnd = function () {
+      var d = pg.drag;
+      if (!d) { return; }
+      pg.drag = null;
+      if (d.ghost && d.ghost.parentNode) { d.ghost.parentNode.removeChild(d.ghost); }
+      if (typeof document !== 'undefined' && document.body) { setClass(document.body, 'proleak-dragging-' + d.kind, false); }
+      if (d.over) { setClass(d.over.el, 'proleak-drop-over', false); }
+      if (d.started && d.over) { event(d.over.wid, 'change', d.card); }
+    };
 
     function keyBinding(node) {
       var p = node.props || {};
@@ -668,17 +736,52 @@ var ProLeakRender = (function () {
             ref: function (el) { if (el) { fitted(el, p); } else { delete pg.fitted[p.name]; } } }, kids());
         // The lobby's teams, side by side and as wide as each other.
         case 'teams': return h('div', { key: node.wid, className: 'proleak-teams' }, kids());
-        // A team: its title in its color, where it plays, how many players, then its players.
+        // A team: its title on a banner in its color, how many of its slots are taken, then its slots.
         case 'team':
           return h('div', { key: node.wid, className: 'proleak-team proleak-team-' + String(p.side || 'none') },
             h('div', { className: 'proleak-team-head' },
               h('span', { className: 'proleak-team-title' }, String(p.title)),
-              h('span', { className: 'proleak-team-note' }, String(p.note || '')),
-              h('span', { className: 'proleak-team-count' }, String(p.count || 0))),
+              h('span', { className: 'proleak-team-count' }, String(p.count || 0) + ' of ' + String(p.seats || 0))),
             kids());
-        // A lobby player on one line: avatar, name and tags over their state, buttons on the right.
+        // A slot of a team, one height whatever it holds: its occupant, or a tile where the avatar
+        // stands (Join or Empty, or a lock), its label, and its buttons in the occupant's column.
+        case 'slot': {
+          var state = String(p.state || 'empty');
+          var slotProps = { key: node.wid, className: 'proleak-slot proleak-slot-' + state + dropClasses(p) };
+          dropZone(node, slotProps);
+          if (state !== 'empty' && state !== 'locked') { return h('div', slotProps, kids()); }
+          var join = state === 'empty' && p.join;
+          var joinClick = join ? function () { event(node.wid, 'click'); } : undefined;
+          return h('div', slotProps,
+            h('div', { className: 'proleak-slot-tile' + (join ? ' proleak-slot-join' : ''), onMouseDown: joinClick },
+              state === 'locked' ? h('img', { src: 'hud/img/shop/lock_big.png', alt: '' }) : h('span', { className: 'proleak-slot-plus' }, '+')),
+            h('span', { className: 'proleak-slot-label' + (join ? ' proleak-slot-join' : ''), onMouseDown: joinClick },
+              state === 'locked' ? 'Locked' : join ? 'Join' : 'Empty'),
+            h('div', { className: 'proleak-member-actions' }, kids()));
+        }
+        // The players with no team: a head with its title, note and buttons, then the players in rows of four.
+        case 'pool': {
+          const all = node.children || [];
+          const heads = all.filter(function (c) { return c.type === 'button'; });
+          const members = all.filter(function (c) { return c.type !== 'button'; });
+          var poolProps = { key: node.wid, className: 'proleak-pool' + dropClasses(p) };
+          dropZone(node, poolProps);
+          return h('div', poolProps,
+            h('div', { className: 'proleak-pool-head' },
+              h('span', { className: 'proleak-pool-title' }, String(p.title)),
+              h('span', { className: 'proleak-pool-note' }, String(p.note || '')),
+              heads.length ? h('div', { className: 'proleak-pool-actions' }, heads.map(build)) : null),
+            p.empty ? h('div', { className: 'proleak-pool-empty' }, 'Nobody is waiting.')
+              : h('div', { className: 'proleak-pool-grid' }, members.map(function (c) {
+                return h('div', { key: c.wid, className: 'proleak-pool-cell' }, build(c));
+              })));
+        }
+        // A lobby player on one line: avatar, name and tags over their state, then a column of
+        // buttons as wide with none, so that each button stands at the same place on every card.
+        // A card with a drag token follows the mouse onto a slot that takes it.
         case 'member':
-          return h('div', { key: node.wid, className: 'proleak-member' },
+          return h('div', { key: node.wid, className: 'proleak-member' + (p.drag ? ' proleak-draggable' : ''),
+            onMouseDown: p.drag ? function (ev) { dragStart(p, ev); } : undefined },
             h('img', { className: 'proleak-member-avatar', src: String(p.icon), alt: '' }),
             h('div', { className: 'proleak-member-body' },
               h('div', { className: 'proleak-member-line' },
@@ -687,7 +790,24 @@ var ProLeakRender = (function () {
                   return h('span', { key: t, className: 'proleak-member-tag proleak-member-tag-' + String(t).toLowerCase() }, String(t));
                 })),
               h('div', { className: 'proleak-member-state proleak-badge-' + String(p.tone || 'neutral') }, String(p.state))),
-            (node.children || []).length ? h('div', { className: 'proleak-member-actions' }, kids()) : null);
+            h('div', { className: 'proleak-member-actions' }, kids()));
+        // The lobby chat: its last lines, kept scrolled to the newest, and a field that sends its
+        // text on Enter and empties itself.
+        case 'chat':
+          return h('div', { key: node.wid, className: 'proleak-chat' },
+            h('div', { className: 'proleak-chat-lines', ref: function (el) { if (el) { el.scrollTop = el.scrollHeight; } } },
+              (p.lines || []).length ? p.lines.map(function (l, i) {
+                return h('div', { key: i, className: 'proleak-chat-line' + (l.me ? ' proleak-chat-mine' : '') },
+                  h('span', { className: 'proleak-chat-name' }, String(l.name) + ':'), ' ', h('span', { className: 'proleak-chat-text' }, String(l.text)));
+              }) : h('div', { className: 'proleak-chat-empty' }, 'No messages yet.')),
+            h('input', { type: 'text', className: 'proleak-input proleak-chat-input', maxLength: p.most || undefined,
+              placeholder: p.placeholder ? String(p.placeholder) : undefined,
+              onKeyDown: function (ev) {
+                if (ev.keyCode !== 13) { return; }
+                var said = String(ev.target.value || '');
+                ev.target.value = '';
+                if (said.trim()) { event(node.wid, 'change', said); }
+              } }));
         // The line over a list: its search, page links, filter and buttons.
         case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
         // The game's "?" alone, beside a button, its text the tooltip.

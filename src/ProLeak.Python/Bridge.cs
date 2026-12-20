@@ -824,7 +824,7 @@ public sealed partial class Bridge
     /// it that opens the info popup's text.
     /// </summary>
     public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
-        string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false)
+        string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false, PyObject? seat = null)
     {
         var owner = Plugin("modes.mode");
         Require();
@@ -836,7 +836,7 @@ public sealed partial class Bridge
         var picture = string.IsNullOrEmpty(file) ? "" : ShareModeImage(owner, file);
         card = new Modes.ModeCard(card.Title, card.Subtitle, picture, card.Tooltip, card.Hue, card.Info, card.InfoPopup);
         var entry = GameModes.Catalog.Register(owner, name, card, map ?? "", players,
-            setup == null || setup.IsNone() ? null : setup);
+            setup == null || setup.IsNone() ? null : setup, seat == null || seat.IsNone() ? null : seat);
         entry.Assets = used;
         entry.Record = record;
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
@@ -926,8 +926,16 @@ public sealed partial class Bridge
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
         if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }
         // The lobby must be able to play it: its card says why not, and a setup that fails says why.
-        if (GameModes.SeatsProblem(entry) is { } unprepared) { return unprepared; }
+        if (entry.Seat == null && GameModes.SeatsProblem(entry) is { } unprepared) { return unprepared; }
         if (GameModes.Card(entry) is { Enabled: false } card) { return card.Reason; }
+        // A mode with a seat function places the lobby now, with this game's own draw.
+        Modes.ModeHost.SeatPlan? seated = null;
+        if (entry.Seat != null)
+        {
+            var view = GameModes.LobbyView();
+            seated = GameModes.Seating(entry, view, ProLeak.Server.MatchSeed.Of(entry.Id, view.Members.Select(m => m.Name), DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            if (seated.Lanes == null) { return seated.Refusal ?? Modes.ModeHost.SeatBroken; }
+        }
         var s = _s.Config.LocalSettings;
         // A mode that names no map plays local_map, or the one its lanes call for. Its setup seats
         // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
@@ -935,7 +943,7 @@ public sealed partial class Bridge
             maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
         // The mode's assets load while its server starts.
         _s.Game.AssetPrecache(entry.Assets, screen: false);
-        return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
+        return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o, seated));
     }
 
     public void ModeSetSystem(string name, bool on) => GameModes.SetSystem(name, on);

@@ -1023,6 +1023,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             lobby.ModeCard = id => modes.Catalog.Find(id, null) is { } entry ? (modes.Card(entry), modes.PluginOf(entry.Owner)) : null;
             modes.LobbyView = () => lobby.Session.View;
             modes.PluginOf = id => PluginOf(runtime, id);
+            modes.MyName = () => ConfigApi.SavedUsername ?? "Player";
             lobby.Changed += runtime.Bridge.FriendsChanged;
             lobby.PeopleChanged += runtime.Bridge.PeopleChanged;
             lobby.Joined += runtime.Bridge.FriendsJoined;

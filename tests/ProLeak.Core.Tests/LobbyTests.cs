@@ -131,7 +131,7 @@ public sealed class LobbyTests : IDisposable
         Assert.Null(lea.Lobby.Open());
         Settle();
         var l = _world.Lobby(lea.View.Lobby)!;
-        Assert.Equal("1", l.Data[LobbyKeys.Protocol]);
+        Assert.Equal("2", l.Data[LobbyKeys.Protocol]);
         Assert.Equal(Version, l.Data[LobbyKeys.Version]);
         Assert.Equal("leader", l.Data[LobbyKeys.Invite]);
         Assert.False(l.Data.ContainsKey("proleak"));
@@ -212,9 +212,9 @@ public sealed class LobbyTests : IDisposable
         Settle();
         bob.Steam.AcceptInvite(lea.View.Lobby);
         Settle();
-        Assert.Null(lea.Lobby.Remove(bob.Id));
+        Assert.Null(lea.Lobby.Kick(bob.Id));
         Settle();
-        Assert.Equal("Removed by the leader", ann.Lobby.Invite(bob.Id));
+        Assert.Equal("Kicked by the leader", ann.Lobby.Invite(bob.Id));
         Assert.Null(lea.Lobby.Invite(bob.Id));
         Settle();
         Assert.DoesNotContain(bob.Id, MemberData.ReadIds(_world.Lobby(lea.View.Lobby)!.Data[LobbyKeys.Removed]));
@@ -233,7 +233,7 @@ public sealed class LobbyTests : IDisposable
         _now += LobbyKeys.ProtocolGraceMs;
         Settle();
         Assert.Equal(LobbyView.None.Lobby, eve.View.Lobby);
-        Assert.Contains("You were removed from the lobby.", eve.Told);
+        Assert.Contains("You were kicked from the lobby.", eve.Told);
         Assert.DoesNotContain(eve.Id, _world.Lobby(lea.View.Lobby)!.Members);
     }
 
@@ -298,15 +298,15 @@ public sealed class LobbyTests : IDisposable
     public void OnlyTheLeaderRemovesAndNeverDuringAGame()
     {
         var (lea, ann) = Pair();
-        Assert.Equal("only the leader can remove a player", ann.Lobby.Remove(lea.Id));
+        Assert.Equal("only the leader can kick a player", ann.Lobby.Kick(lea.Id));
         Assert.Null(lea.Lobby.Start("kidev.weekly-revenge:revenge", false, _players.Select(p => p.Id).ToList()));
         Settle();
-        Assert.Equal("players cannot be removed during a game", lea.Lobby.Remove(ann.Id));
+        Assert.Equal("players cannot be kicked during a game", lea.Lobby.Kick(ann.Id));
         lea.Lobby.Ended();
         Settle();
-        Assert.Null(lea.Lobby.Remove(ann.Id));
+        Assert.Null(lea.Lobby.Kick(ann.Id));
         Settle();
-        Assert.Contains("You were removed from the lobby.", ann.Told);
+        Assert.Contains("You were kicked from the lobby.", ann.Told);
         Assert.Equal(LobbyView.None.Lobby, ann.View.Lobby);
         Assert.Equal(new[] { lea.Id }, Shown(lea));
     }
@@ -317,11 +317,11 @@ public sealed class LobbyTests : IDisposable
         var (lea, ann) = Pair();
         for (var i = 0; i < 2; i++)
         {
-            Assert.Null(lea.Lobby.Remove(ann.Id));
+            Assert.Null(lea.Lobby.Kick(ann.Id));
             Settle();
             Assert.Equal(LobbyRole.None, ann.View.Role);
             Assert.DoesNotContain(ann.Id, _world.Lobby(lea.View.Lobby)!.Members);
-            Assert.Equal(i + 1, ann.Told.Count(t => t == "You were removed from the lobby."));
+            Assert.Equal(i + 1, ann.Told.Count(t => t == "You were kicked from the lobby."));
             Assert.Null(lea.Lobby.Invite(ann.Id));
             Settle();
             ann.Steam.AcceptInvite(lea.View.Lobby);
@@ -356,7 +356,7 @@ public sealed class LobbyTests : IDisposable
         _world.Pump();
         ann.Lobby.Tick();
         Assert.Equal(LobbyRole.None, ann.View.Role);
-        Assert.Equal("You were removed from the lobby.", ann.Told.Single());
+        Assert.Equal("You were kicked from the lobby.", ann.Told.Single());
     }
 
     [Fact]
@@ -452,13 +452,304 @@ public sealed class LobbyTests : IDisposable
     }
 
     [Fact]
-    public void ATeamPickIsSeenByEveryone()
+    public void ASlotPickIsSeenByEveryone()
     {
         var (lea, ann) = Pair();
-        Assert.Null(ann.Lobby.SetTeam(Team.Blue));
+        Assert.Null(ann.Lobby.SetSlot(6));
         Settle();
-        Assert.Equal(Team.Blue, lea.View.Members.Single(m => m.Steam == ann.Id).Team);
-        Assert.Equal("open a lobby first", Add("Bob").Lobby.SetTeam(Team.Red));
+        var seen = lea.View.Members.Single(m => m.Steam == ann.Id);
+        Assert.Equal(6, seen.Slot);
+        Assert.Equal(Team.East, seen.Team);
+        Assert.Equal(0, lea.View.Members.Single(m => m.Steam == lea.Id).Slot);
+        Assert.Equal("open a lobby first", Add("Bob").Lobby.SetSlot(1));
+        Assert.Equal("slots are 1 to 8", ann.Lobby.SetSlot(9));
+        _now += LobbySession.SlotCooldownMs;
+        Assert.Null(ann.Lobby.SetSlot(0));
+        Settle();
+        Assert.Equal(Team.None, lea.View.Members.Single(m => m.Steam == ann.Id).Team);
+    }
+
+    [Fact]
+    public void ATakenSlotCannotBePicked()
+    {
+        var (lea, ann) = Pair();
+        Assert.Null(lea.Lobby.SetSlot(2));
+        Settle();
+        Assert.Equal("that slot is taken", ann.Lobby.SetSlot(2));
+    }
+
+    [Fact]
+    public void TheEarlierJoinerKeepsASlotBothClaimed()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.SetSlot(6);
+        ann.Lobby.SetSlot(6);
+        Settle();
+        foreach (var p in new[] { lea, ann })
+        {
+            Assert.Equal(6, p.View.Members.Single(m => m.Steam == lea.Id).Slot);
+            Assert.Equal(0, p.View.Members.Single(m => m.Steam == ann.Id).Slot);
+        }
+        Assert.Equal("", _world.Lobby(lea.View.Lobby)!.MemberData[ann.Id][LobbyKeys.Slot]);
+        Assert.Contains("Lea took that slot first.", ann.Told);
+    }
+
+    [Fact]
+    public void ABotSlotBeatsAMembersClaim()
+    {
+        var (lea, ann) = Pair();
+        ann.Lobby.SetSlot(7);
+        Assert.Null(lea.Lobby.SetBot(7, true));
+        Settle();
+        Assert.Equal(new[] { 7 }, ann.View.Bots);
+        Assert.Equal(0, lea.View.Members.Single(m => m.Steam == ann.Id).Slot);
+    }
+
+    [Fact]
+    public void OnlyTheLeaderAddsBotsAndOnlyToAFreeSlot()
+    {
+        var (lea, ann) = Pair();
+        Assert.Equal("only the leader adds bots", ann.Lobby.SetBot(3, true));
+        ann.Lobby.SetSlot(5);
+        Settle();
+        Assert.Equal("that slot is taken", lea.Lobby.SetBot(5, true));
+        Assert.Equal("slots are 1 to 8", lea.Lobby.SetBot(0, true));
+        Assert.Null(lea.Lobby.SetBot(3, true));
+        Assert.Null(lea.Lobby.SetBot(8, true));
+        Settle();
+        Assert.Equal("3,8", _world.Lobby(lea.View.Lobby)!.Data[LobbyKeys.Bots]);
+        Assert.Equal(new[] { 3, 8 }, ann.View.Bots);
+        Assert.Equal("that slot is taken", ann.Lobby.SetSlot(3));
+        Assert.Null(lea.Lobby.SetBot(3, false));
+        Settle();
+        Assert.Equal(new[] { 8 }, ann.View.Bots);
+    }
+
+    [Fact]
+    public void SlotsAndBotsChangeOnlyBetweenGames()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList());
+        Settle();
+        Assert.Equal("slots change between games", ann.Lobby.SetSlot(2));
+        Assert.Equal("slots change between games", lea.Lobby.SetBot(2, true));
+        lea.Lobby.Ended();
+        Settle();
+        Assert.Null(ann.Lobby.SetSlot(2));
+    }
+
+    [Fact]
+    public void ANewLeaderKeepsTheBots()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.SetBot(4, true);
+        Settle();
+        var id = lea.View.Lobby;
+        _world.Quit(lea.Steam);
+        Settle();
+        Assert.Equal(LobbyRole.Leader, ann.View.Role);
+        Assert.Equal("4", _world.Lobby(id)!.Data[LobbyKeys.Bots]);
+        Assert.Equal(new[] { 4 }, ann.View.Bots);
+    }
+
+    [Fact]
+    public void APlayerWaitsASecondBetweenTheirOwnMoves()
+    {
+        var (lea, ann) = Pair();
+        Assert.Null(ann.Lobby.SetSlot(2));
+        Assert.Equal("wait a second between moves", ann.Lobby.SetSlot(3));
+        _now += LobbySession.SlotCooldownMs - 1;
+        Assert.Equal("wait a second between moves", ann.Lobby.SetSlot(0));
+        _now += 1;
+        Assert.Null(ann.Lobby.SetSlot(3));
+        // A refused pick does not restart the wait, and the leader never waits.
+        Assert.Equal("slots are 1 to 8", ann.Lobby.SetSlot(9));
+        Assert.Null(lea.Lobby.SetSlot(1));
+        Assert.Null(lea.Lobby.SetSlot(5));
+        Settle();
+        Assert.Equal(3, lea.View.Members.Single(m => m.Steam == ann.Id).Slot);
+        Assert.Equal(5, ann.View.Members.Single(m => m.Steam == lea.Id).Slot);
+    }
+
+    [Fact]
+    public void OnlyTheLeaderLocksAFreeSlotAndNobodyTakesALockedOne()
+    {
+        var (lea, ann) = Pair();
+        Assert.Equal("only the leader locks slots", ann.Lobby.SetLock(3, true));
+        Assert.Equal("slots are 1 to 8", lea.Lobby.SetLock(9, true));
+        ann.Lobby.SetSlot(5);
+        lea.Lobby.SetSlot(1);
+        lea.Lobby.SetBot(2, true);
+        Settle();
+        Assert.Equal("that slot is taken", lea.Lobby.SetLock(5, true));
+        Assert.Equal("that slot is taken", lea.Lobby.SetLock(1, true));
+        Assert.Equal("that slot is taken", lea.Lobby.SetLock(2, true));
+        Assert.Null(lea.Lobby.SetLock(3, true));
+        Settle();
+        Assert.Equal(new[] { 3 }, ann.View.Locked);
+        Assert.Equal("3", _world.Lobby(lea.View.Lobby)!.Data[LobbyKeys.Locked]);
+        _now += LobbySession.SlotCooldownMs;
+        Assert.Equal("that slot is taken", ann.Lobby.SetSlot(3));
+        Assert.Equal("that slot is taken", lea.Lobby.SetBot(3, true));
+        Assert.Equal("that slot is taken", lea.Lobby.SetSlot(3));
+        Assert.Null(lea.Lobby.SetLock(3, false));
+        Settle();
+        Assert.Empty(ann.View.Locked);
+        Assert.Null(ann.Lobby.SetSlot(3));
+    }
+
+    [Fact]
+    public void ALockBeatsAMembersClaimAndTheyHearWhy()
+    {
+        var (lea, ann) = Pair();
+        ann.Lobby.SetSlot(7);
+        Assert.Null(lea.Lobby.SetLock(7, true));
+        Settle();
+        Assert.Equal(0, lea.View.Members.Single(m => m.Steam == ann.Id).Slot);
+        Assert.Contains("The leader locked that slot.", ann.Told);
+    }
+
+    [Fact]
+    public void TheLeaderBotsNeverTakeTheLeadersOwnSlot()
+    {
+        var (lea, _) = Pair();
+        lea.Lobby.SetSlot(4);
+        Settle();
+        Assert.Equal("that slot is taken", lea.Lobby.SetBot(4, true));
+        Assert.Equal("that slot is taken", lea.Lobby.SetLock(4, true));
+    }
+
+    [Fact]
+    public void TheLeaderMovesAPlayerAnywhereWithoutTheirWait()
+    {
+        var (lea, ann) = Pair();
+        var bob = Add("Bob");
+        lea.Lobby.Invite(bob.Id);
+        Settle();
+        bob.Steam.AcceptInvite(lea.View.Lobby);
+        Settle();
+        Assert.Null(ann.Lobby.SetSlot(2));
+        Assert.Null(lea.Lobby.Move(ann.Id, 6));
+        Settle();
+        foreach (var p in new[] { lea, ann, bob }) { Assert.Equal(6, p.View.Members.Single(m => m.Steam == ann.Id).Slot); }
+        Assert.Null(lea.Lobby.Move(ann.Id, 0));
+        Settle();
+        Assert.Equal(0, bob.View.Members.Single(m => m.Steam == ann.Id).Slot);
+        // Ann's own wait started with her own pick only.
+        _now += LobbySession.SlotCooldownMs;
+        Assert.Null(ann.Lobby.SetSlot(8));
+        Settle();
+        Assert.Equal("that slot is taken", lea.Lobby.Move(bob.Id, 8));
+        lea.Lobby.SetLock(1, true);
+        Settle();
+        Assert.Equal("that slot is taken", lea.Lobby.Move(bob.Id, 1));
+        Assert.Equal("slots are 0 to 8", lea.Lobby.Move(bob.Id, 9));
+        Assert.Equal("no such player", lea.Lobby.Move(lea.Id, 3));
+        Assert.Equal("no such player", lea.Lobby.Move(12345, 3));
+        Assert.Equal("only the leader moves players", ann.Lobby.Move(bob.Id, 3));
+        lea.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList());
+        Settle();
+        Assert.Equal("slots change between games", lea.Lobby.Move(bob.Id, 3));
+    }
+
+    [Fact]
+    public void AMoveFromAnyoneButTheLeaderIsIgnored()
+    {
+        var (lea, ann) = Pair();
+        var bob = Add("Bob");
+        lea.Lobby.Invite(bob.Id);
+        Settle();
+        bob.Steam.AcceptInvite(lea.View.Lobby);
+        Settle();
+        ann.Steam.SendLine(lea.View.Lobby, new LobbyLine(LobbyLine.Move, new[] { bob.Id }, new[] { "3" }).Format());
+        Settle();
+        Assert.Equal(0, lea.View.Members.Single(m => m.Steam == bob.Id).Slot);
+        lea.Steam.SendLine(lea.View.Lobby, new LobbyLine(LobbyLine.Move, new[] { bob.Id }, new[] { "3" }).Format());
+        Settle();
+        Assert.Equal(3, lea.View.Members.Single(m => m.Steam == bob.Id).Slot);
+    }
+
+    [Fact]
+    public void TheLeaderMovesABotToAFreeSlot()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.SetBot(3, true);
+        ann.Lobby.SetSlot(5);
+        Settle();
+        Assert.Equal("only the leader moves bots", ann.Lobby.MoveBot(3, 7));
+        Assert.Equal("there is no bot there", lea.Lobby.MoveBot(4, 7));
+        Assert.Equal("that slot is taken", lea.Lobby.MoveBot(3, 5));
+        Assert.Equal("slots are 1 to 8", lea.Lobby.MoveBot(3, 0));
+        Assert.Null(lea.Lobby.MoveBot(3, 7));
+        Settle();
+        Assert.Equal(new[] { 7 }, ann.View.Bots);
+    }
+
+    [Fact]
+    public void ADroppedCardMovesItsPlayerOrIsTheLeadersMove()
+    {
+        var (lea, ann) = Pair();
+        var annCard = ann.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Null(ann.Lobby.Place(annCard, 4));
+        Assert.Equal("wait a second between moves", ann.Lobby.Place(annCard, 5));
+        Assert.Equal("only the leader moves players", ann.Lobby.Place(lea.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), 5));
+        Assert.Null(lea.Lobby.SetBot(2, true));
+        Settle();
+        Assert.Null(lea.Lobby.Place(annCard, 0));
+        Assert.Null(lea.Lobby.Place("bot2", 6));
+        Assert.Equal("bots stay in a team", lea.Lobby.Place("bot6", 0));
+        Assert.Equal("slots are 1 to 8", lea.Lobby.Place("botx", 3));
+        Assert.Equal("no such player", lea.Lobby.Place("nobody", 3));
+        Settle();
+        Assert.Equal(0, lea.View.Members.Single(m => m.Steam == ann.Id).Slot);
+        Assert.Equal(new[] { 6 }, ann.View.Bots);
+    }
+
+    [Fact]
+    public void EveryPlayerSeesTheLobbyChatInOrder()
+    {
+        var (lea, ann) = Pair();
+        Assert.Null(ann.Lobby.Say("  gl  hf "));
+        Assert.Null(lea.Lobby.Say("ready?"));
+        Settle();
+        foreach (var p in new[] { lea, ann })
+        {
+            Assert.Equal(new[] { ("Ann", "gl  hf"), ("Lea", "ready?") }, p.View.Chat.Select(c => (c.Name, c.Text)));
+            Assert.Equal(new[] { ann.Id, lea.Id }, p.View.Chat.Select(c => c.Steam));
+        }
+        Assert.Equal("say something", ann.Lobby.Say(" \t "));
+        Assert.Equal("open a lobby first", Add("Bob").Lobby.Say("hi"));
+    }
+
+    [Fact]
+    public void AChatLineIsCleanedCutAndKeptAmongTheLastFifty()
+    {
+        var (lea, ann) = Pair();
+        ann.Lobby.Say("a\u0007b\nc" + new string('x', 300));
+        Settle();
+        var line = lea.View.Chat.Single().Text;
+        Assert.Equal(LobbyChat.MostChars, line.Length);
+        Assert.StartsWith("ab c", line);
+        for (var i = 0; i < LobbyChat.MostLines + 5; i++) { ann.Lobby.Say("line " + i); }
+        Settle();
+        Assert.Equal(LobbyChat.MostLines, lea.View.Chat.Count);
+        Assert.Equal("line " + (LobbyChat.MostLines + 4), lea.View.Chat.Last().Text);
+    }
+
+    [Fact]
+    public void ChatFromSomeoneWhoDoesNotCountIsIgnoredAndLeavingClearsIt()
+    {
+        var (lea, ann) = Pair();
+        var eve = _world.Player(76561198999999998UL, "Eve");
+        eve.Join(lea.View.Lobby);
+        Settle();
+        eve.SendLine(lea.View.Lobby, new LobbyLine(LobbyLine.Chat, Array.Empty<ulong>(), new[] { LobbyLine.Escape("hello") }).Format());
+        ann.Lobby.Say("hi");
+        Settle();
+        Assert.Equal(new[] { "hi" }, lea.View.Chat.Select(c => c.Text));
+        ann.Lobby.Leave();
+        Settle();
+        Assert.Empty(ann.View.Chat);
     }
 
     [Fact]
@@ -716,7 +1007,7 @@ public sealed class LobbyTests : IDisposable
     {
         var (lea, ann) = Pair();
         var before = lea.Changes.Count;
-        ann.Lobby.SetTeam(Team.Red);
+        ann.Lobby.SetSlot(2);
         ann.Plugins = new List<PluginHeld> { new("a", "1.0.0", false) };
         ann.Lobby.Tick();
         _world.Pump();
@@ -762,7 +1053,7 @@ public sealed class LobbyTests : IDisposable
         var (lea, ann) = Pair();
         var id = lea.View.Lobby;
         ann.Steam.OwnerUnknown = true;
-        ann.Lobby.SetTeam(Team.Red);
+        ann.Lobby.SetSlot(2);
         Settle();
         _now += LobbySession.OwnerMs - 1;
         Settle();
@@ -775,7 +1066,7 @@ public sealed class LobbyTests : IDisposable
         Settle();
         Assert.Equal(id, ann.View.Lobby);
         Assert.Empty(ann.Told);
-        Assert.Equal(Team.Red, lea.View.Members.Single(m => m.Steam == ann.Id).Team);
+        Assert.Equal(2, lea.View.Members.Single(m => m.Steam == ann.Id).Slot);
     }
 
     [Fact]

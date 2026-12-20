@@ -11,7 +11,7 @@ internal static class LobbySeats
     private const int AccountLength = 16;
 
     /// <summary>
-    /// Each member as a player (Red plays west, Blue east), the index of this player (the leader,
+    /// Each member as a player on their team, the index of this player (the leader,
     /// whose account is <paramref name="myAccount"/>), or why someone cannot be seated.
     /// </summary>
     public static (IReadOnlyList<LobbyPlayer> Players, int Host, string? Problem) Players(LobbyView view, string myAccount)
@@ -23,7 +23,7 @@ internal static class LobbySeats
             var account = m.Steam == view.Me ? myAccount : m.PlayFabId;
             if (account.Length != AccountLength) { return (players, host, $"{m.Name} is not signed in to Legion TD 2 yet."); }
             if (m.Steam == view.Me) { host = players.Count; }
-            players.Add(new LobbyPlayer(account, m.Name, m.Team switch { Team.Red => SeatTeam.West, Team.Blue => SeatTeam.East, _ => SeatTeam.None }));
+            players.Add(new LobbyPlayer(account, m.Name, m.Team switch { Team.West => SeatTeam.West, Team.East => SeatTeam.East, _ => SeatTeam.None }));
         }
         return host < 0 ? (players, host, "you are not in the lobby") : (players, host, null);
     }

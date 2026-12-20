@@ -321,6 +321,7 @@ class FakeBridge:
         self.pov_view = None
         self.actions = []
         self.modes, self.mode_handlers, self.mode_plays, self.mode_answer = [], [], [], None
+        self.mode_seats = {}
         self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "ProLeak Local", "map": "", "players": 0}]
         self.systems, self.policies, self.timers, self.cancelled = {}, {}, [], []
         self.mode_refused = False
@@ -541,8 +542,10 @@ class FakeBridge:
     def AssetMapRestore(self): self._asset("restore_map")
     def AssetLighting(self, look): self._asset("lighting", json.loads(look))
     def AssetLightingReset(self): self._asset("reset_lighting")
-    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]", record=False):
+    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]", record=False,
+                     seat=None):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
+        self.mode_seats[name] = seat
         self.mode_assets = json.loads(assets)
         self.mode_record = record
         return "p.test:" + name

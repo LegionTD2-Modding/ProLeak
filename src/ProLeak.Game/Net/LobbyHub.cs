@@ -121,14 +121,13 @@ internal sealed class LobbyHub : IDisposable
             case "leave":
                 Session.Leave();
                 return null;
-            case "team":
-                return arg switch
-                {
-                    "red" => Session.SetTeam(Team.Red),
-                    "blue" => Session.SetTeam(Team.Blue),
-                    "none" => Session.SetTeam(Team.None),
-                    _ => "a team is red, blue or none",
-                };
+            case "slot": return arg == "0" ? Session.SetSlot(0) : Slot(arg) is { } slot ? Session.SetSlot(slot) : SlotsAre;
+            case "bot": return Slot(arg) is { } bot ? Session.SetBot(bot, true) : SlotsAre;
+            case "unbot": return Slot(arg) is { } gone ? Session.SetBot(gone, false) : SlotsAre;
+            case "lock": return Slot(arg) is { } locked ? Session.SetLock(locked, true) : SlotsAre;
+            case "unlock": return Slot(arg) is { } open ? Session.SetLock(open, false) : SlotsAre;
+            case "place": return Place(arg);
+            case "chat": return Session.Say(arg);
             case "invite": return Id(arg) is { } friend ? Session.Invite(friend) : "no such player";
             case "policy":
                 return arg switch
@@ -138,12 +137,24 @@ internal sealed class LobbyHub : IDisposable
                     _ => "who invites is leader or all",
                 };
             case "leader": return Id(arg) is { } next ? Session.MakeLeader(next) : "no such player";
-            case "remove": return Id(arg) is { } member ? Session.Remove(member) : "no such player";
+            case "kick": return Id(arg) is { } member ? Session.Kick(member) : "no such player";
             case "ask_install": return AskInstall(arg);
             case "answer": return Answer(arg);
             case "rejoin": return Relay.Rejoin(Session.View);
             default: return "no such action " + action;
         }
+    }
+
+    private const string SlotsAre = "slots are 1 to 8";
+
+    private static int? Slot(string arg) => MemberData.ReadSlot(arg) is var slot and > 0 ? slot : null;
+
+    // A card dropped on a slot: "CARD SLOT", SLOT 0 for no team.
+    private string? Place(string arg)
+    {
+        var parts = arg.Split(' ');
+        if (parts.Length != 2) { return "place CARD SLOT"; }
+        return parts[1] == "0" ? Session.Place(parts[0], 0) : Slot(parts[1]) is { } slot ? Session.Place(parts[0], slot) : "slots are 0 to 8";
     }
 
     // The leader asks the members lacking a mode's plugin to install the approved version.

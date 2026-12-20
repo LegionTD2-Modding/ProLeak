@@ -17,7 +17,7 @@ public class CardStateTests
 
     private static LobbyMember M(ulong id, string name, Team team = Team.None, MemberState state = MemberState.Menu, string version = V,
         IReadOnlyList<PluginHeld>? plugins = null) =>
-        new(id, name, name.ToUpperInvariant(), team, state, plugins ?? new[] { Revenge }, id == Lea, version, version == V);
+        new(id, name, name.ToUpperInvariant(), team == Team.West ? 1 : team == Team.East ? 5 : 0, state, plugins ?? new[] { Revenge }, id == Lea, version, version == V);
 
     private static LobbyView View(LobbyRole role, params LobbyMember[] members) =>
         new(100, role == LobbyRole.Leader ? Lea : Ann, role, InvitePolicy.Leader, members, "", "", false, false, null);
@@ -43,7 +43,7 @@ public class CardStateTests
     public void TwoPlayersOnOneAccountAreNamed()
     {
         LobbyMember Claims(ulong id, string name, string account) =>
-            new(id, name, account, Team.None, MemberState.Menu, new[] { Revenge }, false, V, true);
+            new(id, name, account, 0, MemberState.Menu, new[] { Revenge }, false, V, true);
         Assert.Equal("Lea and Ann use the same Legion TD 2 account.", CardStates.For(Led(Claims(Ann, "Ann", "LEA"), M(Bob, "Bob")), "Classic", Classic, null).Reason);
         Assert.Equal("Ann and Bob use the same Legion TD 2 account.", CardStates.For(Led(Claims(Ann, "Ann", "X"), Claims(Bob, "Bob", "X")), "Classic", Classic, null).Reason);
         // Players still signing in have no account yet.
@@ -62,28 +62,28 @@ public class CardStateTests
     public void MorePicksThanATeamsSeats()
     {
         var twoEach = new ModeSeats(1, 1, 0, 2);
-        var view = Led(M(Ann, "Ann", Team.Blue), M(Bob, "Bob", Team.Blue), M(Cid, "Cid", Team.Blue));
-        Assert.Equal("This mode has 2 seats on Blue. 3 players picked Blue.", CardStates.For(view, "Classic", twoEach, null).Reason);
-        Assert.True(CardStates.For(Led(M(Ann, "Ann", Team.Blue), M(Bob, "Bob", Team.Blue)), "Classic", twoEach, null).Enabled);
+        var view = Led(M(Ann, "Ann", Team.East), M(Bob, "Bob", Team.East), M(Cid, "Cid", Team.East));
+        Assert.Equal("This mode has 2 seats on the East team. 3 players picked the East team.", CardStates.For(view, "Classic", twoEach, null).Reason);
+        Assert.True(CardStates.For(Led(M(Ann, "Ann", Team.East), M(Bob, "Bob", Team.East)), "Classic", twoEach, null).Enabled);
     }
 
     [Fact]
     public void APickedTeamWithoutSeats()
     {
         var westOnly = new ModeSeats(1, 3, 0, 0);
-        Assert.Equal("This mode has no player seats on Blue. Ann picked Blue.", CardStates.For(Led(M(Ann, "Ann", Team.Blue)), "Coop", westOnly, null).Reason);
-        Assert.True(CardStates.For(Led(M(Ann, "Ann", Team.Red)), "Coop", westOnly, null).Enabled);
+        Assert.Equal("This mode has no player seats on the East team. Ann picked the East team.", CardStates.For(Led(M(Ann, "Ann", Team.East)), "Coop", westOnly, null).Reason);
+        Assert.True(CardStates.For(Led(M(Ann, "Ann", Team.West)), "Coop", westOnly, null).Enabled);
     }
 
     [Fact]
     public void AHumanLaneNobodyCanTake()
     {
         var versus = new ModeSeats(1, 0, 1, 0);
-        var allRed = View(LobbyRole.Leader, M(Lea, "Lea", Team.Red), M(Ann, "Ann", Team.Red));
-        Assert.Equal("This mode has 1 seat on Red. 2 players picked Red.", CardStates.For(allRed, "Duel", versus, null).Reason);
+        var allWest = View(LobbyRole.Leader, M(Lea, "Lea", Team.West), M(Ann, "Ann", Team.West));
+        Assert.Equal("This mode has 1 seat on the West team. 2 players picked the West team.", CardStates.For(allWest, "Duel", versus, null).Reason);
         var openWest = new ModeSeats(0, 2, 1, 0);
-        Assert.Equal("This mode needs a player on Blue.", CardStates.For(allRed, "Duel", openWest, null).Reason);
-        Assert.True(CardStates.For(View(LobbyRole.Leader, M(Lea, "Lea", Team.Red), M(Ann, "Ann")), "Duel", openWest, null).Enabled);
+        Assert.Equal("This mode needs a player on the East team.", CardStates.For(allWest, "Duel", openWest, null).Reason);
+        Assert.True(CardStates.For(View(LobbyRole.Leader, M(Lea, "Lea", Team.West), M(Ann, "Ann")), "Duel", openWest, null).Enabled);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class CardStateTests
     public void SeatsCountTheirLanes()
     {
         Assert.Equal((1, 8), (Classic.Min, Classic.Max));
-        Assert.Equal(4, Classic.Seats(Team.Blue));
-        Assert.Equal(1, Classic.Humans(Team.Red));
+        Assert.Equal(4, Classic.Seats(Team.East));
+        Assert.Equal(1, Classic.Humans(Team.West));
     }
 }

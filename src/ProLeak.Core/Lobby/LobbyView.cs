@@ -22,13 +22,13 @@ public enum LobbyRole
 /// <summary>A counted member of the lobby, as every ProLeak in it shows them.</summary>
 public sealed class LobbyMember
 {
-    public LobbyMember(ulong steam, string name, string playFabId, Team team, MemberState state, IReadOnlyList<PluginHeld> plugins, bool leader,
+    public LobbyMember(ulong steam, string name, string playFabId, int slot, MemberState state, IReadOnlyList<PluginHeld> plugins, bool leader,
         string version, bool sameVersion)
     {
         Steam = steam;
         Name = name;
         PlayFabId = playFabId;
-        Team = team;
+        Slot = slot;
         State = state;
         Plugins = plugins;
         Leader = leader;
@@ -39,7 +39,10 @@ public sealed class LobbyMember
     public ulong Steam { get; }
     public string Name { get; }
     public string PlayFabId { get; }
-    public Team Team { get; }
+    /// <summary>The member's slot, 1 to 8, or 0 with no team.</summary>
+    public int Slot { get; }
+
+    public Team Team => MemberData.TeamOf(Slot);
     public MemberState State { get; }
     public IReadOnlyList<PluginHeld> Plugins { get; }
     public bool Leader { get; }
@@ -55,8 +58,12 @@ public sealed class LobbyMember
 public sealed class LobbyView
 {
     public LobbyView(ulong lobby, ulong me, LobbyRole role, InvitePolicy policy, IReadOnlyList<LobbyMember> members, string mode, string startToken,
-        bool records, bool canRejoin, string? updateTo)
+        bool records, bool canRejoin, string? updateTo, IReadOnlyList<int>? bots = null, IReadOnlyList<int>? locked = null,
+        IReadOnlyList<LobbyChat>? chat = null)
     {
+        Bots = bots ?? Array.Empty<int>();
+        Locked = locked ?? Array.Empty<int>();
+        Chat = chat ?? Array.Empty<LobbyChat>();
         Lobby = lobby;
         Me = me;
         Role = role;
@@ -95,12 +102,22 @@ public sealed class LobbyView
     /// <summary>The lobby's ProLeak version when this player plays another; null otherwise.</summary>
     public string? UpdateTo { get; }
 
+    /// <summary>The slots the leader gave to bots, in order.</summary>
+    public IReadOnlyList<int> Bots { get; }
+
+    /// <summary>The slots the leader locked, in order.</summary>
+    public IReadOnlyList<int> Locked { get; }
+
+    /// <summary>The lobby chat's last lines, oldest first.</summary>
+    public IReadOnlyList<LobbyChat> Chat { get; }
+
     /// <summary>This player's own entry, if counted.</summary>
     public LobbyMember? Mine => Members.FirstOrDefault(m => m.Steam == Me);
 
     /// <summary>Equal for views that draw the same.</summary>
-    public string Key() => string.Join("|", new object?[] { Lobby, Me, Role, Policy, Mode, StartToken, Records, CanRejoin, UpdateTo }
-        .Concat(Members.Select(m => string.Join(";", m.Steam, m.Name, m.PlayFabId, m.Team, m.State, m.Leader, m.Version, m.SameVersion,
+    public string Key() => string.Join("|", new object?[] { Lobby, Me, Role, Policy, Mode, StartToken, Records, CanRejoin, UpdateTo, MemberData.WriteSlots(Bots),
+            MemberData.WriteSlots(Locked), Chat.Count == 0 ? 0 : Chat[Chat.Count - 1].Seq }
+        .Concat(Members.Select(m => string.Join(";", m.Steam, m.Name, m.PlayFabId, m.Slot, m.State, m.Leader, m.Version, m.SameVersion,
             MemberData.WritePlugins(m.Plugins)))));
 }
 

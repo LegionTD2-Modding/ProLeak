@@ -20,9 +20,15 @@ public static class LobbyJson
         ["running"] = view.GameRunning,
         ["rejoin"] = view.CanRejoin,
         ["update_to"] = view.UpdateTo,
+        ["bots"] = view.Bots.ToList(),
+        ["locked"] = view.Locked.ToList(),
+        ["chat"] = view.Chat.Select<LobbyChat, object?>(c => new Dictionary<string, object?>
+        {
+            ["steam"] = Id(c.Steam), ["name"] = c.Name, ["text"] = c.Text, ["me"] = c.Steam == view.Me,
+        }).ToList(),
         ["members"] = view.Members.Select<LobbyMember, object?>(m => new Dictionary<string, object?>
         {
-            ["steam"] = Id(m.Steam), ["playfab"] = m.PlayFabId, ["name"] = m.Name, ["team"] = m.Team.ToString().ToLowerInvariant(),
+            ["steam"] = Id(m.Steam), ["playfab"] = m.PlayFabId, ["name"] = m.Name, ["slot"] = m.Slot, ["team"] = m.Team.ToString().ToLowerInvariant(),
             ["state"] = MemberData.WriteState(m.State), ["leader"] = m.Leader, ["same_version"] = m.SameVersion, ["version"] = m.Version,
             ["avatar"] = avatar(m.Steam), ["me"] = m.Steam == view.Me,
         }).ToList(),

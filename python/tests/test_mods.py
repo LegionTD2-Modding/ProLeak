@@ -1468,14 +1468,15 @@ ANN = "76561198000000002"
 BOB = "76561198000000003"
 
 
-def member(steam, name, team="none", state="menu", leader=False, me=False, same_version=True, version="0.1.0", avatar="icons/Ann.png"):
-    return {"steam": steam, "playfab": name.upper() + "PF", "name": name, "team": team, "state": state, "leader": leader, "same_version": same_version,
-            "version": version, "avatar": avatar, "me": me}
+def member(steam, name, slot=0, state="menu", leader=False, me=False, same_version=True, version="0.1.0", avatar="icons/Ann.png"):
+    team = "none" if not slot else "west" if slot <= 4 else "east"
+    return {"steam": steam, "playfab": name.upper() + "PF", "name": name, "slot": slot, "team": team, "state": state, "leader": leader,
+            "same_version": same_version, "version": version, "avatar": avatar, "me": me}
 
 
-def lobby(role, *members, policy="leader", rejoin=False, update_to=None):
-    return {"available": True, "lobby": "1", "role": role, "policy": policy, "mode": "", "running": False, "rejoin": rejoin,
-            "update_to": update_to, "members": list(members)}
+def lobby(role, *members, policy="leader", rejoin=False, update_to=None, bots=(), locked=(), chat=(), running=False):
+    return {"available": True, "lobby": "1", "role": role, "policy": policy, "mode": "", "running": running, "rejoin": rejoin,
+            "update_to": update_to, "members": list(members), "bots": list(bots), "locked": list(locked), "chat": list(chat)}
 
 
 def multiplayer(bridge):
@@ -1494,6 +1495,34 @@ def names_in(node):
     return [n["props"]["name"] for n in walk(node) if n["type"] == "member"]
 
 
+def slots_of(node):
+    return [n for n in walk(node) if n["type"] == "slot"]
+
+
+def slot_of(node, number):
+    return next(n for n in slots_of(node) if n["props"]["number"] == number)
+
+
+def pool_of(node):
+    return next(n for n in walk(node) if n["type"] == "pool")
+
+
+def tone_of(node, label):
+    return next(n for n in walk(node) if n["type"] == "button" and n["props"]["label"] == label)["props"].get("tone")
+
+
+def fire(pg, node, kind, value=None):
+    msg = {"op": "event", "page": pg["id"], "wid": node["wid"], "kind": kind}
+    if value is not None:
+        msg["value"] = value
+    _runtime.ui_event("core", json.dumps(msg))
+    return sent(bridge_of(), "page.set")[-1]
+
+
+def chat_of(node):
+    return next(n for n in walk(node) if n["type"] == "chat")
+
+
 def entry_of(node, title):
     return next(g for g in walk(node) if g["type"] == "group" and any(n["type"] == "heading" and n["props"]["text"] == title for n in walk(g)))
 
@@ -1510,17 +1539,111 @@ def test_without_steam_the_friends_tab_says_so(bridge):
     assert "Playing with friends needs Steam." in texts_in(multiplayer(bridge))
 
 
-def test_the_members_show_in_red_blue_and_no_team_columns_with_avatar_tags_and_state(bridge):
-    bridge.friends = lobby("leader", member(LEA, "Lea", team="red", leader=True, me=True),
-                           member(ANN, "Ann", team="blue", state="game"), member(BOB, "Bob", state="installing", avatar=""))
+def test_eight_slots_show_even_when_empty(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", slot=1, leader=True, me=True), member(ANN, "Ann", slot=6, state="game"),
+                           member(BOB, "Bob", state="installing", avatar=""), bots=[3], locked=[8])
     mp = multiplayer(bridge)
     teams = [t for t in walk(mp) if t["type"] == "team"]
-    assert [(t["props"]["title"], t["props"]["side"], t["props"]["note"], t["props"]["count"], names_in(t)) for t in teams] == [
-        ("Red team", "red", "West", 1, ["Lea"]), ("Blue team", "blue", "East", 1, ["Ann"]), ("No team", "none", "Random seat", 1, ["Bob"])]
+    assert [(t["props"]["title"], t["props"]["side"], t["props"]["count"], t["props"]["seats"]) for t in teams] == [
+        ("West team", "west", 2, 4), ("East team", "east", 1, 4)]
+    assert [[s["props"]["number"] for s in slots_of(t)] for t in teams] == [[1, 2, 3, 4], [5, 6, 7, 8]]
+    assert [s["props"]["state"] for s in slots_of(mp)] == ["player", "empty", "bot", "empty", "empty", "player", "empty", "locked"]
+    assert names_in(slot_of(mp, 3)) == ["ProLeak BOT"]
+    assert member_of(slot_of(mp, 3), "ProLeak BOT")["props"]["icon"] == "hud/img/icons/Bot.png"
+    assert names_in(pool_of(mp)) == ["Bob"]
     lea, ann, bob = (member_of(mp, n)["props"] for n in ("Lea", "Ann", "Bob"))
     assert [(m["state"], m["tone"]) for m in (lea, ann, bob)] == [("In menu", "neutral"), ("In a game", "busy"), ("Installing", "busy")]
     assert (lea["tags"], ann["tags"]) == (["Leader", "You"], [])
     assert (lea["icon"], bob["icon"]) == ("hud/img/icons/Ann.png", "hud/img/icons/DefaultAvatar.png")
+
+
+def test_join_takes_an_empty_slot_and_move_here_goes_back_to_no_team(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", slot=1, leader=True), member(ANN, "Ann", me=True), locked=[2])
+    pg = open_mods(bridge)
+    mp = tab(pg, "Multiplayer")
+    assert [s["props"]["join"] for s in slots_of(mp) if s["props"]["state"] != "player"] == [False] + [True] * 6
+    assert [labels_in(s) for s in slots_of(mp)] == [[]] * 8
+    assert labels_in(pool_of(mp)) == []
+    fire(pg, slot_of(mp, 6), "click")
+    assert bridge.friends_actions == ["slot 6"]
+    bridge.friends = lobby("member", member(LEA, "Lea", slot=1, leader=True), member(ANN, "Ann", slot=6, me=True))
+    pg = open_mods(bridge)
+    mp = tab(pg, "Multiplayer")
+    assert pool_of(mp)["props"]["empty"] is True
+    click_in(pg, pool_of(mp), "Move here")
+    assert bridge.friends_actions[-1] == "slot 0"
+
+
+def test_only_the_leader_adds_removes_and_locks(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", slot=1, leader=True, me=True), bots=[3], locked=[2])
+    pg = open_mods(bridge)
+    mp = tab(pg, "Multiplayer")
+    assert [labels_in(slot_of(mp, n)) for n in (2, 3, 4)] == [["Unlock"], ["Remove bot"], ["Add bot", "Lock"]]
+    assert tone_of(slot_of(mp, 3), "Remove bot") == "danger"
+    for number, label in ((4, "Add bot"), (4, "Lock"), (3, "Remove bot"), (2, "Unlock")):
+        pg = click_in(pg, slot_of(tab(pg, "Multiplayer"), number), label)
+    assert bridge.friends_actions == ["bot 4", "lock 4", "unbot 3", "unlock 2"]
+    bridge.friends = lobby("member", member(LEA, "Lea", slot=1, leader=True), member(ANN, "Ann", me=True), bots=[3], locked=[2])
+    mp = multiplayer(bridge)
+    assert [labels_in(slot_of(mp, n)) for n in (2, 3, 4)] == [[], [], []]
+
+
+def test_no_team_players_wait_in_the_pool_up_to_eight(bridge):
+    others = [member(str(76561198000000010 + i), f"P{i}") for i in range(7)]
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), *others)
+    mp = multiplayer(bridge)
+    pool = pool_of(mp)
+    assert (pool["props"]["title"], pool["props"]["note"]) == ("No team", "Each player here joins a team when the game starts.")
+    assert names_in(pool) == ["Lea"] + [f"P{i}" for i in range(7)]
+    assert [s["props"]["state"] for s in slots_of(mp)] == ["empty"] * 8
+
+
+def test_leave_and_kick_are_red(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
+    mp = multiplayer(bridge)
+    assert tone_of(mp, "Leave the lobby") == "danger"
+    assert tone_of(member_of(mp, "Ann"), "Kick") == "danger"
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    assert tone_of(multiplayer(bridge), "Close the lobby") == "danger"
+
+
+def test_a_player_drags_their_own_card_and_the_leader_any_card(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", slot=1, leader=True), member(ANN, "Ann", me=True), member(BOB, "Bob", slot=5),
+                           bots=[3], locked=[4])
+    pg = open_mods(bridge)
+    mp = tab(pg, "Multiplayer")
+    cards = {n["props"]["name"]: n["props"].get("drag") for n in walk(mp) if n["type"] == "member"}
+    assert cards == {"Lea": None, "Ann": ANN, "Bob": None, "ProLeak BOT": None}
+    assert [n for n in (2, 6, 7, 8) if slot_of(mp, n)["props"].get("drop")] == [2, 6, 7, 8]
+    assert [slot_of(mp, n)["props"].get("drop", False) for n in (1, 3, 4)] == [False, False, False]
+    assert (slot_of(mp, 2)["props"]["accepts"], pool_of(mp)["props"]["accepts"]) == (["player", "bot"], ["player"])
+    pg = fire(pg, slot_of(mp, 7), "change", ANN)
+    fire(pg, pool_of(tab(pg, "Multiplayer")), "change", ANN)
+    assert bridge.friends_actions == [f"place {ANN} 7", f"place {ANN} 0"]
+    bridge.friends = lobby("leader", member(LEA, "Lea", slot=1, leader=True, me=True), member(ANN, "Ann"), bots=[3])
+    mp = multiplayer(bridge)
+    cards = {n["props"]["name"]: (n["props"].get("drag"), n["props"].get("kind")) for n in walk(mp) if n["type"] == "member"}
+    assert cards == {"Lea": (LEA, "player"), "Ann": (ANN, "player"), "ProLeak BOT": ("bot3", "bot")}
+
+
+def test_during_a_game_nothing_moves(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", slot=1, leader=True, me=True), member(ANN, "Ann"), running=True)
+    mp = multiplayer(bridge)
+    assert [n["props"].get("drag") for n in walk(mp) if n["type"] == "member"] == [None, None]
+    assert not any(s["props"].get("drop") or s["props"]["join"] for s in slots_of(mp) if s["props"]["state"] == "empty")
+    assert not pool_of(mp)["props"].get("drop")
+    assert "Move here" not in labels_in(mp)
+
+
+def test_the_lobby_chat_shows_its_lines_and_says_what_is_typed(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True),
+                           chat=[{"steam": LEA, "name": "Lea", "text": "gl hf", "me": False}, {"steam": ANN, "name": "Ann", "text": "ty", "me": True}])
+    pg = open_mods(bridge)
+    box = chat_of(tab(pg, "Multiplayer"))
+    assert box["props"]["lines"] == [{"name": "Lea", "text": "gl hf", "me": False}, {"name": "Ann", "text": "ty", "me": True}]
+    assert (box["props"]["placeholder"], box["props"]["most"]) == ("Say something to the lobby", 200)
+    fire(pg, box, "change", "see you there")
+    assert bridge.friends_actions == ["chat see you there"]
 
 
 def test_a_member_on_another_version_shows_the_version_they_need(bridge):
@@ -1529,30 +1652,17 @@ def test_a_member_on_another_version_shows_the_version_they_need(bridge):
     assert (ann["state"], ann["tone"]) == ("Needs ProLeak 0.1.0", "bad")
 
 
-def test_each_other_team_has_a_button_that_joins_it(bridge):
-    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", team="red", me=True))
-    pg = open_mods(bridge)
-    teams = [t for t in walk(tab(pg, "Multiplayer")) if t["type"] == "team"]
-    assert [labels_in(t) for t in teams] == [[], ["Join Blue"], ["Leave your team"]]
-    assert labels_in(member_of(tab(pg, "Multiplayer"), "Ann")) == []
-    pg = click(pg, "Join Blue")
-    click(pg, "Leave your team")
-    assert bridge.friends_actions == ["team blue", "team none"]
-    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
-    assert labels_in(multiplayer(bridge)) == ["Join Red", "Join Blue", "Leave the lobby"]
-
-
-def test_the_leader_invites_sets_who_invites_hands_over_the_lead_removes_and_closes(bridge):
+def test_the_leader_invites_sets_who_invites_hands_over_the_lead_kicks_and_closes(bridge):
     bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
     pg = open_mods(bridge)
     mp = tab(pg, "Multiplayer")
-    assert labels_in(member_of(mp, "Ann")) == ["Make leader", "Remove"]
+    assert labels_in(member_of(mp, "Ann")) == ["Kick", "Make leader"]
     assert labels_in(member_of(mp, "Lea")) == []
     pg = click_in(pg, member_of(mp, "Ann"), "Make leader")
-    pg = click_in(pg, member_of(tab(pg, "Multiplayer"), "Ann"), "Remove")
+    pg = click_in(pg, member_of(tab(pg, "Multiplayer"), "Ann"), "Kick")
     pg = click(pg, "Everyone can invite")
     click(pg, "Leave the lobby")
-    assert bridge.friends_actions == [f"leader {ANN}", f"remove {ANN}", "policy all", "leave"]
+    assert bridge.friends_actions == [f"leader {ANN}", f"kick {ANN}", "policy all", "leave"]
     bridge.friends["policy"] = "all"
     click(open_mods(bridge), "Only I can invite")
     assert bridge.friends_actions[-1] == "policy leader"
@@ -1573,9 +1683,9 @@ def test_a_member_out_of_the_leaders_running_game_can_rejoin_it(bridge):
 def test_a_member_sees_no_leader_controls_and_invites_only_when_everyone_may(bridge):
     bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
     mp = multiplayer(bridge)
-    assert labels_in(mp) == ["Join Red", "Join Blue", "Leave the lobby"]
+    assert labels_in(mp) == ["Leave the lobby"]
     bridge.friends["policy"] = "all"
-    assert labels_in(multiplayer(bridge)) == ["Invite", "Join Red", "Join Blue", "Leave the lobby"]
+    assert labels_in(multiplayer(bridge)) == ["Invite", "Leave the lobby"]
 
 
 def test_invite_opens_the_picker_with_proleak_friends_first(bridge):
@@ -1817,10 +1927,10 @@ def test_the_party_bar_removes_leaves_and_invites_through_the_lobby(bridge):
     party_act(action="remove", steam=ANN)
     party_act(action="leave")
     party_act(action="invite")
-    assert bridge.friends_actions == [f"remove {ANN}", "leave"]
+    assert bridge.friends_actions == [f"kick {ANN}", "leave"]
     assert sent(bridge, "page.set")[-1]["id"] == "core/lobby-invite"
     _runtime.ui_event("p.other", json.dumps({"op": "lobby.party.act", "id": "p.other/party", "action": "leave"}))
-    assert bridge.friends_actions == [f"remove {ANN}", "leave"]
+    assert bridge.friends_actions == [f"kick {ANN}", "leave"]
 
 
 def test_a_member_who_may_not_invite_is_told_so_from_the_party_bar(bridge):

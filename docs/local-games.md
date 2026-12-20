@@ -73,20 +73,41 @@ A lobby holds up to 8 players. The leader chooses who can invite: **Everyone can
 **Only I can invite**.
 
 The Multiplayer tab shows each player's avatar, name and state (In menu, In a game, In another
-game, Installing), and marks the leader and your own row. A player on another ProLeak version is marked **Needs
+game, Installing), and marks the leader and you. A player on another ProLeak version is marked **Needs
 ProLeak** with the lobby's version, and sees **Update ProLeak to play in this lobby** with the
 update button. The tab updates as the lobby changes.
 
-The leader can hand the lead to another player with **Make leader**, and remove a player with
-**Remove**. Any player can leave with **Leave the lobby**. If the leader leaves, another player
+The leader can hand the lead to another player with **Make leader**, and send a player out of the
+lobby with **Kick**. A kicked player can come back only with a new invite. Any player can leave with
+**Leave the lobby**. If the leader leaves, another player
 becomes the leader. A leader alone in the lobby closes it with **Close the lobby**.
 
-### Teams
+### Slots and bots
 
-The Multiplayer tab lists the players in three columns: **Red team**, **Blue team** and **No team**.
-To change team, click **Join Red** or **Join Blue** under that team's column, or **Leave your team**
-under **No team**. Red plays the west lanes and Blue the east lanes. Players who picked a team play
-on it, and players without a team take the remaining player seats at random.
+The Multiplayer tab shows the lobby's 8 slots: **West team** (slots 1 to 4, the west lanes) and
+**East team** (slots 5 to 8, the east lanes). New players wait under **No team**. Click **Join** on
+an empty slot to take it, and **Move here** under **No team** to leave your slot. You can also drag
+your card onto an empty slot or onto **No team**. Each player waits one second between their own
+moves. If two players take the same slot at the same time, the one who joined the lobby first
+keeps it.
+
+The leader manages the slots:
+
+- **Add bot** puts a ProLeak BOT in an empty slot, and **Remove bot** takes it out.
+- **Lock** closes an empty slot, so that nobody takes it, and **Unlock** opens it again.
+- Dragging a card moves any player to an empty slot or to **No team**, and any bot to an empty
+  slot.
+
+Slots, bots and locks change only between games.
+
+The **Multiplayer** tab also holds the lobby chat. Type a message in the field under the players
+and press Enter to send it to everyone in the lobby. The chat keeps the last 50 messages, and each
+message holds up to 200 characters.
+
+When the game starts, each mode decides how the slots become lanes. By default, players and
+bots play in their team's lanes in slot order. Each player under **No team** joins the smaller
+team, chosen at random when the teams are even. Both teams must end with the same number of
+players and bots. A mode can set its own rules, such as one player only or up to 2 a team.
 
 ### The party bar
 
@@ -107,7 +128,8 @@ game joins it. For **ProLeak Local**, choose enough players a side in its window
 lobby. A mode the lobby cannot play has a greyed card, and its tooltip gives the reason:
 
 - The lobby has more or fewer players than the mode takes.
-- The team picks do not fit the mode's seats, or a team the mode needs has nobody to play it.
+- The slots or bots do not fit the mode's rules, such as teams of different sizes.
+- A player is not signed in to Legion TD 2 yet.
 - Two players use the same Legion TD 2 account.
 - A player is in another game, installing a plugin, or on another ProLeak version.
 - Some players lack the mode's plugin, or hold another version of it.

@@ -37,17 +37,29 @@ public class LobbyDataTests
     }
 
     [Theory]
-    [InlineData(Team.Red, "red")]
-    [InlineData(Team.Blue, "blue")]
-    [InlineData(Team.None, "")]
-    public void TeamsRoundTrip(Team team, string text)
+    [InlineData(1, "1")]
+    [InlineData(8, "8")]
+    [InlineData(0, "")]
+    public void SlotsRoundTrip(int slot, string text)
     {
-        Assert.Equal(text, MemberData.WriteTeam(team));
-        Assert.Equal(team, MemberData.ReadTeam(text));
+        Assert.Equal(text, MemberData.WriteSlot(slot));
+        Assert.Equal(slot, MemberData.ReadSlot(text));
     }
 
+    [Theory]
+    [InlineData("9")]
+    [InlineData("0")]
+    [InlineData("red")]
+    [InlineData("01")]
+    [InlineData(" 3")]
+    public void AnythingButASlotIsNoTeam(string text) => Assert.Equal(0, MemberData.ReadSlot(text));
+
     [Fact]
-    public void AnUnknownTeamIsNone() => Assert.Equal(Team.None, MemberData.ReadTeam("purple"));
+    public void ASlotNamesItsTeam()
+    {
+        Assert.Equal(new[] { Team.None, Team.West, Team.West, Team.East, Team.East },
+            new[] { 0, 1, 4, 5, 8 }.Select(MemberData.TeamOf));
+    }
 
     [Theory]
     [InlineData(MemberState.Menu, "menu")]

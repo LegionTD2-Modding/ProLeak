@@ -506,8 +506,37 @@ def test_extend_tooltip_asks_the_page_for_the_extended_text(bridge):
 
 
 def test_a_lobby_member_takes_an_entry_tone_and_counts_in_its_team():
-    lea = ui._member("Lea", "hud/img/icons/Lea.png", "In a game", "busy", tags=["Leader"], buttons=[("Remove", lambda: None, "quiet")])
-    team = ui._team("Red team", "red", "West", lea, ui.button("Join Red", style="small"))
-    assert (team.props["count"], lea.props["tone"], lea.children[0].props["tone"]) == (1, "busy", "quiet")
+    lea = ui._member("Lea", "hud/img/icons/Lea.png", "In a game", "busy", tags=["Leader"], buttons=[("Kick", lambda: None, "danger")])
+    team = ui._team("West team", "west", ui._slot(1, lea, state="player"), ui._slot(2, buttons=[("Lock", lambda: None)]),
+                    ui._slot(3, state="locked"))
+    assert (team.props["count"], team.props["seats"], lea.props["tone"], lea.children[0].props["tone"]) == (1, 3, "busy", "danger")
     with pytest.raises(ValueError, match="tone must be one of"):
         ui._member("Lea", "", "In a game", "amber")
+    with pytest.raises(ValueError, match="west or east"):
+        ui._team("Red team", "red")
+
+
+def test_a_slot_holds_an_occupant_or_its_buttons():
+    with pytest.raises(ValueError, match="a slot is empty"):
+        ui._slot(1, state="player")
+    with pytest.raises(ValueError, match="a slot is empty"):
+        ui._slot(1, ui._member("Lea", "", "In menu"))
+    with pytest.raises(ValueError, match="a slot is empty"):
+        ui._slot(1, ui._member("Lea", "", "In menu"), state="locked")
+    pool = ui._pool("No team", "Wait here.", buttons=[("Move here", lambda: None)])
+    assert (pool.props["empty"], [c.props["label"] for c in pool.children]) == (True, ["Move here"])
+    assert "drop" not in pool.props
+
+
+def test_a_slot_joins_on_click_and_takes_dropped_cards():
+    joined, dropped = [], []
+    empty = ui._slot(2, on_join=lambda: joined.append(2), on_drop=dropped.append, accepts=("player",))
+    assert (empty.props["join"], empty.props["drop"], empty.props["accepts"]) == (True, True, ["player"])
+    empty.on_click()
+    empty.on_change("76561198000000002")
+    assert (joined, dropped) == ([2], ["76561198000000002"])
+    # A locked slot never reads Join, whatever is passed.
+    assert ui._slot(3, state="locked", on_join=lambda: None).props["join"] is False
+    bot = ui._member("ProLeak BOT", "", "Bot", drag="bot3", kind="bot")
+    assert (bot.props["drag"], bot.props["kind"]) == ("bot3", "bot")
+    assert "drag" not in ui._member("Lea", "", "In menu").props

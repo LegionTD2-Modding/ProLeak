@@ -475,21 +475,68 @@ def _teams(*teams):
     return Widget("teams", children=teams)
 
 
-def _team(title, side, note, *widgets):
-    """One team of the lobby: its title in the team's color (`side` is `red`, `blue` or `none`),
-    where it plays (`note`), how many players it has, then its players and any button."""
-    count = sum(1 for w in widgets if w.type == "member")
-    return Widget("team", {"title": str(title), "side": side, "note": str(note), "count": count}, children=widgets)
+def _team(title, side, *slots):
+    """One team of the lobby: its title on a banner in the team's color (`side` is `west` or
+    `east`), how many of its slots are taken out of how many, then its slots."""
+    if side not in ("west", "east"):
+        raise ValueError(f"a team's side is west or east, got {side!r}")
+    count = sum(1 for w in slots if w.type == "slot" and w.props["state"] in ("player", "bot"))
+    seats = sum(1 for w in slots if w.type == "slot")
+    return Widget("team", {"title": str(title), "side": side, "count": count, "seats": seats}, children=slots)
 
 
-def _member(name, icon, state, tone="neutral", tags=(), buttons=()):
+_DROPS = ("player", "bot")
+
+
+def _small_buttons(buttons):
+    """Small buttons from `(label, on_click, tone)`, the tone optional."""
+    return [button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None) for b in buttons]
+
+
+def _slot(number, occupant=None, state="empty", buttons=(), on_join=None, on_drop=None, accepts=_DROPS):
+    """One slot of a lobby team, the same height whatever it holds: its occupant (a `_member`,
+    `state` `player` or `bot`), or a tile in place of the avatar (`empty` or `locked`) with small
+    buttons as `(label, on_click, tone)`. With `on_join`, the empty tile reads Join and calls it
+    when clicked. With `on_drop`, the slot takes a card of a kind in `accepts` dragged onto it,
+    and `on_drop` is called with the card."""
+    if state not in ("empty", "locked", "player", "bot") or (occupant is None) != (state in ("empty", "locked")):
+        raise ValueError(f"a slot is empty or locked without an occupant, or a player's or a bot's with one, got {state!r}")
+    props = {"number": int(number), "state": state, "join": on_join is not None and state == "empty"}
+    if on_drop is not None:
+        props.update(drop=True, accepts=[str(a) for a in accepts])
+    kids = [occupant] if occupant is not None else _small_buttons(buttons)
+    return Widget("slot", props, children=kids, on_click=on_join, on_change=on_drop)
+
+
+def _pool(title, note, *members, buttons=(), on_drop=None):
+    """The lobby's players with no team, in rows of four under the teams: its title, a note, the
+    players, and small buttons as `(label, on_click, tone)` in its head. With `on_drop`, a player's
+    card dragged onto it calls `on_drop` with the card."""
+    props = {"title": str(title), "note": str(note), "empty": not members}
+    if on_drop is not None:
+        props.update(drop=True, accepts=["player"])
+    return Widget("pool", props, children=[*_small_buttons(buttons), *members], on_change=on_drop)
+
+
+def _member(name, icon, state, tone="neutral", tags=(), buttons=(), drag=None, kind="player"):
     """A lobby player on one line: their avatar, their name with its tags (`Leader`, `You`), their
-    state in a tone (as an entry's badge), and small buttons as `(label, on_click, tone)`."""
+    state in a tone (as an entry's badge), and a column of small buttons as `(label, on_click,
+    tone)`, as wide with no buttons. With `drag`, the card can be dragged onto a slot that accepts
+    its `kind` (`player` or `bot`), which receives `drag`."""
     if tone not in _TONES:
         raise ValueError(f"tone must be one of {', '.join(_TONES)}, got {tone!r}")
     props = {"name": str(name), "icon": str(icon), "state": str(state), "tone": tone, "tags": [str(t) for t in tags]}
-    return Widget("member", props, children=[button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None)
-                                             for b in buttons])
+    if drag is not None:
+        props.update(drag=str(drag), kind=kind)
+    return Widget("member", props, children=_small_buttons(buttons))
+
+
+def _chat(lines, on_say, placeholder, most):
+    """The lobby chat: its last lines (`name`, `text` and `me` each), oldest first, then a field
+    that calls `on_say` with what the player typed on Enter and empties itself. The field takes at
+    most `most` characters."""
+    shown = [{"name": str(c.get("name", "")), "text": str(c.get("text", "")), "me": bool(c.get("me"))} for c in lines]
+    return Widget("chat", {"lines": shown, "placeholder": str(placeholder), "most": int(most)}, on_change=on_say)
 
 
 def _search(bind, on_change):

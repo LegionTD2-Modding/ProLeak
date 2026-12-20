@@ -32,9 +32,8 @@ public static class CardStates
 {
     /// <summary>
     /// The card of the mode <paramref name="title"/> for <paramref name="view"/>. Checks, first
-    /// failing first: the number of players, the team picks against the seats, two members on one
-    /// account, members busy or installing, members on another ProLeak, members without the leader's version of the mode's
-    /// plugin, and last that only the leader starts. Without a lobby the player is alone.
+    /// failing first: the number of players, the team picks against the seats, then the
+    /// <see cref="Members"/> checks. Without a lobby the player is alone.
     /// </summary>
     public static CardState For(LobbyView view, string title, ModeSeats seats, ModePlugin? plugin)
     {
@@ -42,21 +41,32 @@ public static class CardStates
         var count = Math.Max(1, members.Count);
         if (count > seats.Max) { return No($"{title} is for {Players(seats.Max)}. The lobby has {count}."); }
         if (count < seats.Min) { return No($"{title} needs {Players(seats.Min)}. The lobby has {count}."); }
-        foreach (var team in new[] { Team.Red, Team.Blue })
+        foreach (var team in new[] { Team.West, Team.East })
         {
             var picked = members.Where(m => m.Team == team).ToList();
             var room = seats.Seats(team);
-            if (picked.Count > 0 && room == 0) { return No($"This mode has no player seats on {team}. {Names(picked)} picked {team}."); }
-            if (picked.Count > room) { return No($"This mode has {room} seat{(room == 1 ? "" : "s")} on {team}. {picked.Count} players picked {team}."); }
+            if (picked.Count > 0 && room == 0) { return No($"This mode has no player seats on the {team} team. {Names(picked)} picked the {team} team."); }
+            if (picked.Count > room) { return No($"This mode has {room} seat{(room == 1 ? "" : "s")} on the {team} team. {picked.Count} players picked the {team} team."); }
         }
         // Without a lobby the player alone has picked no team.
         var free = count - members.Count(m => m.Team != Team.None);
-        foreach (var team in new[] { Team.Red, Team.Blue })
+        foreach (var team in new[] { Team.West, Team.East })
         {
             var missing = Math.Max(0, seats.Humans(team) - members.Count(m => m.Team == team));
-            if (missing > free) { return No($"This mode needs a player on {team}."); }
+            if (missing > free) { return No($"This mode needs a player on the {team} team."); }
             free -= missing;
         }
+        return Members(view, plugin) ?? CardState.Playable;
+    }
+
+    /// <summary>
+    /// The checks on the members themselves, first failing first: two members on one account,
+    /// members busy or installing, members on another ProLeak, members without the leader's
+    /// version of the mode's plugin, and last that only the leader starts. Null when they pass.
+    /// </summary>
+    public static CardState? Members(LobbyView view, ModePlugin? plugin)
+    {
+        var members = view.Members;
         if (members.Where(m => m.PlayFabId.Length > 0).GroupBy(m => m.PlayFabId).FirstOrDefault(g => g.Count() > 1) is { } shared)
         {
             return No($"{Names(shared)} use the same Legion TD 2 account.");
@@ -71,7 +81,7 @@ public static class CardStates
         if (others.Where(m => !m.SameVersion).ToList() is { Count: > 0 } behind) { return No($"{Names(behind)} {Needs(behind)} ProLeak {leaderVersion}."); }
         if (plugin != null && PluginCheck(others, plugin) is { } missingPlugin) { return missingPlugin; }
         if (view.Role == LobbyRole.Member) { return No("Only the leader starts a game."); }
-        return CardState.Playable;
+        return null;
     }
 
     private static CardState? PluginCheck(IReadOnlyList<LobbyMember> others, ModePlugin plugin)

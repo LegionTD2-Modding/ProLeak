@@ -15,19 +15,32 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 .proleak-party-helmet img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 /* Columns side by side start level at their tops. */
 .proleak-row > .proleak-column { vertical-align: top; }
-/* The lobby's teams: three columns of the same width, each under a band in its team's color. */
+/* The lobby's teams: two columns of the same width, each under a banner in its team's color (the
+   game's own: orange for the West team, blue for the East team). */
 .proleak-teams { display: flex; align-items: stretch; margin-top: 0.5rem; line-height: normal; }
-.proleak-team { flex: 1 1 0; min-width: 0; margin-left: 0.5rem; padding: 0.6rem 0.8rem 0.8rem; background: rgba(19, 18, 21, 0.9);
-  border-top: 3px solid #8a8a8a; }
+.proleak-team { flex: 1 1 0; min-width: 0; margin-left: 0.5rem; padding: 0 0.8rem 0.4rem; background: rgba(19, 18, 21, 0.9); }
 .proleak-team:first-child { margin-left: 0; }
-.proleak-team-red { border-top-color: #e04646; }
-.proleak-team-blue { border-top-color: #3d81ff; }
-.proleak-team-head { display: flex; align-items: baseline; padding-bottom: 0.4rem; color: white; }
-.proleak-team-title { font-size: 1.3rem; font-weight: bold; }
-.proleak-team-red .proleak-team-title { color: #ff6b6b; }
-.proleak-team-blue .proleak-team-title { color: #6fa4ff; }
-.proleak-team-note { margin-left: 0.6rem; font-size: 0.85rem; color: rgba(255, 255, 255, 0.5); }
-.proleak-team-count { margin-left: auto; font-size: 1.1rem; color: #c8c8c8; }
+.proleak-team-head { display: flex; align-items: center; margin: 0 -0.8rem 0.3rem; padding: 0.25rem 0.8rem; color: white; }
+.proleak-team-west .proleak-team-head { background: linear-gradient(to right, rgba(201, 124, 22, 0.95), rgba(201, 124, 22, 0.25)); }
+.proleak-team-east .proleak-team-head { background: linear-gradient(to right, rgba(36, 112, 214, 0.95), rgba(36, 112, 214, 0.25)); }
+.proleak-team-title { font-size: 1.3rem; text-transform: uppercase; letter-spacing: 0.15em; }
+.proleak-team-count { margin-left: auto; font-size: 1.05rem; color: rgba(255, 255, 255, 0.85); }
+/* Each slot is one fixed height, so the four of a team line up whatever they hold. */
+.proleak-slot { display: flex; align-items: center; height: 3.6rem; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.proleak-slot > .proleak-member { flex: 1 1 auto; align-self: stretch; min-width: 0; padding: 0; border-top: 0; }
+.proleak-slot-empty, .proleak-slot-locked { border-top-style: dashed; }
+/* An empty or locked slot shows a tile where the avatar stands. */
+.proleak-slot-tile { flex: none; display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem;
+  margin-right: 0.6rem; box-sizing: border-box; border: 1px dashed rgba(255, 255, 255, 0.25); color: rgba(255, 255, 255, 0.35); }
+.proleak-slot-tile img { width: 1.7rem; height: 1.7rem; opacity: 0.6; }
+.proleak-slot-plus { font-size: 2rem; line-height: 2rem; }
+.proleak-slot-label { flex: 1 1 auto; min-width: 0; font-size: 1.1rem; color: rgba(255, 255, 255, 0.35); }
+.proleak-slot-join { cursor: pointer; }
+.proleak-slot-tile.proleak-slot-join { border-style: solid; border-color: rgba(255, 204, 0, 0.6); color: #ffcc00; }
+.proleak-slot-label.proleak-slot-join { color: #ffcc00; }
+.proleak-slot-tile.proleak-slot-join:hover { border-color: #ffcc00; background: rgba(255, 204, 0, 0.12); }
+.proleak-slot-label.proleak-slot-join:hover { color: white; }
+.proleak-slot-bot .proleak-member-avatar { border-color: rgba(255, 255, 255, 0.2); }
 .proleak-member { display: flex; align-items: center; padding: 0.4rem 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .proleak-member-avatar { flex: none; width: 2.6rem; height: 2.6rem; margin-right: 0.6rem; border: 1px solid rgba(255, 255, 255, 0.4); }
 .proleak-member-body { flex: 1 1 auto; min-width: 0; }
@@ -38,13 +51,41 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 .proleak-member-tag-leader { color: #ffcc00; }
 .proleak-member-tag-you { color: #b5f6f1; }
 .proleak-member-state { font-size: 0.85rem; line-height: 1.2rem; }
-.proleak-member-actions { flex: none; display: flex; flex-direction: column; margin-left: 0.4rem; }
-.proleak-member-actions .proleak-small, .proleak-member-actions .proleak-small:hover { margin: 0.1rem 0; padding: 0.1rem 0.5rem; font-size: 0.8rem;
-  text-align: center; border-width: 1px; }
-.proleak-teams + .proleak-row { margin-top: 0.4rem; }
-/* The button that joins a team stands across its column, under its players. */
-.proleak-team > .proleak-small, .proleak-team > .proleak-small:hover { display: block; margin: 0.6rem 0 0; padding: 0.3rem 0; text-align: center;
-  border-width: 1px; border-style: dashed; }
+/* The buttons of a card or slot: one column of fixed width at its top right, kept with no button,
+   so that Kick stands at the same place on every card. */
+.proleak-member-actions { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start;
+  width: 6.6rem; margin-left: 0.4rem; padding-top: 0.2rem; box-sizing: border-box; }
+.proleak-member-actions .proleak-small, .proleak-member-actions .proleak-small:hover { display: block; width: 100%; box-sizing: border-box;
+  margin: 0 0 0.15rem; padding: 0.1rem 0.3rem; font-size: 0.8rem; text-align: center; white-space: nowrap; border-width: 1px; }
+.proleak-draggable { cursor: move; }
+/* A dragged card follows the pointer as a copy, and each zone that takes it lights up. */
+.proleak-drag-ghost { position: fixed; z-index: 1000; pointer-events: none; opacity: 0.85; padding: 0.4rem 0.6rem;
+  background: rgba(19, 18, 21, 0.95); border: 1px solid #ffcc00; line-height: normal; }
+.proleak-dragging-player .proleak-drop-player, .proleak-dragging-bot .proleak-drop-bot { background: rgba(255, 204, 0, 0.05); }
+.proleak-dragging-player .proleak-drop-player.proleak-drop-over,
+.proleak-dragging-bot .proleak-drop-bot.proleak-drop-over { background: rgba(255, 204, 0, 0.18); }
+/* The players with no team, across both columns in rows of four. */
+.proleak-pool { margin-top: 0.5rem; padding: 0.6rem 0.8rem 0.4rem; line-height: normal; background: rgba(19, 18, 21, 0.9);
+  border-top: 3px solid #8a8a8a; }
+.proleak-pool-head { display: flex; align-items: baseline; padding-bottom: 0.4rem; color: white; }
+.proleak-pool-title { font-size: 1.3rem; font-weight: bold; color: #c8c8c8; }
+.proleak-pool-note { margin-left: 0.6rem; font-size: 0.85rem; color: rgba(255, 255, 255, 0.5); }
+.proleak-pool-actions { margin-left: auto; }
+.proleak-pool-actions .proleak-small, .proleak-pool-actions .proleak-small:hover { margin: 0; padding: 0.15rem 0.6rem; font-size: 0.85rem;
+  border-width: 1px; }
+.proleak-pool-grid { display: flex; flex-wrap: wrap; }
+.proleak-pool-cell { flex: 0 0 25%; min-width: 0; box-sizing: border-box; padding-right: 0.6rem; }
+.proleak-pool-cell > .proleak-member { height: 3.6rem; box-sizing: border-box; }
+.proleak-pool-empty { padding: 0.5rem 0; font-size: 0.95rem; color: rgba(255, 255, 255, 0.35); border-top: 1px dashed rgba(255, 255, 255, 0.08); }
+/* The lobby chat under the players: its last lines, then the field to say something. */
+.proleak-chat { margin-top: 0.5rem; padding: 0.5rem 0.8rem; line-height: normal; background: rgba(19, 18, 21, 0.9); }
+.proleak-chat-lines { height: 6.5rem; overflow-y: auto; font-size: 0.95rem; color: #e6e6e6; }
+.proleak-chat-line { padding: 0.05rem 0; word-wrap: break-word; }
+.proleak-chat-name { color: #6fa4ff; font-weight: bold; }
+.proleak-chat-mine .proleak-chat-name { color: #b5f6f1; }
+.proleak-chat-empty { color: rgba(255, 255, 255, 0.35); }
+.proleak-chat .proleak-chat-input { display: block; width: 100%; max-width: none; box-sizing: border-box; margin: 0.4rem 0 0; }
+.proleak-chat + .proleak-row { margin-top: 0.4rem; }
 .proleak-input { color: white; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); padding: 0.2vh 0.4vw; }
 .proleak-button { display: inline-block; padding: 0.6vh 1vw; margin: 0.4vh 0; cursor: pointer; color: white;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }

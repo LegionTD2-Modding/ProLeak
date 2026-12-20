@@ -11,6 +11,7 @@ Server scope must be deterministic: use `game.random` and the server clock (`gam
 from __future__ import annotations
 
 import json
+import random as _random
 from collections.abc import Callable
 
 from . import _api, _runtime
@@ -39,7 +40,8 @@ _SYSTEMS = {
 
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
          hue: float | None = None, info: str | None = None, info_popup: str | None = None,
-         map: str | None = None, players: int | None = None, assets: list[str] | None = None, record: bool = False) -> Callable[[Setup], Setup]: # noqa: A002
+         map: str | None = None, players: int | None = None, assets: list[str] | None = None, record: bool = False,
+         seat: Callable[[Lobby], dict[int, LobbyPlayer | Bot] | Refusal] | None = None) -> Callable[[Setup], Setup]: # noqa: A002
     """Registers a game mode of this plugin, as the decorator of its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -51,10 +53,15 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
     map, and the classic map otherwise. To find out, `setup` runs on the classic map first, then
     again on the 2v2 map when the lanes fit there, so it should do nothing but set the game up.
 
-    ProLeak also runs `setup` once on a game that never starts, to read how many players the mode
-    seats (see [Lane.open][proleak.modes.Lane.open]). It keeps the result until the plugin
-    reloads, so `setup` must set the same lanes on every run. It runs before the lobby's players
-    are known, and the server seats them afterwards.
+    With `seat`, the mode decides who plays which lane: ProLeak calls `seat(lobby)` with the
+    [Lobby][proleak.modes.Lobby] (or the player alone), and sets the lanes it returns before
+    `setup` runs. `setup` then reads the lanes but cannot change them. `seat` also runs each time
+    the lobby changes, and the card shows the reason of a [refuse][proleak.modes.refuse].
+
+    Without `seat`, `setup` sets the lanes itself. ProLeak runs it once on a game that never
+    starts, to read how many players the mode seats (see [Lane.open][proleak.modes.Lane.open]). It
+    keeps the result until the plugin reloads, so `setup` must set the same lanes on every run.
+    Lobby players keep the team of their slot and take that team's free seats.
 
     The game loads the mode's `assets` as its server starts, its loading screen waits for them,
     and the plugin may use them while its mode plays. `play(name)` starts the mode from code.
@@ -79,6 +86,11 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
             [assets.register][proleak.assets.register] takes them.
         record: True records the mode's games when the player has Record games on, as ProLeak's
             own copy of the game is recorded. False (the default) never records them.
+        seat: Places the lobby's players and bots on lanes: it accepts a
+            [Lobby][proleak.modes.Lobby] and returns a dict of lane (1 to 8) to
+            [LobbyPlayer][proleak.modes.LobbyPlayer] or [Bot][proleak.modes.Bot], or a
+            [refuse][proleak.modes.refuse]. Lanes left out are closed. Each player must have
+            exactly one lane. [seat_default][proleak.modes.seat_default] is the usual start.
 
     Example:
         from proleak import modes
@@ -93,13 +105,17 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
             game.lanes[6].idle()
             game.mercenaries.enabled = False
     """
+    if seat is not None and not callable(seat):
+        raise TypeError("seat is a function that accepts the lobby")
+
     def register(setup):
         def run(raw):
             setup(Game(raw))
         with mapped():
             _runtime.bridge().ModeRegister(str(name), str(title), str(subtitle), str(map or ""), int(players or 0), str(image or ""),
                                            str(tooltip or ""), float("nan") if hue is None else float(hue), str(info or ""),
-                                           str(info_popup or ""), run, json.dumps([str(a) for a in assets or []]), bool(record))
+                                           str(info_popup or ""), run, json.dumps([str(a) for a in assets or []]), bool(record),
+                                           None if seat is None else _seat_runner(seat))
         return setup
     return register
 
@@ -311,6 +327,182 @@ class bots: # noqa: N801
         if not 0.0 <= float(king_heal) <= 1.0:
             raise ValueError(f"king_heal is a share of the king's life, 0 to 1, got {king_heal!r}")
         return Bot("basic", float(king_heal))
+
+
+class LobbyPlayer:
+    """A player of the lobby, as a seat function sees them.
+
+    Attributes:
+        name: Their Steam name.
+        leader: True for the lobby's leader.
+        me: True for the player at this computer, whose game hosts the server.
+    """
+
+    def __init__(self, key: str, name: str, leader: bool, me: bool):
+        self._key = key
+        self.name = name
+        self.leader = leader
+        self.me = me
+
+    def __repr__(self):
+        return f"LobbyPlayer({self.name!r})"
+
+
+class LobbyTeam:
+    """One team of the lobby: West (lanes 1 to 4) or East (lanes 5 to 8).
+
+    Attributes:
+        places: Its 4 slots in the lobby's order, each a [LobbyPlayer][proleak.modes.LobbyPlayer], a
+            [Bot][proleak.modes.Bot] the leader put there, or None when empty or locked.
+        players: The players in its slots, in order.
+        bots: The bots in its slots, in order.
+        count: Its players and bots.
+    """
+
+    def __init__(self, places):
+        self.places = tuple(places)
+        self.players = tuple(p for p in self.places if isinstance(p, LobbyPlayer))
+        self.bots = tuple(p for p in self.places if isinstance(p, Bot))
+        self.count = len(self.players) + len(self.bots)
+
+
+class Lobby:
+    """The lobby a [seat][proleak.modes.mode] function places on lanes.
+
+    Attributes:
+        west: The West team, a [LobbyTeam][proleak.modes.LobbyTeam].
+        east: The East team, a [LobbyTeam][proleak.modes.LobbyTeam].
+        others: The players with no team, in the order they joined.
+        players: Every player: the West team's, the East team's, then the others.
+        bots: Every bot: the West team's, then the East team's.
+        total: The players and bots.
+        solo: True when the player plays alone, without a lobby.
+        random: A `random.Random` for choices such as who joins which team. Card checks use a
+            fixed seed, so a refusal must not depend on it.
+
+    Example:
+        from proleak import modes
+
+        def seat(lobby):
+            if lobby.bots:
+                return modes.refuse("Duel is for players only. Remove the bots.")
+            return modes.seat_default(lobby)
+    """
+
+    def __init__(self, west, east, others, solo, rng):
+        self.west = west
+        self.east = east
+        self.others = tuple(others)
+        self.players = west.players + east.players + self.others
+        self.bots = west.bots + east.bots
+        self.total = len(self.players) + len(self.bots)
+        self.solo = solo
+        self.random = rng
+
+    @staticmethod
+    def _read(raw):
+        def one(p):
+            if p is None:
+                return None
+            if p.get("bot"):
+                return bots.basic()
+            return LobbyPlayer(str(p["key"]), str(p["name"]), bool(p.get("leader")), bool(p.get("me")))
+        return Lobby(LobbyTeam(one(p) for p in raw["west"]), LobbyTeam(one(p) for p in raw["east"]), [one(p) for p in raw["others"]],
+                     bool(raw.get("solo")), _random.Random(int(raw.get("seed", 0))))
+
+
+class Refusal:
+    """A lobby the mode does not play, made by [refuse][proleak.modes.refuse].
+
+    Attributes:
+        reason: Why, as the mode's card shows it.
+    """
+
+    def __init__(self, reason: str):
+        self.reason = reason
+
+
+def refuse(reason: str) -> Refusal:
+    """What a seat function returns for a lobby the mode does not play. The card is disabled and
+    shows `reason` in its tooltip.
+
+    Args:
+        reason: One or two sentences that say what to change.
+
+    Example:
+        from proleak import modes
+
+        def seat(lobby):
+            if len(lobby.players) != 1:
+                return modes.refuse("Weekly Revenge is for one player.")
+            return {1: lobby.players[0]}
+    """
+    if not str(reason).strip():
+        raise ValueError("a refusal says why")
+    return Refusal(str(reason))
+
+
+_LANES_A_SIDE = 4
+
+
+def seat_default(lobby: Lobby) -> dict[int, LobbyPlayer | Bot] | Refusal:
+    """What the lobby asks for: each team's players and bots on its lanes in slot order (West from
+    lane 1, East from lane 5). Each player with no team joins the smaller team, in a random order,
+    with a coin flip when the teams are even. A player alone takes lane 1. It refuses more players
+    and bots than lanes, and teams of different sizes.
+
+    Args:
+        lobby: The lobby given to the seat function.
+
+    Example:
+        from proleak import modes
+
+        def seat(lobby):
+            seated = modes.seat_default(lobby)
+            if isinstance(seated, modes.Refusal) or len(seated) <= 4:
+                return seated
+            return modes.refuse("Duo is for up to 2 players a team.")
+    """
+    if lobby.total > 2 * _LANES_A_SIDE:
+        return refuse("There are more players and bots than lanes.")
+    west = [p for p in lobby.west.places if p is not None]
+    east = [p for p in lobby.east.places if p is not None]
+    others = list(lobby.others)
+    lobby.random.shuffle(others)
+    for p in others:
+        to_west = len(west) < len(east) or (len(west) == len(east) and lobby.random.random() < 0.5)
+        if len(west if to_west else east) >= _LANES_A_SIDE:
+            to_west = not to_west
+        (west if to_west else east).append(p)
+    if lobby.total == 1:
+        return {1: (west + east)[0]}
+    if len(west) != len(east):
+        return refuse(f"West has {len(west)} and East {len(east)}. Teams need the same number of players and bots.")
+    seated = {1 + i: p for i, p in enumerate(west)}
+    seated.update({_LANES_A_SIDE + 1 + i: p for i, p in enumerate(east)})
+    return seated
+
+
+def _seat_runner(seat):
+    """The seat function as the server calls it: the lobby as JSON in, the lanes or a refusal as JSON out."""
+    def run(raw):
+        result = seat(Lobby._read(json.loads(str(raw))))
+        if isinstance(result, Refusal):
+            return json.dumps({"refuse": result.reason})
+        if not isinstance(result, dict):
+            raise TypeError(f"a seat function returns a dict of lanes or modes.refuse(...), got {type(result).__name__}")
+        lanes = {}
+        for lane, who in result.items():
+            if isinstance(lane, bool) or not isinstance(lane, int):
+                raise TypeError(f"a lane is a number 1 to 8, got {lane!r}")
+            if isinstance(who, LobbyPlayer):
+                lanes[str(lane)] = {"key": who._key}
+            elif isinstance(who, Bot):
+                lanes[str(lane)] = {"bot": who.king_heal}
+            else:
+                raise TypeError(f"lane {lane} holds a player or a bot, got {who!r}")
+        return json.dumps({"lanes": lanes})
+    return run
 
 
 class Lane:

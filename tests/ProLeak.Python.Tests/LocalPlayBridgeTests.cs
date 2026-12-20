@@ -104,7 +104,8 @@ public class LocalPlayBridgeTests : IDisposable
     // A lobby this player leads (or not), with this many others in the menus.
     private void InLobby(int others, LobbyRole role = LobbyRole.Leader, MemberState state = MemberState.Menu, Team team = Team.None)
     {
-        var members = Enumerable.Range(0, others + 1).Select(i => new LobbyMember(1UL + Convert.ToUInt64(i), "P" + i, "", team, i == 0 ? MemberState.Menu : state,
+        var members = Enumerable.Range(0, others + 1).Select(i => new LobbyMember(1UL + Convert.ToUInt64(i), "P" + i, "",
+            team == Team.West ? 1 + i : team == Team.East ? 5 + i : 0, i == 0 ? MemberState.Menu : state,
             Array.Empty<PluginHeld>(), i == 0, "1.0.0", true)).ToList();
         _f.Runtime.Bridge.GameModes.LobbyView = () => new LobbyView(9000, role == LobbyRole.Leader ? 1UL : 2UL, role, InvitePolicy.Leader, members, "", "", false, false, null);
     }
@@ -126,11 +127,11 @@ public class LocalPlayBridgeTests : IDisposable
     }
 
     [Fact]
-    public void TwoFriendsMayBothPlayBlue()
+    public void TwoFriendsMayBothPlayEast()
     {
-        InLobby(others: 1, team: Team.Blue);
+        InLobby(others: 1, team: Team.East);
         Assert.Contains("\"reason\":\"\"", ClassicCard());
-        Assert.Equal("This mode has 1 seat on Blue. 2 players picked Blue.", AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":1"))));
+        Assert.Equal("This mode has 1 seat on the East team. 2 players picked the East team.", AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":1"))));
         Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":2"))));
         Assert.Equal(1, _f.Game.LocalPlays);
     }

@@ -27,6 +27,9 @@ public sealed class LobbySession : IDisposable
     /// <summary>A lobby whose owner Steam does not name for this long is lost.</summary>
     public const long OwnerMs = 60_000;
 
+    /// <summary>A member other than the leader changes their own slot at most once in this many milliseconds.</summary>
+    public const long SlotCooldownMs = 1_000;
+
     private readonly ILobbyTransport _steam;
     private readonly string _version;
     private readonly Func<string> _account;
@@ -53,7 +56,11 @@ public sealed class LobbySession : IDisposable
     private bool _owning;
     private ulong _knownOwner;
     private bool _knownRunning;
-    private Team _team;
+    private int _slot;
+    // When this player last changed their own slot.
+    private long? _movedAt;
+    private readonly List<LobbyChat> _chat = new();
+    private long _chatSeq;
     private InstallRequest? _installing;
     // A request whose plugin the registry has not answered for yet, and when it came.
     private (InstallRequest Request, long Since)? _asked;
@@ -137,13 +144,110 @@ public sealed class LobbySession : IDisposable
         Refresh();
     }
 
-    public string? SetTeam(Team team)
+    /// <summary>
+    /// Sits this player in a free slot, 1 to 8, or with no team (0), between games. A member other
+    /// than the leader waits <see cref="SlotCooldownMs"/> between their own changes. Null, or why not.
+    /// </summary>
+    public string? SetSlot(int slot)
     {
         if (!InLobby) { return "open a lobby first"; }
-        _team = team;
+        if (slot != 0 && MemberData.TeamOf(slot) == Team.None) { return SlotsAre; }
+        if (Running) { return SlotsBetweenGames; }
+        if (slot != 0 && slot != _slot && Taken(slot, _steam.Me)) { return SlotTaken; }
+        if (!IsLeader && _movedAt is { } at && _clock() - at < SlotCooldownMs) { return "wait a second between moves"; }
+        if (!IsLeader) { _movedAt = _clock(); }
+        _slot = slot;
         _dirty = true;
         return null;
     }
+
+    /// <summary>The leader puts a bot in a free slot, or takes it away, between games. Null, or why not.</summary>
+    public string? SetBot(int slot, bool on) => SetSlotData(LobbyKeys.Bots, slot, on, "only the leader adds bots");
+
+    /// <summary>The leader locks a free slot, so that nobody takes it, or unlocks it, between games. Null, or why not.</summary>
+    public string? SetLock(int slot, bool on) => SetSlotData(LobbyKeys.Locked, slot, on, "only the leader locks slots");
+
+    private string? SetSlotData(string key, int slot, bool on, string leaderOnly)
+    {
+        if (!InLobby) { return "open a lobby first"; }
+        if (!IsLeader) { return leaderOnly; }
+        if (MemberData.TeamOf(slot) == Team.None) { return SlotsAre; }
+        if (Running) { return SlotsBetweenGames; }
+        var slots = MemberData.ReadSlots(Data(key)).ToList();
+        if (on == slots.Contains(slot)) { return null; }
+        if (on && Taken(slot, 0)) { return SlotTaken; }
+        if (on) { slots.Add(slot); }
+        else { slots.Remove(slot); }
+        _steam.SetLobbyData(_lobby, key, MemberData.WriteSlots(slots));
+        return null;
+    }
+
+    /// <summary>The leader moves another member to a free slot, or to no team (0), between games. Null, or why not.</summary>
+    public string? Move(ulong member, int slot)
+    {
+        if (!InLobby) { return "open a lobby first"; }
+        if (!IsLeader) { return "only the leader moves players"; }
+        if (slot != 0 && MemberData.TeamOf(slot) == Team.None) { return "slots are 0 to 8"; }
+        if (Running) { return SlotsBetweenGames; }
+        if (member == _steam.Me || Build().Members.All(m => m.Steam != member)) { return "no such player"; }
+        if (slot != 0 && Taken(slot, member)) { return SlotTaken; }
+        Send(LobbyLine.Move, new[] { member }, slot.ToString(CultureInfo.InvariantCulture));
+        return null;
+    }
+
+    /// <summary>The leader moves a bot to a free slot, between games. Null, or why not.</summary>
+    public string? MoveBot(int from, int to)
+    {
+        if (!InLobby) { return "open a lobby first"; }
+        if (!IsLeader) { return "only the leader moves bots"; }
+        if (MemberData.TeamOf(from) == Team.None || MemberData.TeamOf(to) == Team.None) { return SlotsAre; }
+        if (Running) { return SlotsBetweenGames; }
+        var bots = Bots.ToList();
+        if (!bots.Contains(from)) { return "there is no bot there"; }
+        if (from == to) { return null; }
+        if (Taken(to, 0)) { return SlotTaken; }
+        bots.Remove(from);
+        bots.Add(to);
+        _steam.SetLobbyData(_lobby, LobbyKeys.Bots, MemberData.WriteSlots(bots));
+        return null;
+    }
+
+    /// <summary>
+    /// A card dropped on a slot (0 for no team): <paramref name="card"/> is a Steam id, or
+    /// <c>botN</c> for the bot in slot N. This player's own card moves them, as <see cref="SetSlot"/>
+    /// does. Another member's card or a bot is the leader's move. Null, or why not.
+    /// </summary>
+    public string? Place(string card, int slot)
+    {
+        if (card.StartsWith("bot", StringComparison.Ordinal))
+        {
+            if (MemberData.ReadSlot(card.Substring(3)) is not (> 0 and var from)) { return SlotsAre; }
+            return slot == 0 ? "bots stay in a team" : MoveBot(from, slot);
+        }
+        if (!ulong.TryParse(card, NumberStyles.None, CultureInfo.InvariantCulture, out var who) || who == 0) { return "no such player"; }
+        return who == _steam.Me ? SetSlot(slot) : Move(who, slot);
+    }
+
+    /// <summary>Says a line in the lobby chat, cleaned as <see cref="LobbyChat.Clean"/> does. Null, or why not.</summary>
+    public string? Say(string text)
+    {
+        if (!InLobby) { return "open a lobby first"; }
+        var clean = LobbyChat.Clean(text);
+        if (clean.Length == 0) { return "say something"; }
+        Send(LobbyLine.Chat, Array.Empty<ulong>(), LobbyLine.Escape(clean));
+        return null;
+    }
+
+    private const string SlotsBetweenGames = "slots change between games";
+    private const string SlotsAre = "slots are 1 to 8";
+    private const string SlotTaken = "that slot is taken";
+
+    private IReadOnlyList<int> Bots => MemberData.ReadSlots(Data(LobbyKeys.Bots));
+    private IReadOnlyList<int> Locked => MemberData.ReadSlots(Data(LobbyKeys.Locked));
+
+    // A bot, a lock or a member other than `except` holds the slot, as the lobby shows it now.
+    private bool Taken(int slot, ulong except) =>
+        Bots.Contains(slot) || Locked.Contains(slot) || Build().Members.Any(m => m.Steam != except && m.Slot == slot);
 
     /// <summary>Invites a Steam friend: the leader writes them down; a member allowed to invite tells the leader.</summary>
     public string? Invite(ulong friend)
@@ -158,7 +262,7 @@ public sealed class LobbySession : IDisposable
         else
         {
             if (Policy == InvitePolicy.Leader) { return "only the leader can invite"; }
-            if (removed.Contains(friend)) { return "Removed by the leader"; }
+            if (removed.Contains(friend)) { return "Kicked by the leader"; }
             if (Ids(LobbyKeys.Invited).Count >= LobbyKeys.MostInvited) { return "the lobby has too many open invites, so only the leader can invite"; }
             Send(LobbyLine.Invited, new[] { Owner }, friend.ToString(CultureInfo.InvariantCulture));
         }
@@ -181,11 +285,12 @@ public sealed class LobbySession : IDisposable
         return _steam.SetOwner(_lobby, member) ? null : "Steam did not hand over the lobby";
     }
 
-    public string? Remove(ulong member)
+    /// <summary>The leader sends a member out of the lobby, who cannot come back until invited again.</summary>
+    public string? Kick(ulong member)
     {
-        if (!IsLeader) { return "only the leader can remove a player"; }
-        if (Running) { return "players cannot be removed during a game"; }
-        if (member == _steam.Me) { return "the leader cannot remove themselves"; }
+        if (!IsLeader) { return "only the leader can kick a player"; }
+        if (Running) { return "players cannot be kicked during a game"; }
+        if (member == _steam.Me) { return "the leader cannot kick themselves"; }
         var removed = Ids(LobbyKeys.Removed);
         if (!removed.Contains(member)) { removed.Add(member); }
         _steam.SetLobbyData(_lobby, LobbyKeys.Removed, MemberData.WriteIds(removed));
@@ -364,7 +469,9 @@ public sealed class LobbySession : IDisposable
         _knownOwner = 0;
         _knownRunning = false;
         _ownerless = null;
-        _team = Team.None;
+        _slot = 0;
+        _movedAt = null;
+        _chat.Clear();
         _installing = null;
         _asked = null;
         _written.Clear();
@@ -391,7 +498,7 @@ public sealed class LobbySession : IDisposable
         {
             (LobbyKeys.Protocol, LobbyKeys.ProtocolValue), (LobbyKeys.Version, _version), (LobbyKeys.Invite, Leader),
             (LobbyKeys.Invited, MemberData.WriteIds(new[] { _steam.Me })),
-            (LobbyKeys.Removed, ""), (LobbyKeys.Start, ""), (LobbyKeys.Mode, ""), (LobbyKeys.Record, "0"),
+            (LobbyKeys.Removed, ""), (LobbyKeys.Bots, ""), (LobbyKeys.Locked, ""), (LobbyKeys.Start, ""), (LobbyKeys.Mode, ""), (LobbyKeys.Record, "0"),
         })
         {
             _steam.SetLobbyData(_lobby, key, value);
@@ -446,7 +553,7 @@ public sealed class LobbySession : IDisposable
         if (lobby == _lobby && InLobby) { _dirty = true; }
     }
 
-    private const string RemovedText = "You were removed from the lobby.";
+    private const string RemovedText = "You were kicked from the lobby.";
     private const string FullText = "The lobby is full.";
     private const string LeaveRemoved = "removed";
     private const string LeaveFull = "full";
@@ -476,6 +583,21 @@ public sealed class LobbySession : IDisposable
                     && !Ids(LobbyKeys.Removed).Contains(friend))
                 {
                     AddInvited(friend, mine: false);
+                }
+                break;
+            case LobbyLine.Move when fromLeader && from != me && line.For(me) && !Running:
+                if (line.Args[0] == "0" || MemberData.ReadSlot(line.Args[0]) > 0)
+                {
+                    _slot = line.Args[0] == "0" ? 0 : MemberData.ReadSlot(line.Args[0]);
+                    _dirty = true;
+                }
+                break;
+            case LobbyLine.Chat when _trusted.Contains(from):
+                if (LobbyLine.Unescape(line.Args[0]) is { } said && LobbyChat.Clean(said) is { Length: > 0 } clean)
+                {
+                    _chat.Add(new LobbyChat(++_chatSeq, from, PlayerNames.Clean(_steam.Name(from)), clean));
+                    if (_chat.Count > LobbyChat.MostLines) { _chat.RemoveAt(0); }
+                    _dirty = true;
                 }
                 break;
             case LobbyLine.Declined when from != me && _trusted.Contains(from) && _declined.Add(from):
@@ -515,7 +637,7 @@ public sealed class LobbySession : IDisposable
         var account = _account();
         var values = new List<(string, string)>
         {
-            (LobbyKeys.Protocol, LobbyKeys.ProtocolValue), (LobbyKeys.Version, _version), (LobbyKeys.Team, MemberData.WriteTeam(_team)),
+            (LobbyKeys.Protocol, LobbyKeys.ProtocolValue), (LobbyKeys.Version, _version), (LobbyKeys.Slot, MemberData.WriteSlot(_slot)),
             (LobbyKeys.Plugins, MemberData.WritePlugins(plugins)),
             (LobbyKeys.State, MemberData.WriteState(_installing != null ? MemberState.Installing : _state())),
         };
@@ -540,6 +662,8 @@ public sealed class LobbySession : IDisposable
         _steam.SetLobbyData(_lobby, LobbyKeys.Invite, Policy == InvitePolicy.All ? All : Leader);
         _steam.SetLobbyData(_lobby, LobbyKeys.Invited, Data(LobbyKeys.Invited));
         _steam.SetLobbyData(_lobby, LobbyKeys.Removed, Data(LobbyKeys.Removed));
+        _steam.SetLobbyData(_lobby, LobbyKeys.Bots, Data(LobbyKeys.Bots));
+        _steam.SetLobbyData(_lobby, LobbyKeys.Locked, Data(LobbyKeys.Locked));
         AddInvited(_steam.Me, mine: true);
         if (Running && previous != _steam.Me && !_steam.Members(_lobby).Contains(previous))
         {
@@ -589,10 +713,17 @@ public sealed class LobbySession : IDisposable
         var owner = Owner;
         var me = _steam.Me;
         var lobbyVersion = Data(LobbyKeys.Version);
+        var bots = Bots;
+        var locked = Locked;
+        // A slot is a bot's or locked, else the first member's to claim it in join order: every
+        // client resolves a clash the same way.
+        var held = new HashSet<int>(bots.Concat(locked));
         var members = Counted().Take(LobbyKeys.MostPlayers).Select(m =>
         {
             var version = Data(m, LobbyKeys.Version);
-            return new LobbyMember(m, PlayerNames.Clean(_steam.Name(m)), Data(m, LobbyKeys.PlayFab), MemberData.ReadTeam(Data(m, LobbyKeys.Team)),
+            var slot = MemberData.ReadSlot(Data(m, LobbyKeys.Slot));
+            if (slot != 0 && !held.Add(slot)) { slot = 0; }
+            return new LobbyMember(m, PlayerNames.Clean(_steam.Name(m)), Data(m, LobbyKeys.PlayFab), slot,
                 MemberData.ReadState(Data(m, LobbyKeys.State)), MemberData.ReadPlugins(Data(m, LobbyKeys.Plugins)), m == owner, version,
                 version == lobbyVersion);
         }).ToList();
@@ -601,7 +732,7 @@ public sealed class LobbySession : IDisposable
         var canRejoin = role == LobbyRole.Member && MemberData.ReadIds(start.Substring(start.IndexOf(SeatsFrom) + 1)).Contains(me)
             && _state() == MemberState.Menu;
         return new LobbyView(_lobby, me, role, Policy, members, Data(LobbyKeys.Mode), start, Data(LobbyKeys.Record) == Yes, canRejoin,
-            lobbyVersion.Length > 0 && lobbyVersion != _version ? lobbyVersion : null);
+            lobbyVersion.Length > 0 && lobbyVersion != _version ? lobbyVersion : null, bots, locked, _chat.ToList());
     }
 
     private sealed class NoInstaller : ILobbyInstaller
@@ -613,6 +744,20 @@ public sealed class LobbySession : IDisposable
         public void Finish(string plugin) { }
     }
 
+    // Steam holds this player's slot claim, yet the lobby gives the slot to a bot, a lock or an
+    // earlier member: the claim is dropped, and the player hears who has it.
+    private void LostSlot(LobbyView view)
+    {
+        if (_slot == 0 || view.Mine is not { } mine || mine.Slot == _slot) { return; }
+        if (MemberData.ReadSlot(Data(_steam.Me, LobbyKeys.Slot)) != _slot) { return; }
+        var lost = _slot;
+        var holder = view.Members.FirstOrDefault(m => m.Slot == lost);
+        _slot = 0;
+        _dirty = true;
+        Told?.Invoke(holder != null ? $"{holder.Name} took that slot first."
+            : view.Locked.Contains(lost) ? "The leader locked that slot." : "The leader put a bot in that slot.");
+    }
+
     private void Refresh()
     {
         var view = Build();
@@ -621,6 +766,7 @@ public sealed class LobbySession : IDisposable
         _view = view;
         if (InLobby)
         {
+            LostSlot(view);
             _knownRunning = view.GameRunning;
             _trusted.Clear();
             foreach (var m in view.Members) { _trusted.Add(m.Steam); }

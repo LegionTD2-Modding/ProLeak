@@ -52,8 +52,8 @@ public sealed class LobbyRelayTests : IDisposable
     private static LobbyView Seen(string token, bool canRejoin, ulong lobby = 9000) => new(lobby, MemberId, LobbyRole.Member, InvitePolicy.Leader,
         new[]
         {
-            new LobbyMember(LeaderId, "Lea", "LEADER0000000000", Team.None, MemberState.Game, Array.Empty<PluginHeld>(), true, Version, true),
-            new LobbyMember(MemberId, "Ann", Account, Team.None, MemberState.Menu, Array.Empty<PluginHeld>(), false, Version, true),
+            new LobbyMember(LeaderId, "Lea", "LEADER0000000000", 0, MemberState.Game, Array.Empty<PluginHeld>(), true, Version, true),
+            new LobbyMember(MemberId, "Ann", Account, 0, MemberState.Menu, Array.Empty<PluginHeld>(), false, Version, true),
         }, token.Length > 0 ? "m:x" : "", token, false, canRejoin, null);
 
     private void StartGame(string token = "t1")

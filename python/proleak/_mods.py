@@ -241,9 +241,10 @@ def _page_keeping(first, shown, total, size):
     return max(candidates, key=lambda p: (min(last, (p + 1) * size) - max(first, p * size), -p))
 
 
-# Each team: its title, where its players sit, and the button that joins it.
-_TEAMS = (("red", "Red team", "West", "Join Red"), ("blue", "Blue team", "East", "Join Blue"),
-          ("none", "No team", "Random seat", "Leave your team"))
+# Each team: its side, title and slots.
+_TEAMS = (("west", "West team", range(1, 5)), ("east", "East team", range(5, 9)))
+_CHAT_MOST = 200
+_BOT = ("ProLeak BOT", "hud/img/icons/Bot.png")
 _MEMBER_STATES = {"menu": ("In menu", "neutral"), "game": ("In a game", "busy"), "installing": ("Installing", "busy"),
            "busy": ("In another game", "busy")}
 
@@ -256,7 +257,7 @@ def _friends(dist):
     role = lobby.get("role", "none")
     if role == "none":
         return [ui.entry("Play with friends",
-                         "Open a lobby and invite friends through Steam. Each player picks Red, Blue or no team. "
+                         "Open a lobby and invite friends through Steam. Each player joins a slot on the West or East team, or waits with no team. "
                          "Then the leader plays a mode from Solo & Co-op, and everyone joins the game.",
                          "Each friend needs the same ProLeak version and the mode's plugin.",
                          buttons=[("Open a lobby", lambda: _lobby_act("open"), "primary")], badge="Closed", tone="neutral")]
@@ -279,34 +280,60 @@ def _friends(dist):
     invites = "Everyone can invite friends." if lobby.get("policy") == "all" else "Only the leader can invite friends."
     title = "Your lobby" if leading else f"{leader.get('name') or 'Your friend'}'s lobby"
     parts.append(ui.entry(title, about, invites, buttons=buttons, badge=f"{len(members)} of 8", tone="good"))
-    mine = me.get("team") or "none"
-    teams = []
-    for team, name, note, join in _TEAMS:
-        rows = [_lobby_member(m, me, leading, leader.get("version")) for m in members if (m.get("team") or "none") == team]
-        if mine != team and me:
-            rows.append(ui.button(join, on_click=lambda t=team: _lobby_act("team", t), style="small"))
-        teams.append(ui._team(name, team, note, *rows))
-    parts.append(ui._teams(*teams))
+    mine = me.get("slot") or 0
+    seated = {m["slot"]: m for m in members if m.get("slot")}
+    bots = set(lobby.get("bots") or [])
+    locked = set(lobby.get("locked") or [])
+    version = leader.get("version")
+    # Slots change between games: then a card can be dragged (the player's own, or any card for the
+    # leader) onto an empty slot, or a player's onto No team.
+    between = not lobby.get("running")
+
+    def drop(number):
+        return (lambda card: _lobby_act("place", f"{card} {number}")) if between else None
+
+    def slot(number):
+        if number in seated:
+            return ui._slot(number, _lobby_member(seated[number], me, leading, version, between), state="player")
+        if number in bots:
+            remove = [("Remove bot", lambda: _lobby_act("unbot", str(number)), "danger")] if leading else []
+            card = f"bot{number}" if leading and between else None
+            return ui._slot(number, ui._member(*_BOT, "Bot", buttons=remove, drag=card, kind="bot"), state="bot")
+        if number in locked:
+            unlock = [("Unlock", lambda: _lobby_act("unlock", str(number)), "quiet")] if leading else []
+            return ui._slot(number, state="locked", buttons=unlock)
+        tools = [("Add bot", lambda: _lobby_act("bot", str(number)), "quiet"),
+                 ("Lock", lambda: _lobby_act("lock", str(number)), "quiet")] if leading else []
+        join = (lambda: _lobby_act("slot", str(number))) if between else None
+        return ui._slot(number, buttons=tools, on_join=join, on_drop=drop(number))
+    parts.append(ui._teams(*[ui._team(name, side, *[slot(n) for n in numbers]) for side, name, numbers in _TEAMS]))
+    waiting = [_lobby_member(m, me, leading, version, between) for m in members if not m.get("slot")]
+    move = [("Move here", lambda: _lobby_act("slot", "0"))] if between and mine else []
+    parts.append(ui._pool("No team", "Each player here joins a team when the game starts.", *waiting, buttons=move, on_drop=drop(0)))
+    parts.append(ui._chat(lobby.get("chat") or [], lambda text: _lobby_act("chat", text), "Say something to the lobby", _CHAT_MOST))
     # A leader who leaves others behind hands the lobby to one of them.
-    leave = [ui.button("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", on_click=lambda: _lobby_act("leave"), style="small", tone="quiet")]
+    leave = [ui.button("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", on_click=lambda: _lobby_act("leave"),
+                       style="small", tone="danger")]
     if lobby.get("rejoin"):
         leave.insert(0, ui.button("Rejoin the game", on_click=lambda: _lobby_act("rejoin"), style="small", tone="primary"))
     parts.append(ui.row(*leave, align="end"))
     return parts
 
 
-def _lobby_member(m, me, leading, version):
-    """A lobby player's line: their avatar, name, Leader and You tags, state, and the leader's
-    buttons for the others."""
+def _lobby_member(m, me, leading, version, between):
+    """A lobby player's card: their avatar, name, Leader and You tags, state, and the leader's Kick
+    and Make leader for the others. Between games, the player drags their own card, and the leader
+    any card."""
     if m.get("same_version", True):
         state, tone = _MEMBER_STATES.get(m.get("state"), _MEMBER_STATES["menu"])
     else:
         state, tone = f"Needs ProLeak {version}", "bad"
     steam = m.get("steam", "")
     tags = [t for t, on in (("Leader", m.get("leader")), ("You", m is me)) if on]
-    buttons = [("Make leader", lambda: _lobby_act("leader", steam)), ("Remove", lambda: _lobby_act("remove", steam), "quiet")] \
+    buttons = [("Kick", lambda: _lobby_act("kick", steam), "danger"), ("Make leader", lambda: _lobby_act("leader", steam))] \
         if leading and m is not me else []
-    return ui._member(m.get("name") or steam, _avatar(m.get("avatar")), state, tone, tags=tags, buttons=buttons)
+    card = steam if between and (leading or m is me) else None
+    return ui._member(m.get("name") or steam, _avatar(m.get("avatar")), state, tone, tags=tags, buttons=buttons, drag=card)
 
 
 def _avatar(avatar):
@@ -342,7 +369,7 @@ def _send_party():
 
 
 def _party_act(action, steam):
-    """The party bar's Remove, Leave party and invite, while it shows the lobby."""
+    """The party bar's Kick From Party, Leave Party and invite, while it shows the lobby."""
     if action == "invite":
         lobby = json.loads(str(_runtime.bridge().LobbyJson()))
         if lobby.get("role") == "leader" or lobby.get("policy") == "all":
@@ -350,8 +377,10 @@ def _party_act(action, steam):
         else:
             ui.toast("Only the leader can invite friends to this lobby.", header="Multiplayer")
         return
-    if action in ("remove", "leave"):
-        _lobby_act(action, steam if action == "remove" else "")
+    if action == "remove":
+        _lobby_act("kick", steam)
+    elif action == "leave":
+        _lobby_act("leave")
 
 
 def _invite_page(p):
