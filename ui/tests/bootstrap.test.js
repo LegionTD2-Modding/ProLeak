@@ -276,6 +276,15 @@ test('a popup removed on unload is hidden only while it is the one showing', () 
   assert.ok(b.triggered.some((t) => t[0] === 'hidePopup'));
 });
 
+test('a popup draws its title, text and buttons as text, with coloured stretches and line breaks', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'popup', id: 'a.b/popup/1', title: '<i>t</i>', text: 'a <img src=x onerror=boom()>\n|c(ff0000):red|r', buttons: ['<b>OK</b>'] });
+  const [, title, text, , items] = b.triggered.find((t) => t[0] === 'loadPopupExplicit');
+  assert.strictEqual(title, '&lt;i&gt;t&lt;/i&gt;');
+  assert.strictEqual(text, "a &lt;img src=x onerror=boom()&gt;<br><span style='color: #ff0000'>red</span>");
+  assert.strictEqual(items[0].displayName, '&lt;b&gt;OK&lt;/b&gt;');
+});
+
 test('menu items survive the game replacing its menu functions', () => {
   global.getInGameMenu = () => [{ name: 'resume', displayName: 'Resume' }];
   const b = loadBootstrap();

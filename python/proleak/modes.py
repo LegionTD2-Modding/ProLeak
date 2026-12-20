@@ -345,7 +345,8 @@ class Lane:
 
         The lanes set with `human()` and `open()` decide how many players the mode takes: at least
         one per `human()` lane, at most one per `human()` or `open()` lane. Players keep the team
-        they picked in the lobby, and the others take free seats at random.
+        they picked in the lobby, and the others take free seats at random. A player alone in a mode
+        without `human()` lanes takes the first `open()` one.
 
         Args:
             ai: The bot for the lane when no player takes it. None: `bots.basic()`.

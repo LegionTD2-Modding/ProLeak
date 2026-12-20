@@ -418,6 +418,13 @@ def lobby_changed():
         invoke("core", 2000, _mods.lobby_changed)
 
 
+def people_changed():
+    """Called by the core when a Steam friend's name or state changed: the open invite list follows it."""
+    from . import _mods
+    if _mods.installed:
+        invoke("core", 2000, _mods.people_changed)
+
+
 def install_asked():
     """Called by the core when the lobby's leader asked this player to install a plugin."""
     from . import _mods

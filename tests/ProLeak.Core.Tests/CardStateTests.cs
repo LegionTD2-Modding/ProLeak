@@ -40,6 +40,17 @@ public class CardStateTests
     }
 
     [Fact]
+    public void TwoPlayersOnOneAccountAreNamed()
+    {
+        LobbyMember Claims(ulong id, string name, string account) =>
+            new(id, name, account, Team.None, MemberState.Menu, new[] { Revenge }, false, V, true);
+        Assert.Equal("Lea and Ann use the same Legion TD 2 account.", CardStates.For(Led(Claims(Ann, "Ann", "LEA"), M(Bob, "Bob")), "Classic", Classic, null).Reason);
+        Assert.Equal("Ann and Bob use the same Legion TD 2 account.", CardStates.For(Led(Claims(Ann, "Ann", "X"), Claims(Bob, "Bob", "X")), "Classic", Classic, null).Reason);
+        // Players still signing in have no account yet.
+        Assert.True(CardStates.For(Led(Claims(Ann, "Ann", ""), Claims(Bob, "Bob", "")), "Classic", Classic, null).Enabled);
+    }
+
+    [Fact]
     public void TooFewPlayers()
     {
         var pair = new ModeSeats(1, 0, 1, 0);

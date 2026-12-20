@@ -28,7 +28,7 @@ public static class LobbyKeys
     /// <summary>The mode being started or played (<c>plugin:name</c>).</summary>
     public const string Mode = "mode";
 
-    /// <summary>A token per game start; empty between games.</summary>
+    /// <summary>A token per game start, then a colon and the Steam ids it has seats for; empty between games.</summary>
     public const string Start = "start";
 
     /// <summary><c>1</c> when the game records.</summary>
@@ -48,6 +48,9 @@ public static class LobbyKeys
 
     /// <summary>Every counted member and the leader count up to this many players.</summary>
     public const int MostPlayers = 8;
+
+    /// <summary>The invited list keeps at most this many Steam ids.</summary>
+    public const int MostInvited = 100;
 
     /// <summary>Steam's own member limit, above <see cref="MostPlayers"/> so members that do not count cannot fill it.</summary>
     public const int SteamMemberLimit = 16;

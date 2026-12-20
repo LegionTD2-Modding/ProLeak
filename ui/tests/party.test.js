@@ -106,6 +106,34 @@ test('with another player in the lobby the official play buttons are disabled, P
   assert.deepStrictEqual(p.party.lock(items()).map((i) => i.disabled), [false, false]);
 });
 
+test('while locked, nothing else in the menus starts or joins an official game', () => {
+  const p = page();
+  const starts = [['OnTrySearchGame', ['challenge']], ['OnPlayAgain', []], ['OnAcceptCustomGameInvite', ['PALPF', 'Pal']], ['OnTryJoinCustomGame', ['PALPF']]];
+  const notices = [];
+  p.engine.on('displayClientNotification', (header, text) => notices.push([header, text]));
+  p.party.set({ active: true, lock: false, members: [LEA] });
+  assert.deepStrictEqual(starts.map(([n, a]) => p.party.call(n, a)), [false, false, false, false]);
+  assert.deepStrictEqual(notices, []);
+  p.party.set({ active: true, lock: true, members: [LEA, ANN] });
+  assert.deepStrictEqual(starts.map(([n, a]) => p.party.call(n, a)), [true, true, true, true]);
+  assert.deepStrictEqual(notices, starts.map(() => ['Multiplayer', 'Leave your ProLeak lobby to play this']));
+  assert.deepStrictEqual(p.sent, []);
+  assert.strictEqual(p.party.call('OnTryCancelSearchGame', []), false);
+});
+
+test('a search still running when the lock comes is cancelled, once', () => {
+  const p = page();
+  let cancels = 0;
+  p.engine.on('tryCancelSearchGame', () => { cancels += 1; });
+  p.party.set({ active: true, lock: true, members: [LEA, ANN] });
+  assert.strictEqual(cancels, 0);
+  p.party.set({ active: true, lock: false, members: [LEA] });
+  p.win.globalState.searchingForMatch = true;
+  p.party.set({ active: true, lock: true, members: [LEA, ANN] });
+  p.party.set({ active: true, lock: true, members: [LEA, ANN] });
+  assert.strictEqual(cancels, 1);
+});
+
 // The game's own refreshParty handler, from the game folder in GAME.
 const bindingsFile = path.join(process.env.GAME || '', 'Legion TD 2_Data', 'uiresources', 'AeonGT', 'hud', 'js', 'bindings.js');
 

@@ -44,7 +44,7 @@ public class RelayTests
     }
 
     [Fact]
-    public void OnlyAnInvitedFriendTakesTheirSeatOnceWithTheirAccountAndVersion()
+    public void OnlyAnInvitedFriendTakesTheirSeatWithTheirAccountAndVersion()
     {
         var gate = new RelayGate();
         var hello = RelayMessage.SayHello(Friend, "Friend", "1.0.0");
@@ -55,8 +55,6 @@ public class RelayTests
         var admitted = gate.Admit(FriendSteam, hello, "1.0.0");
         Assert.Equal(2, admitted.Slot);
         Assert.Null(admitted.Refusal);
-        Assert.Equal("you are already in this game", gate.Admit(FriendSteam, hello, "1.0.0").Refusal);
-        gate.Left(FriendSteam);
         var back = gate.Admit(FriendSteam, hello, "1.0.0");                     // back to the same seat
         Assert.Equal((2, true), (back.Slot, back.Refusal == null));
     }

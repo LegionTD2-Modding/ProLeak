@@ -92,28 +92,31 @@ remaining player seats at random.
 While you are in a ProLeak lobby, the game's party bar lists the lobby's players, the leader
 first, under the label **ProLeak lobby**. Its right-click menu acts on the lobby: **Kick From
 Party** removes a player (leader only) and **Leave Party** leaves the lobby. The **+** button opens
-the invite list.
-Accepting an official party invite leaves the ProLeak lobby.
+the invite list. Accepting an official party invite leaves the ProLeak lobby.
 
 While another player is in your lobby, official play is disabled: the ranked, casual and classic
-queues, custom games, the campaign, the tutorial and games against bots. Their buttons show
-"Leave your ProLeak lobby to play this". ProLeak modes stay available.
+queues, custom games and their invites, the campaign, the tutorial, games against bots and **Play
+Again**. They show "Leave your ProLeak lobby to play this". A matchmaking search that is still
+running is canceled. ProLeak modes stay available.
 
 ### Starting a game
 
 Only the leader starts games. The leader plays a mode from **Solo & Co-op**, and every player's
-game joins it. A mode the lobby cannot play has a greyed card, and its tooltip gives the reason:
+game joins it. For **ProLeak Local**, choose enough players a side in its window to seat the whole
+lobby. A mode the lobby cannot play has a greyed card, and its tooltip gives the reason:
 
 - The lobby has more or fewer players than the mode takes.
 - The team picks do not fit the mode's seats, or a team the mode needs has nobody to play it.
+- Two players use the same Legion TD 2 account.
 - A player is in another game, installing a plugin, or on another ProLeak version.
 - Some players lack the mode's plugin, or hold another version of it.
 
 If some players lack the plugin of an approved mode, the card shows **Ask to install**. Those
 players see "Your lobby leader wants to play (mode). You need to install the mod (plugin)."
-**Install** (or **Update** for an older copy) installs the approved version from the plugin
-registry. **Decline** leaves the lobby. If other players hold a newer version than the leader, the
-card asks the leader to update instead. A developer copy of a plugin cannot be replaced this way.
+**Install** installs the approved version from the plugin registry. The button is **Update** for an
+older copy and **Enable** for a disabled one. **Decline** leaves the lobby. If other players hold a
+newer version than the leader, the card asks the leader to update instead. A developer copy of a
+plugin cannot be replaced this way.
 
 A player whose game makes no loading progress for 60 seconds is left out of the start, and can
 join the game afterwards with **Rejoin the game**.
@@ -122,6 +125,8 @@ join the game afterwards with **Rejoin the game**.
 
 - Each player's session ticket stays on their own computer. ProLeak authenticates their seat
   instead. The leader's server accepts only the lobby's players, each in their assigned seat.
+- During the leader's game, your game connects only to the leader's server. When the game ends,
+  it signs in to Legion TD 2 again as usual.
 - Each player sees their own team's resources and their own messages, as on the official servers.
 - Each player records the game on their own computer if recording is enabled and the game is the
   standard mode or a plugin mode that enables recording (see
@@ -132,6 +137,7 @@ resumes once every remaining player types `-continue`. The absent player's lane 
 without anyone building. By default, the game waits for every remaining player to choose.
 
 A player who left can return to their own seat with **Rejoin the game** in the Multiplayer tab.
+A friend who joins the lobby during a game has no seat in it, and plays from the next game.
 The current game state loads, and the game resumes if it was waiting for them. Only the original
 player's account can reclaim the seat. If the player closed the game, they rejoin the lobby when
 the game starts again and can use the same button. **Leave the lobby** clears the saved lobby.

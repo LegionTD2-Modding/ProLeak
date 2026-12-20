@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using ProLeak.Core.Config;
+using ProLeak.Core.Lobby;
 using Xunit;
 
 namespace ProLeak.Python.Tests;
@@ -18,6 +20,7 @@ public class LocalPlayBridgeTests : IDisposable
 
     public void Dispose()
     {
+        _f.Runtime.Bridge.GameModes.LobbyView = () => LobbyView.None;
         _f.Runtime.Config.Dev = false;
         _f.Runtime.Config.LocalGameElo = null;
         _f.Runtime.Config.LocalMap = null;
@@ -96,6 +99,54 @@ public class LocalPlayBridgeTests : IDisposable
         Assert.Equal(new[] { "fog", "x2" }, saved.LocalArcadeModes);
         // The card opens on it next time.
         Assert.Contains("\"special_mode\":\"giga_mercs\"", _f.Runtime.Bridge.ModesJson());
+    }
+
+    // A lobby this player leads (or not), with this many others in the menus.
+    private void InLobby(int others, LobbyRole role = LobbyRole.Leader, MemberState state = MemberState.Menu, Team team = Team.None)
+    {
+        var members = Enumerable.Range(0, others + 1).Select(i => new LobbyMember(1UL + Convert.ToUInt64(i), "P" + i, "", team, i == 0 ? MemberState.Menu : state,
+            Array.Empty<PluginHeld>(), i == 0, "1.0.0", true)).ToList();
+        _f.Runtime.Bridge.GameModes.LobbyView = () => new LobbyView(9000, role == LobbyRole.Leader ? 1UL : 2UL, role, InvitePolicy.Leader, members, "", "", false, false, null);
+    }
+
+    private string ClassicCard() => AsCore(() => ProLeak.Core.Text.Json.Write((ProLeak.Core.Text.JsonTree.Parse(_f.Runtime.Bridge.ModesJson())
+        as System.Collections.Generic.IReadOnlyList<object?>)!.Cast<System.Collections.Generic.IReadOnlyDictionary<string, object?>>().First()["card"]))!;
+
+    [Fact]
+    public void TheLocalCardOpensForAnyLobbyAndTheChosenTableMustSeatIt()
+    {
+        InLobby(others: 3);
+        Assert.Contains("\"reason\":\"\"", ClassicCard());
+        Assert.Equal("ProLeak Local is for 1 player. The lobby has 4.", AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain)));
+        Assert.Equal("ProLeak Local is for 2 players. The lobby has 4.", AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":1"))));
+        Assert.Equal(0, _f.Game.LocalPlays);
+        Assert.Null(_f.Runtime.Config.LocalTeams);
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":2"))));
+        Assert.Equal(1, _f.Game.LocalPlays);
+    }
+
+    [Fact]
+    public void TwoFriendsMayBothPlayBlue()
+    {
+        InLobby(others: 1, team: Team.Blue);
+        Assert.Contains("\"reason\":\"\"", ClassicCard());
+        Assert.Equal("This mode has 1 seat on Blue. 2 players picked Blue.", AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":1"))));
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"teams\":null", "\"teams\":2"))));
+        Assert.Equal(1, _f.Game.LocalPlays);
+    }
+
+    [Fact]
+    public void TheLocalGameIsTheLeadersToStartWithEveryoneFree()
+    {
+        var twos = Plain.Replace("\"teams\":null", "\"teams\":2");
+        _f.Runtime.Config.LocalTeams = 2;
+        InLobby(others: 1, role: LobbyRole.Member);
+        Assert.Contains("Only the leader starts a game.", ClassicCard());
+        Assert.Equal("Only the leader starts a game.", AsCore(() => _f.Runtime.Bridge.PlayClassic(twos)));
+        Assert.Equal("Only the leader starts a game.", AsCore(() => _f.Runtime.Bridge.PlayLocally()));
+        InLobby(others: 1, state: MemberState.Busy);
+        Assert.Equal("P1 is in another game.", AsCore(() => _f.Runtime.Bridge.PlayClassic(twos)));
+        Assert.Equal(0, _f.Game.LocalPlays);
     }
 
     [Fact]

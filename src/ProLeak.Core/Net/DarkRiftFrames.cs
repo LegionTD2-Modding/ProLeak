@@ -41,7 +41,23 @@ public sealed class DarkRiftFrames
     /// <summary>The largest message passed on; the game's own stay well under it.</summary>
     public const int MostBytes = 1 << 20;
 
+    private const int SenderOffset = PreHeader + 1;
+    private const int DistributionOffset = PreHeader + 3;
+    private const int DestinationOffset = PreHeader + 4;
+    // DarkRift 1's DistributionType.Server: the server reads the message and forwards it to no one.
+    private const byte ToServerOnly = 1;
+
     private readonly List<byte> _buffer = new();
+
+    /// <summary>Rewrites a whole message's header: from <paramref name="sender"/>, for the server alone.</summary>
+    public static void ToServer(byte[] frame, ushort sender)
+    {
+        frame[SenderOffset] = Convert.ToByte(sender & 0xFF);
+        frame[SenderOffset + 1] = Convert.ToByte(sender >> 8);
+        frame[DistributionOffset] = ToServerOnly;
+        frame[DestinationOffset] = 0;
+        frame[DestinationOffset + 1] = 0;
+    }
 
     /// <summary>Why the stream stopped being readable; null while it reads.</summary>
     public string? Error { get; private set; }

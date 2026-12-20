@@ -3,12 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using ProLeak.Core.Lobby;
-using ProLeak.Core.Net;
-using Steamworks;
 
-namespace ProLeak.Game.Net;
+namespace ProLeak.Core.Net;
 
 /// <summary>
 /// Plays the leader's local game at the members' clients, over Steam's networking messages. When
@@ -22,45 +19,63 @@ namespace ProLeak.Game.Net;
 /// Sessions are taken only from the leader (at a member) or a seated member (at the leader).
 /// Main thread.
 /// </summary>
-internal sealed class LobbyRelay : IDisposable
+public sealed class LobbyRelay : IDisposable
 {
-    private const int DataChannel = 0;
-    private const int ControlChannel = 1;
+    // The first byte of each message: what the rest is.
+    private const byte ControlKind = 0;
+    private const byte DataKind = 1;
     private const int ChunkBytes = 16 * 1024;
-    private const int MostPacketBytes = 512 * 1024;
-    private const int MessagesPerRead = 64;
-    // Steam's k_nSteamNetworkingSend_Reliable.
-    private const int Reliable = 8;
+    /// <summary>A message is at most this many bytes.</summary>
+    public const int MostPacketBytes = 512 * 1024;
+    private const string GameOver = "the game is over";
+    private const string LostConnection = "the connection failed";
     // The server's handshake: its version, then the connection's number.
     private const int HandshakeBytes = 3;
 
+    /// <summary>A member waits this long for the leader to answer their hello.</summary>
+    public const long AnswerMs = 20_000;
+
+    /// <summary>A session is closed this long after its last message, so that the message arrives.</summary>
+    public const long GoodbyeMs = 2_000;
+
+    /// <summary>A link with a message that waited this long for Steam to take it is closed.</summary>
+    public const long StallMs = 30_000;
+
+    private readonly IRelayTransport _transport;
     private readonly string _version;
     private readonly Func<string> _account;
     private readonly IReadOnlyDictionary<string, (byte Tag, ushort Subject)> _messages;
     private readonly Action<string> _info;
     private readonly Action<string> _tell;
-    private readonly List<IDisposable> _callbacks = new();
+    private readonly Func<long> _clock;
     private readonly Dictionary<ulong, Link> _links = new();
-    private readonly byte[] _packet = new byte[MostPacketBytes];
-    private readonly IntPtr[] _received = new IntPtr[MessagesPerRead];
     private RelayGate? _gate;
     private int _hostPort;
     private Proxy? _proxy;
-    // The start this member last followed: a new one brings them to the leader's game.
+    // The lobby last seen, and the start this member last answered: a new one brings them to the leader's game.
+    private ulong _lobby;
     private string _followed = "";
+    // What Steam had no room for yet, by player, in order.
+    private readonly Dictionary<ulong, Queue<(byte[] Message, long Since)>> _waiting = new();
+    private readonly HashSet<ulong> _broken = new();
+    // Players told goodbye, whose session closes at this time.
+    private readonly Dictionary<ulong, long> _leaving = new();
 
     /// <param name="account">The player's PlayFab id.</param>
     /// <param name="tell">Shows the player a line (a toast).</param>
-    public LobbyRelay(string version, Func<string> account, IReadOnlyDictionary<string, (byte Tag, ushort Subject)> messages, Action<string> info, Action<string> tell)
+    /// <param name="clockMs">Milliseconds.</param>
+    public LobbyRelay(IRelayTransport transport, string version, Func<string> account, IReadOnlyDictionary<string, (byte Tag, ushort Subject)> messages,
+        Action<string> info, Action<string> tell, Func<long> clockMs)
     {
+        _transport = transport;
+        _clock = clockMs;
         _version = version;
         _account = account;
         _messages = messages;
         _info = info;
         _tell = tell;
-        _callbacks.Add(Callback<SteamNetworkingMessagesSessionRequest_t>.Create(SessionRequested));
-        _callbacks.Add(Callback<SteamNetworkingMessagesSessionFailed_t>.Create(f => Close(f.m_info.m_identityRemote.GetSteamID64(), "the connection failed")));
-        SteamNetworkingUtils.InitRelayNetworkAccess();
+        _transport.Accepts = peer => _gate?.Invited(peer) == true || _proxy?.Host == peer;
+        _transport.Failed += peer => Close(peer, LostConnection);
     }
 
     /// <summary>The relay's state changed: a member came into or left the leader's game.</summary>
@@ -68,6 +83,8 @@ internal sealed class LobbyRelay : IDisposable
 
     /// <summary>A member's game should go to this loopback port (their proxy).</summary>
     public Action<string, ushort>? Connect { get; set; }
+    /// <summary>At a member: null when the game is kept to the leader's server, else why it cannot be.</summary>
+    public Func<string?>? Guarded { get; set; }
 
     /// <summary>The leader signs a member's seat in: their connection on the leader's server, and their account.</summary>
     public Action<ushort, string>? SignIn { get; set; }
@@ -102,109 +119,110 @@ internal sealed class LobbyRelay : IDisposable
     /// <summary>At the leader: the game ended and its members' links close.</summary>
     public void Ended()
     {
-        foreach (var peer in _links.Keys.ToList()) { Close(peer, "the game is over"); }
+        foreach (var peer in _links.Keys.ToList()) { Close(peer, GameOver); }
         _gate = null;
     }
 
     /// <summary>
-    /// The lobby changed. A member follows a new start of the leader's game; a member who left
-    /// the lobby, or whose leader changed, leaves the game they were relayed to.
+    /// The lobby changed. A member with a seat follows a new start of the leader's game. A game
+    /// that already runs when they enter the lobby waits for <see cref="Rejoin"/>. A member who
+    /// left the lobby, or whose leader changed, leaves the game they were relayed to.
     /// </summary>
     public void Follow(LobbyView view)
     {
+        var entered = view.Lobby != _lobby;
+        _lobby = view.Lobby;
         if (_proxy is { } proxy && (view.Role != LobbyRole.Member || view.Members.FirstOrDefault(m => m.Leader)?.Steam != proxy.Host || !view.GameRunning))
         {
             Leave(proxy, view.GameRunning ? "the leader changed" : "the leader's game ended");
         }
         if (view.Role != LobbyRole.Member || !view.GameRunning || view.StartToken == _followed) { return; }
         _followed = view.StartToken;
-        if (_proxy == null) { Join(view); }
+        if (!entered && view.CanRejoin && _proxy == null && Join(view) is { } refused) { _info("LOBBY did not follow the leader's start: " + refused); }
     }
 
     /// <summary>At a member: back into the leader's running game, to the same seat. Null, or why not.</summary>
-    public string? Rejoin(LobbyView view)
-    {
-        if (!view.CanRejoin || _proxy != null) { return "there is no game to rejoin"; }
-        Join(view);
-        return null;
-    }
+    public string? Rejoin(LobbyView view) => !view.CanRejoin || _proxy != null ? "there is no game to rejoin" : Join(view);
 
-    private void Join(LobbyView view)
+    private string? Join(LobbyView view)
     {
-        if (view.Members.FirstOrDefault(m => m.Leader) is not { } leader) { return; }
+        if (view.Members.FirstOrDefault(m => m.Leader) is not { } leader) { return "the lobby has no leader"; }
+        var account = _account();
+        if (account.Length != LobbyLaunch.AccountLength) { return "the game is still signing in"; }
         Mode = view.Mode;
         Records = view.Records;
-        _proxy = new Proxy(leader.Steam, new RelayFilter(_messages));
-        var me = view.Mine;
-        Send(leader.Steam, ControlChannel, RelayMessage.SayHello(_account(), me?.Name ?? "", _version).ToBytes());
+        // What was left for the leader belongs to an earlier link.
+        if (_leaving.ContainsKey(leader.Steam)) { EndSession(leader.Steam); }
+        _proxy = new Proxy(leader.Steam, new RelayFilter(_messages), _clock());
+        Send(leader.Steam, ControlKind, RelayMessage.SayHello(account, view.Mine?.Name ?? "", _version).ToBytes());
         _info($"LOBBY hello sent to the leader; proxy on {_proxy.Port}");
         Changed?.Invoke();
-    }
-
-    private void SessionRequested(SteamNetworkingMessagesSessionRequest_t r)
-    {
-        var identity = r.m_identityRemote;
-        var peer = identity.GetSteamID64();
-        if (_gate?.Invited(peer) == true || _proxy?.Host == peer) { SteamNetworkingMessages.AcceptSessionWithUser(ref identity); }
+        return null;
     }
 
     /// <summary>Each frame: Steam's messages in, the loopback sockets' bytes out.</summary>
     public void Tick()
     {
-        foreach (var channel in new[] { ControlChannel, DataChannel })
-        {
-            int count;
-            do
-            {
-                count = SteamNetworkingMessages.ReceiveMessagesOnChannel(channel, _received, _received.Length);
-                for (var i = 0; i < count; i++)
-                {
-                    var message = SteamNetworkingMessage_t.FromIntPtr(_received[i]);
-                    try
-                    {
-                        if (message.m_cbSize < 0 || message.m_cbSize > MostPacketBytes) { continue; }
-                        Marshal.Copy(message.m_pData, _packet, 0, message.m_cbSize);
-                        Received(message.m_identityPeer.GetSteamID64(), channel, message.m_cbSize);
-                    }
-                    finally { SteamNetworkingMessage_t.Release(_received[i]); }
-                }
-            }
-            while (count == _received.Length);
-        }
+        _transport.Receive(Received);
         foreach (var link in _links.Values.ToList()) { Pump(link); }
         if (_proxy != null) { Pump(_proxy); }
+        foreach (var peer in _waiting.Keys.ToList()) { Flush(peer); }
+        foreach (var peer in _broken.ToList())
+        {
+            _broken.Remove(peer);
+            if (_leaving.ContainsKey(peer)) { EndSession(peer); }
+            else { Close(peer, LostConnection); }
+        }
+        if (_proxy is { Welcomed: false } unanswered && _clock() - unanswered.Since >= AnswerMs)
+        {
+            _tell("The leader's game did not answer.");
+            Drop(unanswered);
+        }
+        foreach (var peer in _leaving.Where(kv => _clock() >= kv.Value).Select(kv => kv.Key).ToList()) { EndSession(peer); }
     }
 
-    private void Received(ulong peer, int channel, int count)
+    private void Received(ulong peer, byte[] packet, int count)
     {
+        if (count < 1) { return; }
+        var body = new byte[count - 1];
+        Array.Copy(packet, 1, body, 0, body.Length);
         if (_gate != null)
         {
             if (!_gate.Invited(peer)) { return; }
-            if (channel == ControlChannel) { LeaderControl(peer, RelayMessage.Parse(_packet, count)); }
-            else if (_links.TryGetValue(peer, out var link)) { FromMember(link, count); }
+            if (packet[0] == ControlKind) { LeaderControl(peer, RelayMessage.Parse(body, body.Length)); }
+            else if (_links.TryGetValue(peer, out var link)) { FromMember(link, body); }
         }
         else if (_proxy is { } proxy && peer == proxy.Host)
         {
-            if (channel == ControlChannel) { MemberControl(proxy, RelayMessage.Parse(_packet, count)); }
-            else { proxy.ToGame(_packet, count); }
+            if (packet[0] == ControlKind) { MemberControl(proxy, RelayMessage.Parse(body, body.Length)); }
+            else if (proxy.Welcomed) { proxy.ToGame(body, body.Length); }
         }
     }
 
     private void LeaderControl(ulong peer, RelayMessage? m)
     {
-        if (m == null || _gate == null) { return; }
+        if (_gate == null) { return; }
+        if (m == null)
+        {
+            // Without a link it can only be a hello: its sender waits for an answer.
+            if (!_links.ContainsKey(peer)) { Refuse(peer, "your hello could not be read"); }
+            return;
+        }
         if (m.Op == RelayMessage.Hello)
         {
             var (slot, refusal) = _gate.Admit(peer, m, _version);
             if (refusal != null)
             {
-                Send(peer, ControlChannel, RelayMessage.Refuse(refusal).ToBytes());
+                Refuse(peer, refusal);
                 return;
             }
+            // A member who says hello again lost their link, whatever this side still believes.
+            if (_links.TryGetValue(peer, out var old)) { Unlink(old, "they came back"); }
+            _leaving.Remove(peer);
             var tcp = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
             tcp.Connect(IPAddress.Loopback, _hostPort);
             _links[peer] = new Link(peer, slot, m.PlayFabId, tcp, new RelayFilter(_messages));
-            Send(peer, ControlChannel, RelayMessage.SayWelcome(_version).ToBytes());
+            Send(peer, ControlKind, RelayMessage.SayWelcome(_version).ToBytes());
             _info($"LOBBY {m.Name} came, to slot {slot}");
         }
         else if (m.Op == RelayMessage.Auth && _links.TryGetValue(peer, out var link) && link.Connection is { } connection)
@@ -212,7 +230,11 @@ internal sealed class LobbyRelay : IDisposable
             SignIn?.Invoke(connection, link.PlayFabId);
         }
         else if (m.Op == RelayMessage.Mode && _links.TryGetValue(peer, out var teller)) { Heard?.Invoke(teller.Slot, m.Message, m.Data); }
-        else if (m.Op == RelayMessage.Bye) { Close(peer, m.Reason.Length > 0 ? "they left: " + m.Reason : "they left"); }
+        else if (m.Op == RelayMessage.Bye)
+        {
+            if (_links.TryGetValue(peer, out var gone)) { Unlink(gone, m.Reason.Length > 0 ? "they left: " + m.Reason : "they left"); }
+            LeaveSession(peer);
+        }
     }
 
     /// <summary>At the leader: tells the member at <paramref name="connection"/>'s mode client. False when no member holds it.</summary>
@@ -220,7 +242,7 @@ internal sealed class LobbyRelay : IDisposable
     {
         var link = _links.Values.FirstOrDefault(l => l.Connection == connection);
         if (link == null) { return false; }
-        Send(link.Peer, ControlChannel, RelayMessage.TellFriend(message, data).ToBytes());
+        Send(link.Peer, ControlKind, RelayMessage.TellFriend(message, data).ToBytes());
         return true;
     }
 
@@ -231,7 +253,7 @@ internal sealed class LobbyRelay : IDisposable
         {
             return "only the running mode's own plugin can tell its server";
         }
-        Send(_proxy.Host, ControlChannel, RelayMessage.TellHost(message, data).ToBytes());
+        Send(_proxy.Host, ControlKind, RelayMessage.TellHost(message, data).ToBytes());
         return null;
     }
 
@@ -240,21 +262,40 @@ internal sealed class LobbyRelay : IDisposable
         if (m == null) { return; }
         if (m.Op == RelayMessage.Welcome)
         {
+            if (Guarded?.Invoke() is { } unsafeGame)
+            {
+                _tell("ProLeak did not join the leader's game: " + unsafeGame + ".");
+                Leave(proxy, unsafeGame);
+                return;
+            }
+            proxy.Welcomed = true;
             _info("LOBBY the leader took us in");
             Connect?.Invoke("127.0.0.1", proxy.Port);
         }
         else if (m.Op == RelayMessage.Told) { Told?.Invoke(m.Message, m.Data); }
-        else if (m.Op is RelayMessage.Refused or RelayMessage.Bye)
+        else if (m.Op == RelayMessage.Refused)
         {
-            _tell(m.Op == RelayMessage.Refused ? "The leader's game did not take you: " + m.Reason + "." : "The leader's game is over.");
+            _tell("The leader's game did not take you: " + m.Reason + ".");
+            Drop(proxy);
+        }
+        // A goodbye before the welcome is an earlier link's.
+        else if (m.Op == RelayMessage.Bye && proxy.Welcomed)
+        {
+            _tell(m.Reason == GameOver ? "The leader's game is over." : "You are out of the leader's game: " + m.Reason + ".");
             Drop(proxy);
         }
     }
 
-    // A member's bytes for the leader's server: whole messages, never a ticket.
-    private void FromMember(Link link, int count)
+    // A member's bytes for the leader's server: whole messages, never a ticket, each from the
+    // member's own connection and for the server alone (DarkRift's server trusts the header).
+    private void FromMember(Link link, byte[] bytes)
     {
-        var passed = link.Filter.Pass(_packet, count);
+        if (link.Connection is not { } connection)
+        {
+            Close(link.Peer, "a message came before the server named the connection");
+            return;
+        }
+        var passed = link.Filter.Pass(bytes, bytes.Length, connection);
         if (link.Filter.Error != null || link.Filter.TicketsHeld > 0)
         {
             Close(link.Peer, link.Filter.Error ?? "a session ticket came through the relay");
@@ -267,6 +308,8 @@ internal sealed class LobbyRelay : IDisposable
     // The leader's server's bytes for a member; the first are its handshake, which names the connection.
     private void Pump(Link link)
     {
+        // The server's bytes wait in its socket while Steam has no room for more.
+        if (_waiting.ContainsKey(link.Peer)) { return; }
         var bytes = Available(link.Tcp, out var closed);
         if (bytes.Length > 0)
         {
@@ -275,7 +318,7 @@ internal sealed class LobbyRelay : IDisposable
                 link.Handshake.AddRange(bytes);
                 if (link.Handshake.Count >= HandshakeBytes) { link.Connection = Convert.ToUInt16(link.Handshake[1] | link.Handshake[2] << 8); }
             }
-            for (var at = 0; at < bytes.Length; at += ChunkBytes) { Send(link.Peer, DataChannel, bytes.Skip(at).Take(ChunkBytes).ToArray()); }
+            for (var at = 0; at < bytes.Length; at += ChunkBytes) { Send(link.Peer, DataKind, bytes.Skip(at).Take(ChunkBytes).ToArray()); }
         }
         if (closed) { Close(link.Peer, "the server closed"); }
     }
@@ -284,14 +327,15 @@ internal sealed class LobbyRelay : IDisposable
     private void Pump(Proxy proxy)
     {
         proxy.Accept();
+        if (_waiting.ContainsKey(proxy.Host)) { return; }
         var game = proxy.FromGame(out var closed);
         if (game.Length > 0)
         {
             var held = proxy.Filter.TicketsHeld;
             var passed = proxy.Filter.Pass(game, game.Length);
             if (proxy.Filter.Error != null) { closed = true; }
-            for (var at = 0; at < passed.Length; at += ChunkBytes) { Send(proxy.Host, DataChannel, passed.Skip(at).Take(ChunkBytes).ToArray()); }
-            if (proxy.Filter.TicketsHeld > held) { Send(proxy.Host, ControlChannel, RelayMessage.SignIn().ToBytes()); }
+            for (var at = 0; at < passed.Length; at += ChunkBytes) { Send(proxy.Host, DataKind, passed.Skip(at).Take(ChunkBytes).ToArray()); }
+            if (proxy.Filter.TicketsHeld > held) { Send(proxy.Host, ControlKind, RelayMessage.SignIn().ToBytes()); }
         }
         if (closed) { Leave(proxy, proxy.Filter.Error ?? "their game closed its connection"); }
     }
@@ -300,7 +344,7 @@ internal sealed class LobbyRelay : IDisposable
     private void Leave(Proxy proxy, string why)
     {
         _info("LOBBY left the leader's game: " + why);
-        Send(proxy.Host, ControlChannel, RelayMessage.SayBye(why).ToBytes());
+        Send(proxy.Host, ControlKind, RelayMessage.SayBye(why).ToBytes());
         Drop(proxy);
     }
 
@@ -308,7 +352,7 @@ internal sealed class LobbyRelay : IDisposable
     {
         proxy.Dispose();
         if (_proxy == proxy) { _proxy = null; }
-        CloseSession(proxy.Host);
+        LeaveSession(proxy.Host);
         Changed?.Invoke();
     }
 
@@ -336,46 +380,93 @@ internal sealed class LobbyRelay : IDisposable
         }
     }
 
-    private static void Send(ulong peer, int channel, byte[] bytes)
+    private void Send(ulong peer, byte kind, byte[] bytes)
     {
-        var identity = Identity(peer);
-        var pinned = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        try
+        var message = new byte[bytes.Length + 1];
+        message[0] = kind;
+        bytes.CopyTo(message, 1);
+        if (_waiting.TryGetValue(peer, out var backlog))
         {
-            SteamNetworkingMessages.SendMessageToUser(ref identity, pinned.AddrOfPinnedObject(), Convert.ToUInt32(bytes.Length),
-                Reliable, channel);
+            backlog.Enqueue((message, _clock()));
+            return;
         }
-        finally { pinned.Free(); }
+        Give(peer, message);
     }
 
-    private static SteamNetworkingIdentity Identity(ulong peer)
+    // A refusal answers a hello nobody needs to hear twice: none waits behind another message.
+    private void Refuse(ulong peer, string why)
     {
-        var identity = new SteamNetworkingIdentity();
-        identity.SetSteamID64(peer);
-        return identity;
+        if (!_waiting.ContainsKey(peer)) { Send(peer, ControlKind, RelayMessage.Refuse(why).ToBytes()); }
     }
 
-    private static void CloseSession(ulong peer)
+    // Hands a message to Steam, or keeps it for later: false when it was not taken.
+    private bool Give(ulong peer, byte[] message)
     {
-        var identity = Identity(peer);
-        SteamNetworkingMessages.CloseSessionWithUser(ref identity);
+        switch (_transport.Send(peer, message))
+        {
+            case RelaySend.Sent: return true;
+            case RelaySend.Broken:
+                _broken.Add(peer);
+                return false;
+            default:
+                if (!_waiting.ContainsKey(peer)) { _waiting[peer] = new Queue<(byte[] Message, long Since)>(new[] { (message, _clock()) }); }
+                return false;
+        }
+    }
+
+    private void Flush(ulong peer)
+    {
+        var backlog = _waiting[peer];
+        while (backlog.Count > 0)
+        {
+            var (message, since) = backlog.Peek();
+            if (!Give(peer, message))
+            {
+                // The oldest message's age, so a player who takes one now and then cannot let the rest pile up.
+                if (_clock() - since >= StallMs) { _broken.Add(peer); }
+                return;
+            }
+            backlog.Dequeue();
+        }
+        _waiting.Remove(peer);
+    }
+
+    // The session closes a little later: closing it now would lose the goodbye on its way.
+    private void LeaveSession(ulong peer) => _leaving[peer] = _clock() + GoodbyeMs;
+
+    private void EndSession(ulong peer)
+    {
+        _leaving.Remove(peer);
+        _waiting.Remove(peer);
+        _transport.Close(peer);
+    }
+
+    private void Unlink(Link link, string why)
+    {
+        _links.Remove(link.Peer);
+        _waiting.Remove(link.Peer);
+        link.Tcp.Close();
+        _info($"LOBBY link to a member closed: {why}");
     }
 
     private void Close(ulong peer, string why)
     {
         if (_links.TryGetValue(peer, out var link))
         {
-            _links.Remove(peer);
-            link.Tcp.Close();
-            _gate?.Left(peer);
-            Send(peer, ControlChannel, RelayMessage.SayBye(why).ToBytes());
-            _info($"LOBBY link to a member closed: {why}");
-            CloseSession(peer);
+            Unlink(link, why);
+            if (why == LostConnection)
+            {
+                EndSession(peer);
+                return;
+            }
+            Send(peer, ControlKind, RelayMessage.SayBye(why).ToBytes());
+            LeaveSession(peer);
         }
         else if (_proxy is { } proxy && proxy.Host == peer)
         {
             _tell("The connection to the leader was lost.");
             Drop(proxy);
+            EndSession(peer);
         }
     }
 
@@ -383,8 +474,7 @@ internal sealed class LobbyRelay : IDisposable
     {
         Ended();
         if (_proxy is { } proxy) { Leave(proxy, "the game closed"); }
-        foreach (var c in _callbacks) { c.Dispose(); }
-        _callbacks.Clear();
+        _transport.Dispose();
     }
 
     // A member's link at the leader: their seat and the loopback connection to the server.
@@ -418,15 +508,19 @@ internal sealed class LobbyRelay : IDisposable
         private readonly List<byte> _held = new();
         private TcpClient? _game;
 
-        public Proxy(ulong host, RelayFilter filter)
+        public Proxy(ulong host, RelayFilter filter, long since)
         {
             Host = host;
+            Since = since;
             Filter = filter;
             _listener = new TcpListener(IPAddress.Loopback, 0);
             _listener.Start(1);
         }
 
         public ulong Host { get; }
+        // When the hello went out, and whether the leader took this member in.
+        public long Since { get; }
+        public bool Welcomed { get; set; }
         public RelayFilter Filter { get; }
         public ushort Port => _listener.LocalEndpoint is IPEndPoint end ? Convert.ToUInt16(end.Port) : Convert.ToUInt16(0);
 

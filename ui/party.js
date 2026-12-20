@@ -11,6 +11,8 @@ var ProLeakParty = (function () {
   // What the game's refreshParty handler sets from the party it is given (bindings.js).
   var Fields = ['party', 'partyLeader', 'partyPlayFabIds', 'partyDisplayNames', 'partySizeLimit', 'partyLeaderEnabled'];
   var LobbySize = 8;
+  // The game's calls that start or join an official game, whichever screen they come from.
+  var OfficialStarts = { OnTrySearchGame: true, OnPlayAgain: true, OnAcceptCustomGameInvite: true, OnTryJoinCustomGame: true };
 
   // The globalState party fields for a party list, as the game's handler sets them.
   function fieldsFor(party) {
@@ -154,6 +156,8 @@ var ProLeakParty = (function () {
         restore();
         draw(official || []);
       }
+      // A search started before the others came is cancelled as the game's own button does.
+      if (locked && !wasLocked && gs && gs.searchingForMatch) { engine.trigger('tryCancelSearchGame'); }
       return locked !== wasLocked;
     }
 
@@ -173,6 +177,10 @@ var ProLeakParty = (function () {
         return false;
       }
       if (!active) { return false; }
+      if (locked && OfficialStarts[name] === true) {
+        engine.trigger('displayClientNotification', 'Multiplayer', Locked, 5);
+        return true;
+      }
       if (name === 'OnRemoveFromParty') {
         send({ op: 'lobby.party.act', id: 'core/party', action: 'remove', steam: steamOf(args[0]) });
         return true;

@@ -89,7 +89,7 @@ public sealed class LobbyView
     public bool GameRunning => StartToken.Length > 0;
     public bool Records { get; }
 
-    /// <summary>The leader's game runs and this member is out of it.</summary>
+    /// <summary>The leader's game runs with a seat for this member, who is in the menus.</summary>
     public bool CanRejoin { get; }
 
     /// <summary>The lobby's ProLeak version when this player plays another; null otherwise.</summary>

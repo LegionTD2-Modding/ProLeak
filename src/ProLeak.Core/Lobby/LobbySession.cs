@@ -21,6 +21,12 @@ public sealed class LobbySession : IDisposable
     private const string Leader = "leader";
     private const string All = "all";
 
+    /// <summary>An install request waits this long for the registry to say whether it approves the plugin.</summary>
+    public const long RegistryMs = 30_000;
+
+    /// <summary>A lobby whose owner Steam does not name for this long is lost.</summary>
+    public const long OwnerMs = 60_000;
+
     private readonly ILobbyTransport _steam;
     private readonly string _version;
     private readonly Func<string> _account;
@@ -30,11 +36,18 @@ public sealed class LobbySession : IDisposable
     private readonly Func<long> _clock;
     private readonly Dictionary<string, string> _written = new();
     private readonly Dictionary<ulong, long> _seen = new();
-    private readonly HashSet<string> _sent = new();
+    // Who was told to leave and why, until they are gone or invited again.
+    private readonly HashSet<(ulong Member, string Why)> _sent = new();
     // The members counted in the last view: a new owner is followed only from among them.
     private readonly HashSet<ulong> _trusted = new();
+    // The members whose decline was told, until they are gone.
+    private readonly HashSet<ulong> _declined = new();
     private ulong _lobby;
     private ulong _pending;
+    // The player asked to enter the pending lobby, so they hear why when they cannot.
+    private bool _pendingAsked;
+    // Since when Steam has not named the lobby's owner.
+    private long? _ownerless;
     private bool _creating;
     private bool _dirty = true;
     private bool _owning;
@@ -42,6 +55,8 @@ public sealed class LobbySession : IDisposable
     private bool _knownRunning;
     private Team _team;
     private InstallRequest? _installing;
+    // A request whose plugin the registry has not answered for yet, and when it came.
+    private (InstallRequest Request, long Since)? _asked;
     private LobbyView _view = LobbyView.None;
     private string _viewKey = LobbyView.None.Key();
     private bool _disposed;
@@ -66,8 +81,10 @@ public sealed class LobbySession : IDisposable
         _steam.Entered += OnEntered;
         _steam.Updated += OnUpdated;
         _steam.Line += OnLine;
-        _steam.JoinRequested += JoinLobby;
-        if ((LobbyLaunch.InvitedLobby(args) ?? _saved?.Read()) is { } kept) { JoinLobby(kept); }
+        _steam.JoinRequested += OnJoinRequested;
+        _steam.PersonChanged += OnPersonChanged;
+        if (LobbyLaunch.InvitedLobby(args) is { } invited) { JoinLobby(invited, asked: true); }
+        else if (_saved?.Read() is { } kept) { JoinLobby(kept, asked: false); }
     }
 
     public LobbyView View => _view;
@@ -87,8 +104,11 @@ public sealed class LobbySession : IDisposable
     /// <summary>A plugin's name for the player, by id; the id when unknown.</summary>
     public Func<string, string> PluginName { get; set; } = id => id;
 
-    /// <summary>Whether the plugin registry approves a plugin. Install requests for any other are dropped.</summary>
-    public Func<string, bool> Approved { get; set; } = _ => false;
+    /// <summary>Installs what the leader asks for. Requests for a plugin the registry does not approve are dropped.</summary>
+    public ILobbyInstaller Installer { get; set; } = new NoInstaller();
+
+    // A start is its token and the Steam ids it has seats for, in one value so that they come together.
+    private const char SeatsFrom = ':';
 
     private bool InLobby => _lobby != 0;
     private ulong Owner => _steam.Owner(_lobby);
@@ -133,12 +153,13 @@ public sealed class LobbySession : IDisposable
         if (IsLeader)
         {
             if (removed.Remove(friend)) { _steam.SetLobbyData(_lobby, LobbyKeys.Removed, MemberData.WriteIds(removed)); }
-            AddInvited(friend);
+            AddInvited(friend, mine: true);
         }
         else
         {
             if (Policy == InvitePolicy.Leader) { return "only the leader can invite"; }
             if (removed.Contains(friend)) { return "Removed by the leader"; }
+            if (Ids(LobbyKeys.Invited).Count >= LobbyKeys.MostInvited) { return "the lobby has too many open invites, so only the leader can invite"; }
             Send(LobbyLine.Invited, new[] { Owner }, friend.ToString(CultureInfo.InvariantCulture));
         }
         _steam.Invite(_lobby, friend);
@@ -184,34 +205,29 @@ public sealed class LobbySession : IDisposable
     }
 
     /// <summary>This player's answer: install (shown as installing until the plugin is there), or leave the lobby.</summary>
-    public void Answer(InstallRequest request, bool install)
+    public string? Answer(InstallRequest request, bool install)
     {
-        if (!InLobby) { return; }
+        if (!InLobby) { return "you are not in a lobby"; }
         if (install)
         {
+            if (Installer.Install(request.PluginId) is { } refused) { return refused; }
             _installing = request;
             _dirty = true;
-            return;
+            return null;
         }
         Send(LobbyLine.Declined, Array.Empty<ulong>(), request.PluginId);
         Leave();
         Told?.Invoke("You left the lobby.");
+        return null;
     }
 
-    /// <summary>The install asked for did not finish: this player is no longer shown installing.</summary>
-    public void InstallEnded()
-    {
-        _installing = null;
-        _dirty = true;
-    }
-
-    /// <summary>The leader's game starts: the members' ProLeak see the new start and come. Null, or why not.</summary>
-    public string? Start(string mode, bool record)
+    /// <summary>The leader's game starts with a seat for each of <paramref name="seated"/>: their ProLeak see the new start and come. Null, or why not.</summary>
+    public string? Start(string mode, bool record, IReadOnlyList<ulong> seated)
     {
         if (!IsLeader) { return "Only the leader starts a game."; }
         _steam.SetLobbyData(_lobby, LobbyKeys.Mode, mode);
         _steam.SetLobbyData(_lobby, LobbyKeys.Record, record ? Yes : "0");
-        _steam.SetLobbyData(_lobby, LobbyKeys.Start, Guid.NewGuid().ToString("N"));
+        _steam.SetLobbyData(_lobby, LobbyKeys.Start, Guid.NewGuid().ToString("N") + SeatsFrom + MemberData.WriteIds(seated));
         return null;
     }
 
@@ -229,11 +245,19 @@ public sealed class LobbySession : IDisposable
         if (_disposed) { return; }
         if (InLobby)
         {
-            WriteMine();
             var owner = Owner;
+            if (owner == 0)
+            {
+                TickOwnerless();
+                return;
+            }
+            _ownerless = null;
+            WriteMine();
             var previous = _knownOwner;
             if (owner != _knownOwner)
             {
+                // The first owner Steam names leads the lobby this player entered.
+                if (previous == 0) { _trusted.Add(owner); }
                 if (!_trusted.Contains(owner))
                 {
                     // Steam handed the lobby to a client that never counted: its data and lines are not the lobby's.
@@ -245,6 +269,13 @@ public sealed class LobbySession : IDisposable
                 _knownOwner = owner;
                 _dirty = true;
             }
+            if (!IsLeader && Ids(LobbyKeys.Removed).Contains(_steam.Me))
+            {
+                Leave();
+                Told?.Invoke(RemovedText);
+                return;
+            }
+            TickInstall();
             if (IsLeader)
             {
                 TakeOver(previous);
@@ -253,6 +284,42 @@ public sealed class LobbySession : IDisposable
             else { _owning = false; }
         }
         if (_dirty) { Refresh(); }
+    }
+
+    // Steam does not know the lobby's owner: the lobby stays as it was last seen until it does. After
+    // a while it is lost, and the next start tries to join it again.
+    private void TickOwnerless()
+    {
+        _ownerless ??= _clock();
+        if (_clock() - _ownerless.Value < OwnerMs) { return; }
+        LeaveSteam();
+        Refresh();
+        Told?.Invoke("The connection to the Steam lobby was lost.");
+    }
+
+    private void TickInstall()
+    {
+        if (_asked is { } asked)
+        {
+            if (Installer.Approved(asked.Request.PluginId) is { } approved)
+            {
+                _asked = null;
+                if (approved) { InstallAsked?.Invoke(asked.Request); }
+            }
+            else if (_clock() - asked.Since >= RegistryMs)
+            {
+                _asked = null;
+                Told?.Invoke("Your lobby leader asked you to install a plugin, but the plugin registry could not be reached.");
+            }
+            else { Installer.LookUp(asked.Request.PluginId); }
+        }
+        if (_installing is { } installing && Installer.State(installing.PluginId) is { Busy: false } ended)
+        {
+            _installing = null;
+            _dirty = true;
+            if (ended.Error != null) { Told?.Invoke($"{PluginName(installing.PluginId)} could not be installed: {ended.Error}."); }
+            else { Installer.Finish(installing.PluginId); }
+        }
     }
 
     /// <summary>The game closes: Steam lets go of the lobby, which the next start joins again.</summary>
@@ -264,16 +331,26 @@ public sealed class LobbySession : IDisposable
         _steam.Entered -= OnEntered;
         _steam.Updated -= OnUpdated;
         _steam.Line -= OnLine;
-        _steam.JoinRequested -= JoinLobby;
+        _steam.JoinRequested -= OnJoinRequested;
+        _steam.PersonChanged -= OnPersonChanged;
         if (InLobby) { _steam.Leave(_lobby); }
         _lobby = 0;
     }
 
-    private void JoinLobby(ulong lobby)
+    private void OnJoinRequested(ulong lobby) => JoinLobby(lobby, asked: true);
+
+    // Only a member's name is in the view.
+    private void OnPersonChanged(ulong user)
+    {
+        if (_view.Members.Any(m => m.Steam == user)) { _dirty = true; }
+    }
+
+    private void JoinLobby(ulong lobby, bool asked)
     {
         if (lobby == 0 || lobby == _lobby || lobby == _pending) { return; }
         if (InLobby) { LeaveSteam(); }
         _pending = lobby;
+        _pendingAsked = asked;
         _steam.Join(lobby);
     }
 
@@ -286,10 +363,13 @@ public sealed class LobbySession : IDisposable
         _owning = false;
         _knownOwner = 0;
         _knownRunning = false;
+        _ownerless = null;
         _team = Team.None;
         _installing = null;
+        _asked = null;
         _written.Clear();
         _trusted.Clear();
+        _declined.Clear();
         _seen.Clear();
         _sent.Clear();
         _dirty = true;
@@ -322,14 +402,25 @@ public sealed class LobbySession : IDisposable
         _dirty = true;
     }
 
-    private void OnEntered(ulong lobby, bool ok)
+    private void OnEntered(ulong lobby, LobbyEntry entry)
     {
         if (lobby != _pending) { return; }
         _pending = 0;
-        if (!ok)
+        if (entry != LobbyEntry.In)
         {
-            _saved?.Write(null);
+            // Steam may know the saved lobby again at the next start.
+            if (entry != LobbyEntry.Failed || _saved?.Read() != lobby) { _saved?.Write(null); }
             _dirty = true;
+            if (_pendingAsked)
+            {
+                Told?.Invoke(entry switch
+                {
+                    LobbyEntry.Gone => "That lobby is closed.",
+                    LobbyEntry.Full => FullText,
+                    LobbyEntry.Refused => "Steam did not let you into the lobby.",
+                    _ => "Steam could not join the lobby. Try again.",
+                });
+            }
             return;
         }
         if (_steam.LobbyData(lobby, LobbyKeys.Protocol) != LobbyKeys.ProtocolValue)
@@ -338,11 +429,12 @@ public sealed class LobbySession : IDisposable
             _steam.Leave(lobby);
             _saved?.Write(null);
             _dirty = true;
+            if (_pendingAsked) { Told?.Invoke("That lobby is not a ProLeak lobby, or its ProLeak version does not work with yours."); }
             return;
         }
         _lobby = lobby;
         _knownOwner = Owner;
-        _trusted.Add(_knownOwner);
+        if (_knownOwner != 0) { _trusted.Add(_knownOwner); }
         _saved?.Write(lobby);
         WriteMine();
         _dirty = true;
@@ -354,6 +446,8 @@ public sealed class LobbySession : IDisposable
         if (lobby == _lobby && InLobby) { _dirty = true; }
     }
 
+    private const string RemovedText = "You were removed from the lobby.";
+    private const string FullText = "The lobby is full.";
     private const string LeaveRemoved = "removed";
     private const string LeaveFull = "full";
     private const string LeaveProtocol = "protocol";
@@ -369,31 +463,40 @@ public sealed class LobbySession : IDisposable
                 Leave();
                 Told?.Invoke(line.Args[0] switch
                 {
-                    LeaveFull => "The lobby is full.",
+                    LeaveFull => FullText,
                     LeaveProtocol => "You left the lobby.",
-                    _ => "You were removed from the lobby.",
+                    _ => RemovedText,
                 });
                 break;
-            case LobbyLine.Install when fromLeader && from != me && line.For(me) && Approved(line.Args[0]):
-                InstallAsked?.Invoke(new InstallRequest(line.Args[0], line.Args[1], line.Args[2], from));
+            case LobbyLine.Install when fromLeader && from != me && line.For(me):
+                _asked = (new InstallRequest(line.Args[0], line.Args[1], line.Args[2], from), _clock());
                 break;
             case LobbyLine.Invited when IsLeader && line.For(me) && Policy == InvitePolicy.All && Build().Members.Any(m => m.Steam == from):
                 if (ulong.TryParse(line.Args[0], NumberStyles.None, CultureInfo.InvariantCulture, out var friend) && friend != 0
                     && !Ids(LobbyKeys.Removed).Contains(friend))
                 {
-                    AddInvited(friend);
+                    AddInvited(friend, mine: false);
                 }
                 break;
-            case LobbyLine.Declined when from != me:
-                Told?.Invoke($"{_steam.Name(from)} declined to install {PluginName(line.Args[0])} and left the lobby.");
+            case LobbyLine.Declined when from != me && _trusted.Contains(from) && _declined.Add(from):
+                Told?.Invoke($"{PlayerNames.Clean(_steam.Name(from))} declined to install {PluginName(line.Args[0])} and left the lobby.");
                 break;
         }
     }
 
-    private void AddInvited(ulong friend)
+    // A full list takes no more of the members' invites; the leader's own takes the place of the
+    // oldest one whose friend is not in the lobby.
+    private void AddInvited(ulong friend, bool mine)
     {
+        _sent.RemoveWhere(s => s.Member == friend);
         var invited = Ids(LobbyKeys.Invited);
         if (invited.Contains(friend)) { return; }
+        if (invited.Count >= LobbyKeys.MostInvited)
+        {
+            if (!mine) { return; }
+            var members = _steam.Members(_lobby);
+            invited.Remove(invited.First(i => !members.Contains(i)));
+        }
         invited.Add(friend);
         _steam.SetLobbyData(_lobby, LobbyKeys.Invited, MemberData.WriteIds(invited));
     }
@@ -402,14 +505,13 @@ public sealed class LobbySession : IDisposable
 
     private void SendLeave(ulong member, string why)
     {
-        if (_sent.Add(member.ToString(CultureInfo.InvariantCulture) + why)) { Send(LobbyLine.Leave, new[] { member }, why); }
+        if (_sent.Add((member, why))) { Send(LobbyLine.Leave, new[] { member }, why); }
     }
 
     // This player's member data, each value written only when it changed.
     private void WriteMine()
     {
         var plugins = _plugins();
-        if (_installing is { } i && plugins.Any(p => p.Id == i.PluginId && p.Version == i.Version && !p.Dev)) { _installing = null; }
         var account = _account();
         var values = new List<(string, string)>
         {
@@ -423,6 +525,7 @@ public sealed class LobbySession : IDisposable
             if (_written.TryGetValue(key, out var old) && old == value) { continue; }
             _steam.SetMemberData(_lobby, key, value);
             _written[key] = value;
+            _dirty = true;
         }
     }
 
@@ -437,7 +540,7 @@ public sealed class LobbySession : IDisposable
         _steam.SetLobbyData(_lobby, LobbyKeys.Invite, Policy == InvitePolicy.All ? All : Leader);
         _steam.SetLobbyData(_lobby, LobbyKeys.Invited, Data(LobbyKeys.Invited));
         _steam.SetLobbyData(_lobby, LobbyKeys.Removed, Data(LobbyKeys.Removed));
-        AddInvited(_steam.Me);
+        AddInvited(_steam.Me, mine: true);
         if (Running && previous != _steam.Me && !_steam.Members(_lobby).Contains(previous))
         {
             _steam.SetLobbyData(_lobby, LobbyKeys.Start, "");
@@ -452,6 +555,7 @@ public sealed class LobbySession : IDisposable
         var now = _clock();
         var members = _steam.Members(_lobby);
         foreach (var gone in _seen.Keys.Where(k => !members.Contains(k)).ToList()) { _seen.Remove(gone); }
+        _sent.RemoveWhere(s => !members.Contains(s.Member));
         var removed = Ids(LobbyKeys.Removed);
         var invited = Ids(LobbyKeys.Invited);
         var me = _steam.Me;
@@ -488,15 +592,25 @@ public sealed class LobbySession : IDisposable
         var members = Counted().Take(LobbyKeys.MostPlayers).Select(m =>
         {
             var version = Data(m, LobbyKeys.Version);
-            return new LobbyMember(m, _steam.Name(m), Data(m, LobbyKeys.PlayFab), MemberData.ReadTeam(Data(m, LobbyKeys.Team)),
+            return new LobbyMember(m, PlayerNames.Clean(_steam.Name(m)), Data(m, LobbyKeys.PlayFab), MemberData.ReadTeam(Data(m, LobbyKeys.Team)),
                 MemberData.ReadState(Data(m, LobbyKeys.State)), MemberData.ReadPlugins(Data(m, LobbyKeys.Plugins)), m == owner, version,
                 version == lobbyVersion);
         }).ToList();
         var role = owner == me ? LobbyRole.Leader : LobbyRole.Member;
         var start = Data(LobbyKeys.Start);
-        var canRejoin = role == LobbyRole.Member && start.Length > 0 && _state() != MemberState.Game;
+        var canRejoin = role == LobbyRole.Member && MemberData.ReadIds(start.Substring(start.IndexOf(SeatsFrom) + 1)).Contains(me)
+            && _state() == MemberState.Menu;
         return new LobbyView(_lobby, me, role, Policy, members, Data(LobbyKeys.Mode), start, Data(LobbyKeys.Record) == Yes, canRejoin,
             lobbyVersion.Length > 0 && lobbyVersion != _version ? lobbyVersion : null);
+    }
+
+    private sealed class NoInstaller : ILobbyInstaller
+    {
+        public bool? Approved(string plugin) => false;
+        public void LookUp(string plugin) { }
+        public string? Install(string plugin) => "plugins cannot be installed";
+        public (bool Busy, string? Error) State(string plugin) => (false, null);
+        public void Finish(string plugin) { }
     }
 
     private void Refresh()
@@ -510,6 +624,7 @@ public sealed class LobbySession : IDisposable
             _knownRunning = view.GameRunning;
             _trusted.Clear();
             foreach (var m in view.Members) { _trusted.Add(m.Steam); }
+            _declined.IntersectWith(_trusted);
         }
         if (key == _viewKey) { return; }
         _viewKey = key;

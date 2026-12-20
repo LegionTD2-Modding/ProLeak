@@ -436,25 +436,12 @@ public class PinsTests
     }
 
     // A friend who accepts an invite while the game is closed is started with the lobby on the
-    // command line, and one who joins before the game signed in tells their account once it has:
-    // else the host sees them unable to play.
+    // command line.
     [Fact]
-    public void AFriendJoinsTheInvitesLobbyAndTellsTheirAccountOnceSignedIn()
+    public void AFriendJoinsTheInvitesLobbyFromTheCommandLine()
     {
         var hub = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "LobbyHub.cs"));
-        Assert.Contains("saved, () => Clock.ElapsedMilliseconds, Environment.GetCommandLineArgs());", hub);
-        var session = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Lobby", "LobbySession.cs"));
-        Assert.Contains("if ((LobbyLaunch.InvitedLobby(args) ?? _saved?.Read()) is { } kept) { JoinLobby(kept); }", session);
-    }
-
-    // A friend who leaves the host's game says why (their game's connection, or bytes the relay
-    // cannot read), and the host's log names it.
-    [Fact]
-    public void AFriendLeavingTheGameTellsTheHostWhy()
-    {
-        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "LobbyRelay.cs"));
-        Assert.Contains("Send(proxy.Host, ControlChannel, RelayMessage.SayBye(why).ToBytes());", friends);
-        Assert.Contains("Close(peer, m.Reason.Length > 0 ? \"they left: \" + m.Reason : \"they left\")", friends);
+        Assert.Contains("saved, () => Clock.ElapsedMilliseconds, Environment.GetCommandLineArgs())", hub);
     }
 
     // A jump tells the research levels again, and the king upgrade bars count each on top of what

@@ -615,7 +615,7 @@ public class PluginManagerTests : System.IDisposable
     public void AFriendsLobbyChangeTellsTheModsMenuOnceAndAJoinOpensIt()
     {
         string Calls() => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval("','.join(__import__('sys').modules['proleak._runtime']._hook_calls)").ToString() ?? ""));
-        const string Hooks = "mods_changed lobby_changed friends_joined install_asked";
+        const string Hooks = "mods_changed lobby_changed friends_joined install_asked people_changed";
         _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
             "import proleak._runtime as r\nr._hook_calls = []\nr._hook_real = {}\n" +
             $"for name in '{Hooks}'.split():\n" +
@@ -636,6 +636,12 @@ public class PluginManagerTests : System.IDisposable
             _f.Runtime.Bridge.InstallAsked();
             Frame();
             Assert.Equal("lobby_changed,mods_changed,install_asked,friends_joined", Calls());
+            // A friend's Steam state leaves the cards and the party bar alone.
+            _f.Runtime.Bridge.PeopleChanged();
+            _f.Runtime.Bridge.PeopleChanged();
+            Frame();
+            Frame();
+            Assert.Equal("lobby_changed,mods_changed,install_asked,friends_joined,people_changed", Calls());
         }
         finally
         {

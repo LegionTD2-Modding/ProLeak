@@ -26,26 +26,33 @@ internal sealed class SteamLobbies : ILobbyTransport, IDisposable
     {
         _callbacks.Add(Callback<LobbyCreated_t>.Create(c => Created?.Invoke(c.m_eResult == EResult.k_EResultOK ? c.m_ulSteamIDLobby : 0UL,
             c.m_eResult == EResult.k_EResultOK ? null : c.m_eResult.ToString())));
-        _callbacks.Add(Callback<LobbyEnter_t>.Create(e => Entered?.Invoke(e.m_ulSteamIDLobby,
-            e.m_EChatRoomEnterResponse == Convert.ToUInt32(EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess))));
+        _callbacks.Add(Callback<LobbyEnter_t>.Create(e => Entered?.Invoke(e.m_ulSteamIDLobby, Entry(e.m_EChatRoomEnterResponse))));
         _callbacks.Add(Callback<LobbyDataUpdate_t>.Create(u => Updated?.Invoke(u.m_ulSteamIDLobby)));
         _callbacks.Add(Callback<LobbyChatUpdate_t>.Create(u => Updated?.Invoke(u.m_ulSteamIDLobby)));
         _callbacks.Add(Callback<LobbyChatMsg_t>.Create(ChatMessage));
         _callbacks.Add(Callback<GameLobbyJoinRequested_t>.Create(r => JoinRequested?.Invoke(r.m_steamIDLobby.m_SteamID)));
-        _callbacks.Add(Callback<PersonaStateChange_t>.Create(_ => PeopleChanged?.Invoke()));
+        _callbacks.Add(Callback<PersonaStateChange_t>.Create(p => PersonChanged?.Invoke(p.m_ulSteamID)));
         SteamFriends.SetRichPresence(PresenceKey, version);
     }
 
     public ulong Me => SteamUser.GetSteamID().m_SteamID;
 
     public event Action<ulong, string?>? Created;
-    public event Action<ulong, bool>? Entered;
+    public event Action<ulong, LobbyEntry>? Entered;
     public event Action<ulong>? Updated;
     public event Action<ulong, ulong, string>? Line;
     public event Action<ulong>? JoinRequested;
+    public event Action<ulong>? PersonChanged;
 
-    /// <summary>A friend's name, state or picture changed.</summary>
-    public event Action? PeopleChanged;
+    private static LobbyEntry Entry(uint response)
+    {
+        bool Is(EChatRoomEnterResponse answer) => response == Convert.ToUInt32(answer);
+        return Is(EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess) ? LobbyEntry.In
+            : Is(EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist) ? LobbyEntry.Gone
+            : Is(EChatRoomEnterResponse.k_EChatRoomEnterResponseFull) ? LobbyEntry.Full
+            : Is(EChatRoomEnterResponse.k_EChatRoomEnterResponseError) || Is(EChatRoomEnterResponse.k_EChatRoomEnterResponseRatelimitExceeded) ? LobbyEntry.Failed
+            : LobbyEntry.Refused;
+    }
 
     public void Create(int memberLimit) => SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, memberLimit);
 

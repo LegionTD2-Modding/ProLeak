@@ -18,6 +18,15 @@ internal sealed class FakeSteamWorld
     /// <summary>A joiner hears the lobby's data change before it hears it entered.</summary>
     public bool DataBeforeEntered { get; set; }
 
+    /// <summary>Steam answers the next joins with this instead of entering.</summary>
+    public LobbyEntry? JoinAnswer { get; set; }
+
+    public void Rename(FakeSteam p, string name)
+    {
+        p.DisplayName = name;
+        foreach (var other in _players.Values.ToList()) { other.Queue(s => s.RaisePersonChanged(p.Me)); }
+    }
+
     public FakeSteam Player(ulong id, string name)
     {
         var p = new FakeSteam(this, id, name);
@@ -63,22 +72,25 @@ internal sealed class FakeSteamWorld
         l.Members.Add(p.Me);
         l.MemberData[p.Me] = new Dictionary<string, string>();
         p.Queue(s => s.RaiseCreated(l.Id, null));
-        p.Queue(s => s.RaiseEntered(l.Id, true));
+        p.Queue(s => s.RaiseEntered(l.Id, LobbyEntry.In));
         return l.Id;
     }
 
     internal void Join(FakeSteam p, ulong id)
     {
-        if (!_lobbies.TryGetValue(id, out var l) || l.Members.Count == 0 || l.Members.Count >= l.Limit)
+        var refused = JoinAnswer ?? (!_lobbies.TryGetValue(id, out var l) || l.Members.Count == 0 ? LobbyEntry.Gone
+            : l.Members.Count >= l.Limit ? LobbyEntry.Full : LobbyEntry.In);
+        if (refused != LobbyEntry.In)
         {
-            p.Queue(s => s.RaiseEntered(id, false));
+            p.Queue(s => s.RaiseEntered(id, refused));
             return;
         }
+        l = _lobbies[id];
         if (l.Members.Contains(p.Me)) { return; }
         l.Members.Add(p.Me);
         l.MemberData[p.Me] = new Dictionary<string, string>();
         if (DataBeforeEntered) { p.Queue(s => s.RaiseUpdated(id)); }
-        p.Queue(s => s.RaiseEntered(id, true));
+        p.Queue(s => s.RaiseEntered(id, LobbyEntry.In));
         Changed(l, except: p.Me);
     }
 
@@ -137,11 +149,14 @@ internal sealed class FakeSteam : ILobbyTransport
     }
 
     public ulong Me { get; }
-    public string DisplayName { get; }
+    public string DisplayName { get; set; }
+    /// <summary>Steam does not know the lobby's owner.</summary>
+    public bool OwnerUnknown { get; set; }
     public bool Closed { get; set; }
 
     public event Action<ulong, string?>? Created;
-    public event Action<ulong, bool>? Entered;
+    public event Action<ulong, LobbyEntry>? Entered;
+    public event Action<ulong>? PersonChanged;
     public event Action<ulong>? Updated;
     public event Action<ulong, ulong, string>? Line;
     public event Action<ulong>? JoinRequested;
@@ -161,7 +176,8 @@ internal sealed class FakeSteam : ILobbyTransport
     }
 
     internal void RaiseCreated(ulong lobby, string? error) => Created?.Invoke(lobby, error);
-    internal void RaiseEntered(ulong lobby, bool ok) => Entered?.Invoke(lobby, ok);
+    internal void RaiseEntered(ulong lobby, LobbyEntry entry) => Entered?.Invoke(lobby, entry);
+    internal void RaisePersonChanged(ulong user) => PersonChanged?.Invoke(user);
     internal void RaiseUpdated(ulong lobby) => Updated?.Invoke(lobby);
     internal void RaiseLine(ulong lobby, ulong from, string text) => Line?.Invoke(lobby, from, text);
 
@@ -171,7 +187,7 @@ internal sealed class FakeSteam : ILobbyTransport
     public void Create(int memberLimit) => _world.Create(this, memberLimit);
     public void Join(ulong lobby) => _world.Join(this, lobby);
     public void Leave(ulong lobby) => _world.Leave(this, lobby);
-    public ulong Owner(ulong lobby) => _world.Lobby(lobby)?.Owner ?? 0;
+    public ulong Owner(ulong lobby) => OwnerUnknown ? 0 : _world.Lobby(lobby)?.Owner ?? 0;
     public IReadOnlyList<ulong> Members(ulong lobby) => _world.Lobby(lobby)?.Members.ToList() ?? new List<ulong>();
     public string LobbyData(ulong lobby, string key) => _world.Lobby(lobby)?.Data.TryGetValue(key, out var v) == true ? v! : "";
 

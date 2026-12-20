@@ -118,10 +118,10 @@ ui.popup("Reset?", "Clear all names?", buttons=("Yes", "No"),
 ui.toast("Names loaded", header="Overlay", seconds=4)
 ```
 
-`on_result` receives the clicked button's label. Toasts appear with launcher notifications in
-menus and in the game's message feed during matches. During a match, `image="icons/Leaked.png"`
-displays a HUD image (a path under `hud/img/`) beside the text, like the game's leak and
-challenge messages.
+`on_result` receives the clicked button's label. Popups and toasts display HTML tags as text. Use
+`chat.colored` for color. Toasts appear with launcher notifications in menus and in the game's
+message feed during matches. During a match, `image="icons/Leaked.png"` displays a HUD image (a
+path under `hud/img/`) beside the text, like the game's leak and challenge messages.
 
 ## Labels on units
 

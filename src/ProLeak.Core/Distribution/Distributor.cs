@@ -456,6 +456,31 @@ public sealed class Distributor
     /// <summary>The registry's approved version of a plugin, once a check read it; null otherwise.</summary>
     public string? ApprovedVersion(string id) => _lookups.TryGetValue(id, out var look) ? look.Version?.Version.ToString() : null;
 
+    /// <summary>Whether the registry approves a plugin; null while that is not known (no check read the registry or the plugin's plugin.yml yet).</summary>
+    public bool? Approves(string id) =>
+        _entries == null ? null : _entries.All(e => e.Id != id) ? false : ApprovedVersion(id) != null ? true : null;
+
+    /// <summary>The copy on this computer is the registry's approved one: from its repo, at its commit, and able to run on this ProLeak.</summary>
+    public bool HoldsApproved(string id)
+    {
+        Rescan();
+        if (!FromRegistry(id) || IsDev(id) || _busy.Contains(id)) { return false; }
+        var latest = _entries!.First(e => e.Id == id).Latest;
+        return string.Equals(_installed[id].Source!.Commit, latest.Commit, StringComparison.OrdinalIgnoreCase)
+            && _lookups.TryGetValue(id, out var look) && look.Version is { } version && version.Equals(latest) && look.Reason == null;
+    }
+
+    /// <summary>Main thread. Looks up one registry plugin without a current lookup, and the registry itself when no check could read it.</summary>
+    public void LookUp(string id)
+    {
+        if (_entries == null)
+        {
+            Recheck();
+            return;
+        }
+        foreach (var e in _entries.Where(e => e.Id == id && (!_lookups.TryGetValue(id, out var look) || !Current(look)))) { Look(e); }
+    }
+
     /// <summary>The name of the plugin the registry approves, as its manifest gives it; null when unknown.</summary>
     public string? ApprovedName(string id) => _lookups.TryGetValue(id, out var look) ? look.Manifest?.Name : null;
 

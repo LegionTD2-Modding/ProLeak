@@ -3,6 +3,21 @@ using System.Collections.Generic;
 
 namespace ProLeak.Core.Lobby;
 
+/// <summary>How entering a lobby went.</summary>
+public enum LobbyEntry
+{
+    /// <summary>This player is in it.</summary>
+    In,
+    /// <summary>The lobby no longer exists.</summary>
+    Gone,
+    /// <summary>It has no room left.</summary>
+    Full,
+    /// <summary>Steam does not let this player in.</summary>
+    Refused,
+    /// <summary>Steam could not do it now; the lobby may still be there.</summary>
+    Failed,
+}
+
 /// <summary>
 /// Steam's lobbies as a <see cref="LobbySession"/> uses them. Only the lobby's owner writes lobby
 /// data; each member writes their own member data. Callbacks come on the main thread.
@@ -52,13 +67,16 @@ public interface ILobbyTransport
     event Action<ulong, string?> Created;
 
     /// <summary>This player entered a lobby, or could not.</summary>
-    event Action<ulong, bool> Entered;
+    event Action<ulong, LobbyEntry> Entered;
 
     /// <summary>A lobby's data, a member's data or its membership changed.</summary>
     event Action<ulong> Updated;
 
     /// <summary>A chat line came: the lobby, its sender and its text.</summary>
     event Action<ulong, ulong, string> Line;
+
+    /// <summary>A Steam user's name, state or picture changed.</summary>
+    event Action<ulong> PersonChanged;
 
     /// <summary>The player accepted an invite to a lobby (or asked to join a friend's) while the game runs.</summary>
     event Action<ulong> JoinRequested;

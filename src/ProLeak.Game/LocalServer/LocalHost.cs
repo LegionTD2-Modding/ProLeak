@@ -443,7 +443,7 @@ internal sealed partial class LocalHost
             var seats = lobby.Members.Where(m => m.Steam != lobby.Me)
                 .Select(m => (m.Steam, o.Guests.First(g => g.Value.PlayFabId == m.PlayFabId).Key, m.PlayFabId)).ToList();
             Lobby!.Relay.Started(Port, seats);
-            Lobby.Session.Start(mode, RecordsMode?.Invoke(Mode) == true);
+            Lobby.Session.Start(mode, RecordsMode?.Invoke(Mode) == true, seats.Select(s => s.Steam).ToList());
         }
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");

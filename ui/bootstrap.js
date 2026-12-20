@@ -399,14 +399,15 @@
     },
     'popup': function (m) {
       var items = (m.buttons || ['OK']).map(function (label, i) {
-        return { key: 'proleak-' + i, menuId: 'proleak-' + i, name: 'proleak-' + i, displayName: label, behavior: function () {
+        return { key: 'proleak-' + i, menuId: 'proleak-' + i, name: 'proleak-' + i, displayName: escapeHtml(label), behavior: function () {
           P.popup = null;
           engine.trigger('hidePopup');
           send({ op: 'popup.result', id: m.id, index: i });
         } };
       });
       P.popup = m.id;
-      engine.trigger('loadPopupExplicit', m.title, m.text, null, items, false, false, null);
+      // The game's popup reads HTML.
+      engine.trigger('loadPopupExplicit', styled(m.title), styled(m.text), null, items, false, false, null);
     },
     'popup.remove': function (m) {
       if (P.popup !== m.id) { return; }

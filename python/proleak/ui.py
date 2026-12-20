@@ -1035,7 +1035,8 @@ def popup(title: str, text: str, buttons: tuple[str, ...] = ("OK",), on_result: 
 
     Args:
         title: The popup's title.
-        text: Its text.
+        text: Its text, with its line breaks. Stretches marked with
+            [chat.colored][proleak.chat.colored] show in their colour. HTML tags show as text.
         buttons: The buttons' labels, in order.
         on_result: Called with the clicked button's label. None: nothing is called.
 

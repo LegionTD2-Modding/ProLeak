@@ -27,8 +27,11 @@ public sealed class RelayFilter
     /// <summary>Why the stream can no longer be passed on; null while it can.</summary>
     public string? Error => _frames.Error;
 
-    /// <summary>The client's next bytes: what may go on, whole messages only.</summary>
-    public byte[] Pass(byte[] bytes, int count)
+    /// <summary>
+    /// The client's next bytes: what may go on, whole messages only. With <paramref name="sender"/>,
+    /// each message's header names that connection and the server alone as its destination.
+    /// </summary>
+    public byte[] Pass(byte[] bytes, int count, ushort? sender = null)
     {
         _frames.Feed(bytes, count);
         var passed = new List<byte>();
@@ -39,6 +42,7 @@ public sealed class RelayFilter
                 TicketsHeld++;
                 continue;
             }
+            if (sender is { } from) { DarkRiftFrames.ToServer(frame.Bytes, from); }
             passed.AddRange(frame.Bytes);
         }
         return passed.ToArray();
@@ -126,12 +130,11 @@ public sealed class RelayMessage
 
 /// <summary>
 /// The host's door for friends: only Steam ids it invited, each to the seat (slot and account)
-/// it holds, one link each. A friend's hello names their account; it must be the seat's.
+/// it holds. A friend's hello names their account. It must be the seat's.
 /// </summary>
 public sealed class RelayGate
 {
     private readonly Dictionary<ulong, (int Slot, string PlayFabId)> _invited = new();
-    private readonly HashSet<ulong> _linked = new();
 
     /// <summary>A friend may come, to <paramref name="slot"/>, as <paramref name="playFabId"/>.</summary>
     public void Invite(ulong steamId, int slot, string playFabId) => _invited[steamId] = (slot, playFabId);
@@ -139,8 +142,8 @@ public sealed class RelayGate
     public bool Invited(ulong steamId) => _invited.ContainsKey(steamId);
 
     /// <summary>
-    /// A friend's hello: the seat they take, or why not (not invited, another account, already in,
-    /// another ProLeak version).
+    /// A friend's hello: the seat they take, or why not (not invited, another account or
+    /// another ProLeak version). A friend may say hello again: it is the same seat.
     /// </summary>
     public (int Slot, string? Refusal) Admit(ulong steamId, RelayMessage hello, string version)
     {
@@ -148,10 +151,6 @@ public sealed class RelayGate
         if (!_invited.TryGetValue(steamId, out var seat)) { return (0, "you were not invited to this game"); }
         if (!string.Equals(hello.PlayFabId, seat.PlayFabId, StringComparison.OrdinalIgnoreCase)) { return (0, "this game was set for another account"); }
         if (hello.Version != version) { return (0, $"the host plays ProLeak {version}, you play {hello.Version}"); }
-        if (!_linked.Add(steamId)) { return (0, "you are already in this game"); }
         return (seat.Slot, null);
     }
-
-    /// <summary>The friend's link closed: they may come back to the same seat.</summary>
-    public void Left(ulong steamId) => _linked.Remove(steamId);
 }

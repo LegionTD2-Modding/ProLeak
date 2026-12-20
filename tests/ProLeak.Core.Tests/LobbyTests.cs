@@ -44,6 +44,32 @@ public sealed class LobbyTests : IDisposable
         public List<PluginHeld> Plugins { get; set; } = new();
         public MemberState State { get; set; } = MemberState.Menu;
         public string Account { get; set; } = "";
+        public FakeInstaller Installer { get; } = new();
+    }
+
+    private sealed class FakeInstaller : ILobbyInstaller
+    {
+        public Func<string, bool?> Approves { get; set; } = id => id == "kidev.weekly-revenge";
+        public List<string> Looked { get; } = new();
+        public List<string> Installed { get; } = new();
+        public string? Refusal { get; set; }
+        public bool Busy { get; set; }
+        public string? Error { get; set; }
+
+        public bool? Approved(string plugin) => Approves(plugin);
+        public void LookUp(string plugin) => Looked.Add(plugin);
+
+        public string? Install(string plugin)
+        {
+            if (Refusal != null) { return Refusal; }
+            Installed.Add(plugin);
+            Busy = true;
+            return null;
+        }
+
+        public (bool Busy, string? Error) State(string plugin) => (Busy, Error);
+        public List<string> Finished { get; } = new();
+        public void Finish(string plugin) => Finished.Add(plugin);
     }
 
     private Player Add(string name, string version = Version, IReadOnlyList<string>? args = null, ulong? id = null)
@@ -51,9 +77,8 @@ public sealed class LobbyTests : IDisposable
         var steamId = id ?? 76561198000000001UL + Convert.ToUInt64(_players.Count);
         var steam = _world.Player(steamId, name);
         var saved = new SavedLobby(Path.Combine(_dir, name + ".txt"));
-        Player? p = null;
-        var lobby = NewLobby(steam, version, saved, args, () => p!);
-        p = new Player(steam, lobby, saved) { Account = (name.ToUpperInvariant() + "0000000000000000").Substring(0, 16) };
+        var p = new Player(steam, null!, saved) { Account = (name.ToUpperInvariant() + "0000000000000000").Substring(0, 16) };
+        p.Lobby = NewLobby(steam, version, saved, args, () => p);
         Wire(p);
         _players.Add(p);
         return p;
@@ -62,7 +87,7 @@ public sealed class LobbyTests : IDisposable
     private LobbySession NewLobby(FakeSteam steam, string version, SavedLobby saved, IReadOnlyList<string>? args, Func<Player> me) =>
         new(steam, version, () => me().Account, () => me().Plugins, () => me().State, saved, () => _now, args ?? Array.Empty<string>())
         {
-            Approved = id => id == "kidev.weekly-revenge",
+            Installer = me().Installer,
         };
 
     private static void Wire(Player p)
@@ -125,6 +150,15 @@ public sealed class LobbyTests : IDisposable
         Assert.Equal(new[] { lea.Id, ann.Id }, Shown(ann));
         Assert.Equal(LobbyRole.Member, ann.View.Role);
         Assert.Equal(1, ann.Joins);
+    }
+
+    [Fact]
+    public void ASteamNameShowsOnlyAsText()
+    {
+        var (lea, ann) = Pair();
+        _world.Rename(ann.Steam, "<b>Ann</b>");
+        Settle();
+        Assert.Equal("bAnn/b", lea.View.Members.Single(m => m.Steam == ann.Id).Name);
     }
 
     [Fact]
@@ -265,7 +299,7 @@ public sealed class LobbyTests : IDisposable
     {
         var (lea, ann) = Pair();
         Assert.Equal("only the leader can remove a player", ann.Lobby.Remove(lea.Id));
-        Assert.Null(lea.Lobby.Start("kidev.weekly-revenge:revenge", false));
+        Assert.Null(lea.Lobby.Start("kidev.weekly-revenge:revenge", false, _players.Select(p => p.Id).ToList()));
         Settle();
         Assert.Equal("players cannot be removed during a game", lea.Lobby.Remove(ann.Id));
         lea.Lobby.Ended();
@@ -275,6 +309,54 @@ public sealed class LobbyTests : IDisposable
         Assert.Contains("You were removed from the lobby.", ann.Told);
         Assert.Equal(LobbyView.None.Lobby, ann.View.Lobby);
         Assert.Equal(new[] { lea.Id }, Shown(lea));
+    }
+
+    [Fact]
+    public void APlayerRemovedTwiceLeavesTwice()
+    {
+        var (lea, ann) = Pair();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Null(lea.Lobby.Remove(ann.Id));
+            Settle();
+            Assert.Equal(LobbyRole.None, ann.View.Role);
+            Assert.DoesNotContain(ann.Id, _world.Lobby(lea.View.Lobby)!.Members);
+            Assert.Equal(i + 1, ann.Told.Count(t => t == "You were removed from the lobby."));
+            Assert.Null(lea.Lobby.Invite(ann.Id));
+            Settle();
+            ann.Steam.AcceptInvite(lea.View.Lobby);
+            Settle();
+            Assert.Equal(new[] { lea.Id, ann.Id }, Shown(lea));
+        }
+    }
+
+    [Fact]
+    public void AnUninvitedFriendIsSentAwayEachTimeTheyCome()
+    {
+        var lea = Add("Lea");
+        var bob = Add("Bob");
+        lea.Lobby.Open();
+        Settle();
+        for (var i = 0; i < 2; i++)
+        {
+            bob.Steam.AcceptInvite(lea.View.Lobby);
+            Settle();
+            _now += LobbyKeys.ProtocolGraceMs;
+            Settle();
+            Assert.DoesNotContain(bob.Id, _world.Lobby(lea.View.Lobby)!.Members);
+        }
+    }
+
+    [Fact]
+    public void APlayerOnTheRemovedListLeavesWithoutBeingTold()
+    {
+        var (lea, ann) = Pair();
+        // The leader's line never came: only the list says so.
+        lea.Steam.SetLobbyData(lea.View.Lobby, LobbyKeys.Removed, MemberData.WriteIds(new[] { ann.Id }));
+        _world.Pump();
+        ann.Lobby.Tick();
+        Assert.Equal(LobbyRole.None, ann.View.Role);
+        Assert.Equal("You were removed from the lobby.", ann.Told.Single());
     }
 
     [Fact]
@@ -315,7 +397,7 @@ public sealed class LobbyTests : IDisposable
     public void TheLeaderHandsOverBetweenGamesOnly()
     {
         var (lea, ann) = Pair();
-        lea.Lobby.Start("m:x", false);
+        lea.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList());
         Settle();
         Assert.Equal("the leader cannot change during a game", lea.Lobby.MakeLeader(ann.Id));
         lea.Lobby.Ended();
@@ -358,7 +440,7 @@ public sealed class LobbyTests : IDisposable
         Settle();
         bob.Steam.AcceptInvite(lea.View.Lobby);
         Settle();
-        lea.Lobby.Start("m:x", false);
+        lea.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList());
         Settle();
         Assert.True(ann.View.GameRunning);
         _world.Quit(lea.Steam);
@@ -424,10 +506,112 @@ public sealed class LobbyTests : IDisposable
         Settle();
         Assert.Equal(MemberState.Installing, lea.View.Members.Single(m => m.Steam == ann.Id).State);
         ann.Plugins = new List<PluginHeld> { new("kidev.weekly-revenge", "1.1.0", false) };
+        ann.Installer.Busy = false;
         Settle();
         var shown = lea.View.Members.Single(m => m.Steam == ann.Id);
         Assert.Equal(MemberState.Menu, shown.State);
         Assert.Contains(shown.Plugins, p => p.Id == "kidev.weekly-revenge" && p.Version == "1.1.0");
+    }
+
+    private InstallRequest AskedBy(Player lea, Player ann)
+    {
+        lea.Lobby.AskInstall("kidev.weekly-revenge", "1.1.0", "kidev.weekly-revenge:revenge", new[] { ann.Id });
+        Settle();
+        return ann.Asked.Single();
+    }
+
+    private static MemberState StateOf(Player seenBy, Player who) => seenBy.View.Members.Single(m => m.Steam == who.Id).State;
+
+    // The registry approves a newer version than the leader's, or the plugin does not load: the install is over all the same.
+    [Fact]
+    public void AnInstallThatEndsWithAnotherVersionIsStillOver()
+    {
+        var (lea, ann) = Pair();
+        Assert.Null(ann.Lobby.Answer(AskedBy(lea, ann), install: true));
+        Settle();
+        Assert.Equal(MemberState.Installing, StateOf(lea, ann));
+        ann.Plugins = new List<PluginHeld> { new("kidev.weekly-revenge", "1.2.0", false) };
+        Assert.Empty(ann.Installer.Finished);
+        ann.Installer.Busy = false;
+        Settle();
+        Assert.Equal(MemberState.Menu, StateOf(lea, ann));
+        Assert.Empty(ann.Told);
+        Assert.Equal(new[] { "kidev.weekly-revenge" }, ann.Installer.Finished);
+    }
+
+    [Fact]
+    public void AnInstallThatFailsIsOverAndSaysWhy()
+    {
+        var (lea, ann) = Pair();
+        ann.Lobby.PluginName = _ => "Weekly Revenge";
+        ann.Lobby.Answer(AskedBy(lea, ann), install: true);
+        Settle();
+        ann.Installer.Error = "download failed";
+        ann.Installer.Busy = false;
+        Settle();
+        Assert.Equal(MemberState.Menu, StateOf(lea, ann));
+        Assert.Equal("Weekly Revenge could not be installed: download failed.", ann.Told.Single());
+        Assert.Empty(ann.Installer.Finished);
+    }
+
+    [Fact]
+    public void AnInstallThatCannotStartShowsNothingInstalling()
+    {
+        var (lea, ann) = Pair();
+        ann.Installer.Refusal = "restart the game first";
+        Assert.Equal("restart the game first", ann.Lobby.Answer(AskedBy(lea, ann), install: true));
+        Settle();
+        Assert.Equal(MemberState.Menu, StateOf(lea, ann));
+        Assert.Equal(new[] { lea.Id, ann.Id }, Shown(lea));
+    }
+
+    [Fact]
+    public void ARequestWaitsUntilTheRegistryAnswers()
+    {
+        var (lea, ann) = Pair();
+        bool? approves = null;
+        ann.Installer.Approves = _ => approves;
+        lea.Lobby.AskInstall("kidev.weekly-revenge", "1.1.0", "kidev.weekly-revenge:revenge", new[] { ann.Id });
+        Settle();
+        Assert.Empty(ann.Asked);
+        Assert.Contains("kidev.weekly-revenge", ann.Installer.Looked);
+        approves = true;
+        Settle();
+        Assert.Equal("kidev.weekly-revenge", ann.Asked.Single().PluginId);
+    }
+
+    [Fact]
+    public void ARequestTheRegistryNeverAnswersIsDroppedAloud()
+    {
+        var (lea, ann) = Pair();
+        ann.Installer.Approves = _ => null;
+        lea.Lobby.AskInstall("kidev.weekly-revenge", "1.1.0", "kidev.weekly-revenge:revenge", new[] { ann.Id });
+        Settle();
+        Assert.Empty(ann.Told);
+        _now += LobbySession.RegistryMs;
+        Settle();
+        Assert.Equal("Your lobby leader asked you to install a plugin, but the plugin registry could not be reached.", ann.Told.Single());
+        ann.Installer.Approves = _ => true;
+        Settle();
+        Assert.Empty(ann.Asked);
+    }
+
+    [Fact]
+    public void OnlyASeatedPlayerInTheMenusCanRejoin()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.Start("m:x", false, new[] { lea.Id });
+        Settle();
+        Assert.True(ann.View.GameRunning);
+        Assert.False(ann.View.CanRejoin);
+        lea.Lobby.Ended();
+        lea.Lobby.Start("m:x", false, new[] { lea.Id, ann.Id });
+        ann.State = MemberState.Busy;
+        Settle();
+        Assert.False(ann.View.CanRejoin);
+        ann.State = MemberState.Menu;
+        Settle();
+        Assert.True(ann.View.CanRejoin);
     }
 
     [Fact]
@@ -449,8 +633,8 @@ public sealed class LobbyTests : IDisposable
     public void OnlyTheLeaderStartsAndEndingClearsTheGame()
     {
         var (lea, ann) = Pair();
-        Assert.Equal("Only the leader starts a game.", ann.Lobby.Start("m:x", false));
-        Assert.Null(lea.Lobby.Start("m:x", true));
+        Assert.Equal("Only the leader starts a game.", ann.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList()));
+        Assert.Null(lea.Lobby.Start("m:x", true, _players.Select(p => p.Id).ToList()));
         Settle();
         Assert.True(ann.View.GameRunning);
         Assert.Equal("m:x", ann.View.Mode);
@@ -466,7 +650,7 @@ public sealed class LobbyTests : IDisposable
     public void AMemberOutOfTheRunningGameCanRejoinIt()
     {
         var (lea, ann) = Pair();
-        lea.Lobby.Start("m:x", false);
+        lea.Lobby.Start("m:x", false, _players.Select(p => p.Id).ToList());
         ann.State = MemberState.Game;
         Settle();
         Assert.False(ann.View.CanRejoin);
@@ -554,6 +738,149 @@ public sealed class LobbyTests : IDisposable
         Assert.Equal(LobbyView.None.Lobby, ann.View.Lobby);
         Assert.DoesNotContain(ann.Id, _world.Lobby(oldLobby)!.Members);
         Assert.Null(ann.Saved.Read());
+    }
+
+    [Fact]
+    public void ANewSteamNameIsShownAndAStrangersChangesNothing()
+    {
+        var (lea, ann) = Pair();
+        var bob = Add("Bob");
+        Settle();
+        var before = lea.Changes.Count;
+        _world.Rename(bob.Steam, "Bobby");
+        Settle();
+        Assert.Equal(before, lea.Changes.Count);
+        _world.Rename(ann.Steam, "Anna");
+        Settle();
+        Assert.Equal("Anna", lea.View.Members.Single(m => m.Steam == ann.Id).Name);
+        Assert.Equal(before + 1, lea.Changes.Count);
+    }
+
+    [Fact]
+    public void ALobbyWhoseOwnerSteamDoesNotNameForAWhileIsKept()
+    {
+        var (lea, ann) = Pair();
+        var id = lea.View.Lobby;
+        ann.Steam.OwnerUnknown = true;
+        ann.Lobby.SetTeam(Team.Red);
+        Settle();
+        _now += LobbySession.OwnerMs - 1;
+        Settle();
+        Assert.Equal(id, ann.View.Lobby);
+        Assert.Equal(LobbyRole.Member, ann.View.Role);
+        Assert.Contains(ann.View.Members, m => m.Leader);
+        ann.Steam.OwnerUnknown = false;
+        Settle();
+        _now += LobbySession.OwnerMs;
+        Settle();
+        Assert.Equal(id, ann.View.Lobby);
+        Assert.Empty(ann.Told);
+        Assert.Equal(Team.Red, lea.View.Members.Single(m => m.Steam == ann.Id).Team);
+    }
+
+    [Fact]
+    public void ALobbyWhoseOwnerSteamNeverNamesAgainIsLeftAloudAndKeptForTheNextStart()
+    {
+        var (lea, ann) = Pair();
+        var id = lea.View.Lobby;
+        ann.Steam.OwnerUnknown = true;
+        Settle();
+        _now += LobbySession.OwnerMs;
+        Settle();
+        Assert.Equal(LobbyView.None.Lobby, ann.View.Lobby);
+        Assert.Equal("The connection to the Steam lobby was lost.", ann.Told.Single());
+        Assert.Equal(id, ann.Saved.Read());
+    }
+
+    [Fact]
+    public void AnOwnerNamedOnlyAfterEnteringIsTheLeader()
+    {
+        var lea = Add("Lea");
+        var ann = Add("Ann");
+        lea.Lobby.Open();
+        Settle();
+        lea.Lobby.Invite(ann.Id);
+        ann.Steam.OwnerUnknown = true;
+        ann.Steam.AcceptInvite(lea.View.Lobby);
+        Settle();
+        ann.Steam.OwnerUnknown = false;
+        Settle();
+        Assert.Equal(lea.View.Lobby, ann.View.Lobby);
+        Assert.Equal(lea.Id, ann.View.Members.Single(m => m.Leader).Steam);
+        Assert.Empty(ann.Told);
+    }
+
+    [Theory]
+    [InlineData(LobbyEntry.Gone, "That lobby is closed.")]
+    [InlineData(LobbyEntry.Full, "The lobby is full.")]
+    [InlineData(LobbyEntry.Refused, "Steam did not let you into the lobby.")]
+    [InlineData(LobbyEntry.Failed, "Steam could not join the lobby. Try again.")]
+    public void AnInviteThatCannotBeJoinedSaysWhy(LobbyEntry answer, string told)
+    {
+        var lea = Add("Lea");
+        lea.Lobby.Open();
+        Settle();
+        var ann = Add("Ann");
+        _world.JoinAnswer = answer;
+        ann.Steam.AcceptInvite(lea.View.Lobby);
+        Settle();
+        Assert.Equal(told, ann.Told.Single());
+        Assert.Equal(LobbyView.None.Lobby, ann.View.Lobby);
+    }
+
+    [Theory]
+    [InlineData(LobbyEntry.Failed, true)]
+    [InlineData(LobbyEntry.Gone, false)]
+    public void ASavedLobbyIsForgottenOnlyWhenItIsGoneAndNeverAloud(LobbyEntry answer, bool kept)
+    {
+        Directory.CreateDirectory(_dir);
+        new SavedLobby(Path.Combine(_dir, "Ann.txt")).Write(9123UL);
+        _world.JoinAnswer = answer;
+        var ann = Add("Ann");
+        Settle();
+        Assert.Empty(ann.Told);
+        Assert.Equal(kept ? 9123UL : null, ann.Saved.Read());
+    }
+
+    [Fact]
+    public void AMembersInvitesCannotGrowTheListPastItsLimitButTheLeadersAlwaysFit()
+    {
+        var (lea, ann) = Pair();
+        lea.Lobby.SetPolicy(InvitePolicy.All);
+        Settle();
+        for (var i = 0; i < LobbyKeys.MostInvited + 20; i++)
+        {
+            ann.Steam.SendLine(lea.View.Lobby, new LobbyLine(LobbyLine.Invited, new[] { lea.Id }, new[] { (5000 + i).ToString() }).Format());
+        }
+        Settle();
+        IReadOnlyList<ulong> Invited() => MemberData.ReadIds(_world.Lobby(lea.View.Lobby)!.Data[LobbyKeys.Invited]);
+        Assert.Equal(LobbyKeys.MostInvited, Invited().Count);
+        Assert.Equal("the lobby has too many open invites, so only the leader can invite", ann.Lobby.Invite(777UL));
+        Assert.Null(lea.Lobby.Invite(888UL));
+        Settle();
+        Assert.Equal(LobbyKeys.MostInvited, Invited().Count);
+        Assert.Contains(888UL, Invited());
+        Assert.DoesNotContain(5000UL, Invited());                                // the oldest who never came
+        Assert.Equal(new[] { lea.Id, ann.Id }, Shown(lea));
+    }
+
+    [Fact]
+    public void ADeclineIsToldOnceAndOnlyFromAPlayerOfTheLobby()
+    {
+        var (lea, ann) = Pair();
+        var eve = _world.Player(76561198999999998UL, "Eve");
+        eve.Join(lea.View.Lobby);
+        Settle();
+        var line = new LobbyLine(LobbyLine.Declined, Array.Empty<ulong>(), new[] { "kidev.weekly-revenge" }).Format();
+        for (var i = 0; i < 5; i++) { eve.SendLine(lea.View.Lobby, line); }
+        Settle();
+        Assert.Empty(lea.Told);
+        for (var i = 0; i < 5; i++)
+        {
+            ann.Steam.SendLine(lea.View.Lobby, line);
+            Settle();
+        }
+        Assert.Single(lea.Told);
     }
 
     [Fact]

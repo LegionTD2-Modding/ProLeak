@@ -1009,8 +1009,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 {
                     ["op"] = "toast", ["header"] = "Multiplayer", ["seconds"] = 8, ["text"] = text,
                 })),
-                id => _distributor?.Install(id) ?? "the plugin registry is not available",
-                id => (_distributor?.Installing(id) == true, _distributor?.InstallError(id)),
+                new ProLeak.Core.Lobby.LobbyInstaller(() => _distributor,
+                    id => runtime.Plugins.Find(id)?.State == ProLeak.Python.PluginState.Disabled,
+                    id => runtime.Plugins.Request(ProLeak.Python.PluginRequestKind.Enable, id, "")),
                 () => ConfigApi.PartyMembers?.Count > 1,
                 () =>
                 {
@@ -1019,11 +1020,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     Assets.Api.NetworkApi.SendMessage(new aag.Natives.Lib.Networking.Messages.LeavePartyMessage());
                 });
             lobby.Session.PluginName = id => runtime.Plugins.Find(id)?.Manifest?.Name ?? _distributor?.ApprovedName(id) ?? id;
-            lobby.Session.Approved = id => _distributor?.ApprovedVersion(id) != null;
             lobby.ModeCard = id => modes.Catalog.Find(id, null) is { } entry ? (modes.Card(entry), modes.PluginOf(entry.Owner)) : null;
             modes.LobbyView = () => lobby.Session.View;
             modes.PluginOf = id => PluginOf(runtime, id);
             lobby.Changed += runtime.Bridge.FriendsChanged;
+            lobby.PeopleChanged += runtime.Bridge.PeopleChanged;
             lobby.Joined += runtime.Bridge.FriendsJoined;
             lobby.InstallAsked += runtime.Bridge.InstallAsked;
             var local = _local;
@@ -1032,6 +1033,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             lobby.Relay.Heard = local.TellFromFriend;
             lobby.Relay.Told = Told;
             lobby.Relay.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
+            lobby.Relay.Guarded = () => LocalServer.FriendsGameGuard.Install(_harmony);
+            LocalServer.FriendsGameGuard.Refused = host => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "lobby: kept the game from leaving for " + host);
             local.Lobby = lobby;
             _lobby = lobby;
         }

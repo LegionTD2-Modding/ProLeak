@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using ProLeak.Core.Distribution;
+using ProLeak.Core.Lobby;
 using ProLeak.Core.Text;
 using ProLeak.Core.Versioning;
 using Xunit;
@@ -367,6 +368,132 @@ public class DistributorTests : IDisposable
         Assert.False(d.DevCopy("kidev.names"));
         Assert.False(d.Installing("kidev.names"));
         Assert.Null(d.InstallError("kidev.names"));
+    }
+
+    [Fact]
+    public void AnApprovalIsKnownOnceTheRegistryAnswers()
+    {
+        var d = Make();
+        Assert.Null(d.Approves("kidev.names"));
+        _fetch.Down.Add(Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0")));
+        d.Start();
+        Assert.Null(d.Approves("kidev.names"));                                  // not installed: nothing looked it up
+        Assert.False(d.Approves("nobody.knows"));
+        d.LookUp("nobody.knows");
+        d.LookUp("kidev.names");
+        Assert.Null(d.Approves("kidev.names"));                                  // its plugin.yml could not be read
+        _fetch.Down.Clear();
+        var calls = _fetch.Calls.Count;
+        d.LookUp("kidev.names");
+        Assert.Equal(calls, _fetch.Calls.Count);                                 // a failed lookup holds for a minute
+        _now = _now.AddMinutes(2);
+        d.LookUp("kidev.names");
+        Assert.True(d.Approves("kidev.names"));
+    }
+
+    [Fact]
+    public void APluginTheRegistryWithdrawsIsNoLongerApproved()
+    {
+        PublishPlugin("someone/mine", "mine", "2.0.0");
+        var d = Make();
+        d.Start();
+        d.LookUp("kidev.names");
+        Assert.True(d.Approves("kidev.names"));
+        _approved.RemoveAll(p => p.Id == "kidev.names");
+        Approve("mine", "2.0.0");
+        _now = _now.AddHours(1);
+        d.Recheck();
+        Assert.False(d.Approves("kidev.names"));
+    }
+
+    private static LobbyInstaller InstallerOf(Distributor? d, bool disabled, List<string> enabled) => new(() => d, _ => disabled, enabled.Add);
+
+    [Fact]
+    public void AnAcceptedInstallStartsAndSaysNothing()
+    {
+        var d = Make();
+        d.Start();
+        var enabled = new List<string>();
+        var installer = InstallerOf(d, false, enabled);
+        _fetch.Defer = true;
+        Assert.Null(installer.Install("kidev.names"));
+        Assert.Equal((true, null), installer.State("kidev.names"));
+        _fetch.Defer = false;
+        foreach (var answer in _fetch.Pending.ToList()) { answer(); }
+        Assert.Equal((false, null), installer.State("kidev.names"));
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+        Assert.Empty(enabled);
+        Assert.Contains("not in the registry", installer.Install("nobody.knows"));
+        Assert.Equal("the plugin registry is not available", InstallerOf(null, false, enabled).Install("kidev.names"));
+        Assert.False(InstallerOf(null, false, enabled).Approved("kidev.names"));
+    }
+
+    // The player accepts, the install runs to its end, and the lobby finishes it if it went well.
+    private static string? Accept(LobbyInstaller installer, string id)
+    {
+        if (installer.Install(id) is { } refused) { return refused; }
+        Assert.False(installer.State(id).Busy);
+        if (installer.State(id).Error is { } error) { return error; }
+        installer.Finish(id);
+        return null;
+    }
+
+    [Fact]
+    public void AcceptingADisabledPluginEnablesIt()
+    {
+        InstallByHand("kidev.names", "1.2.0", "kidev/names", C("kidev/names", "1.2.0"));
+        var d = Make();
+        d.Start();
+        var enabled = new List<string>();
+        Assert.Null(Accept(InstallerOf(d, true, enabled), "kidev.names"));
+        Assert.Equal(new[] { "kidev.names" }, enabled);
+        Assert.Empty(_host.Replaced);
+        Assert.Contains("already installed", Accept(InstallerOf(d, false, enabled), "kidev.names"));
+    }
+
+    // The approved version number alone proves nothing: only the registry's own copy is enabled.
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("someone/else", "1.2.0")]
+    [InlineData("kidev/names", "9.9.9")]
+    public void ADisabledCopyThatIsNotTheApprovedOneStaysDisabled(string? repo, string? commitOf)
+    {
+        InstallByHand("kidev.names", "1.2.0", repo, repo == null ? null : C(repo, commitOf!));
+        var d = Make();
+        d.Start();
+        d.Browse();
+        var enabled = new List<string>();
+        Assert.NotNull(Accept(InstallerOf(d, true, enabled), "kidev.names"));
+        Assert.Empty(enabled);
+    }
+
+    [Fact]
+    public void AnOlderDisabledPluginIsEnabledOnlyOnceItsUpdateIsIn()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        var d = Make();
+        d.Start();
+        var enabled = new List<string>();
+        var installer = InstallerOf(d, true, enabled);
+        Assert.Null(installer.Install("kidev.names"));
+        Assert.Empty(enabled);
+        Assert.Equal(new[] { "kidev.names" }, _host.Replaced);
+        installer.Finish("kidev.names");
+        Assert.Equal(new[] { "kidev.names" }, enabled);
+    }
+
+    [Fact]
+    public void AnOlderDisabledPluginWhoseUpdateFailsStaysDisabled()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        var d = Make();
+        d.Start();
+        var enabled = new List<string>();
+        _fetch.Down.Add(Distributor.ArchiveUrl("kidev/names", C("kidev/names", "1.2.0")));
+        var installer = InstallerOf(d, true, enabled);
+        Assert.Contains("download failed", Accept(installer, "kidev.names"));
+        installer.Finish("kidev.names");
+        Assert.Empty(enabled);
     }
 
     [Fact]

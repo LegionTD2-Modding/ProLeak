@@ -32,8 +32,8 @@ public static class CardStates
 {
     /// <summary>
     /// The card of the mode <paramref name="title"/> for <paramref name="view"/>. Checks, first
-    /// failing first: the number of players, the team picks against the seats, members busy or
-    /// installing, members on another ProLeak, members without the leader's version of the mode's
+    /// failing first: the number of players, the team picks against the seats, two members on one
+    /// account, members busy or installing, members on another ProLeak, members without the leader's version of the mode's
     /// plugin, and last that only the leader starts. Without a lobby the player is alone.
     /// </summary>
     public static CardState For(LobbyView view, string title, ModeSeats seats, ModePlugin? plugin)
@@ -56,6 +56,10 @@ public static class CardStates
             var missing = Math.Max(0, seats.Humans(team) - members.Count(m => m.Team == team));
             if (missing > free) { return No($"This mode needs a player on {team}."); }
             free -= missing;
+        }
+        if (members.Where(m => m.PlayFabId.Length > 0).GroupBy(m => m.PlayFabId).FirstOrDefault(g => g.Count() > 1) is { } shared)
+        {
+            return No($"{Names(shared)} use the same Legion TD 2 account.");
         }
         var others = members.Where(m => !m.Leader).ToList();
         if (others.Where(m => m.State == MemberState.Busy).ToList() is { Count: > 0 } busy) { return No($"{Names(busy)} {Are(busy)} in another game."); }

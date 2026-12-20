@@ -1,7 +1,6 @@
 """The built-in Mods menu: every plugin, installed (its state, settings and logs) or offered by
 the plugin registry, installing and uninstalling them, and updates for plugins and ProLeak
 itself."""
-import html
 import json
 
 from . import _runtime, settings, ui
@@ -74,15 +73,15 @@ def _ask_install(mode_id):
 
 
 def install_asked():
-    """The lobby's leader asked this player to install a plugin: Install (or Update) or Decline,
-    which leaves the lobby."""
+    """The lobby's leader asked this player to install a plugin: Install (Update an older copy, Enable
+    a disabled one) or Decline, which leaves the lobby."""
     request = json.loads(str(_runtime.bridge().LobbyInstallJson()))
     if not request:
         return
     held = next((p for p in _plugins() if p.get("id") == request["plugin"]), None)
     plugin = (held or {}).get("name") or request.get("name") or request["plugin"]
     mode = next((m["title"] for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == request["mode"]), plugin)
-    accept = "Update" if held else "Install"
+    accept = "Install" if not held else "Enable" if held.get("version") == request["version"] else "Update"
 
     def answered(label):
         problem = _runtime.bridge().LobbyAct("answer", f"{'yes' if label == accept else 'no'} {request['plugin']}")
@@ -90,8 +89,7 @@ def install_asked():
             ui.toast(ui._sentence(problem), header="Multiplayer")
         ui.refresh("mods")
 
-    # The game's popup draws its text as HTML.
-    ui.popup("Multiplayer", f"Your lobby leader wants to play {html.escape(mode)}. You need to install the mod {html.escape(plugin)}.",
+    ui.popup("Multiplayer", f"Your lobby leader wants to play {mode}. You need to {accept.lower()} the mod {plugin}.",
              buttons=(accept, "Decline"), on_result=answered)
 
 
@@ -318,9 +316,15 @@ def _avatar(avatar):
 
 
 def lobby_changed():
-    """The lobby changed: the mode cards and the party bar follow it."""
+    """The lobby changed: the mode cards, the party bar and the open invite list follow it."""
     _send_cards()
     _send_party()
+    ui.refresh("lobby-invite")
+
+
+def people_changed():
+    """A Steam friend's name or state changed: the open invite list follows it."""
+    ui.refresh("lobby-invite")
 
 
 def _send_party():

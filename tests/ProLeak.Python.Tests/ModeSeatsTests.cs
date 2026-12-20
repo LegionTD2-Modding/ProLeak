@@ -70,6 +70,20 @@ def setup(game):
     }
 
     [Fact]
+    public void AModeOfOpenLanesPlaysAloneOrWithEveryoneOnOneTeam()
+    {
+        var id = Plugin("seatopen", @"
+@modes.mode('open', title='Open', subtitle='Any seat.', map='legiontd2_2v2')
+def setup(game):
+    for slot in (1, 2, 5, 6):
+        game.lanes[slot].open(modes.bots.basic())
+");
+        var s = Seats(id, "open")!;
+        Assert.Equal((0, 2, 0, 2), (s.RedHuman, s.RedOpen, s.BlueHuman, s.BlueOpen));
+        Assert.Equal((1, 4), (s.Min, s.Max));
+    }
+
+    [Fact]
     public void ASetupThatRaisesGivesNoSeatsAndTheRunningModeStays()
     {
         var id = Plugin("seatbroken", @"

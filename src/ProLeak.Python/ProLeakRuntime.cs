@@ -354,6 +354,8 @@ public sealed class ProLeakRuntime
         if (Bridge.InstallAskedNow()) { CallMods("install_asked"); }
         // This player joined a friend's lobby: the Mods menu opens on the Multiplayer tab.
         if (Bridge.FriendsJoinedNow()) { CallMods("friends_joined"); }
+        // A Steam friend's name or state changed: the open invite list shows it.
+        if (Bridge.PeopleChangedNow()) { CallMods("people_changed"); }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.

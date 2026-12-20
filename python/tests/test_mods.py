@@ -846,11 +846,11 @@ def test_a_card_asks_the_members_lacking_its_plugin_to_install_it(bridge):
     assert bridge.friends_actions == ["ask_install kidev.rev:rev"]
 
 
-def _asked(bridge, installed=False):
+def _asked(bridge, installed=False, version="1.0.0"):
     bridge.install = {"plugin": "kidev.rev", "name": "kidev.rev", "version": "1.1.0", "mode": "kidev.rev:rev", "from": "Lea"}
     bridge.modes_json.append(REVERSE)
     if installed:
-        bridge.plugins.append({"id": "kidev.rev", "name": "Weekly Revenge", "version": "1.0.0", "author": "kidev", "description": "d",
+        bridge.plugins.append({"id": "kidev.rev", "name": "Weekly Revenge", "version": version, "author": "kidev", "description": "d",
                                "state": "Loaded", "reason": "", "settings": [], "values": {}})
     _runtime.invoke("core", 2000, _mods.install)
     _runtime.install_asked()
@@ -880,18 +880,39 @@ def test_a_request_before_the_menu_is_there_asks_once_it_is(bridge, monkeypatch)
     assert sent(bridge, "popup")[-1]["buttons"] == ["Install", "Decline"]
 
 
-def test_the_install_popup_shows_names_as_text(bridge):
+def test_the_install_popup_passes_names_as_they_are(bridge):
+    # The page draws a popup's text as text.
     bridge.install = {"plugin": "kidev.rev", "name": "<b>Rev</b>", "version": "1.1.0", "mode": "kidev.rev:none", "from": "Lea"}
     _runtime.invoke("core", 2000, _mods.install)
     _runtime.install_asked()
     assert sent(bridge, "popup")[-1]["text"] == (
-        "Your lobby leader wants to play &lt;b&gt;Rev&lt;/b&gt;. You need to install the mod &lt;b&gt;Rev&lt;/b&gt;.")
+        "Your lobby leader wants to play <b>Rev</b>. You need to install the mod <b>Rev</b>.")
 
 
 def test_an_older_copy_is_offered_an_update(bridge):
     pop = _asked(bridge, installed=True)
-    assert pop["text"] == "Your lobby leader wants to play Weekly Revenge. You need to install the mod Weekly Revenge."
+    assert pop["text"] == "Your lobby leader wants to play Weekly Revenge. You need to update the mod Weekly Revenge."
     assert pop["buttons"] == ["Update", "Decline"]
+
+
+def test_a_disabled_copy_of_that_version_is_offered_to_be_enabled(bridge):
+    pop = _asked(bridge, installed=True, version="1.1.0")
+    assert pop["text"] == "Your lobby leader wants to play Weekly Revenge. You need to enable the mod Weekly Revenge."
+    assert pop["buttons"] == ["Enable", "Decline"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.friends_actions == ["answer yes kidev.rev"]
+
+
+def test_a_friends_steam_change_redraws_only_the_open_invite_list(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    _runtime.invoke("core", 2000, _mods.install)
+    before = len(bridge.ui)
+    _runtime.people_changed()
+    assert len(bridge.ui) == before
+    _runtime.ui_event("core", json.dumps({"op": "lobby.party.act", "id": "core/party", "action": "invite"}))
+    before = len(bridge.ui)
+    _runtime.people_changed()
+    assert [m["id"] for _, m in bridge.ui[before:]] == ["core/lobby-invite"]
 
 
 SETUP = {"teams": 2, "cheats": True, "special_mode": None, "arcade_modes": ["fog"], "gold_rush": False, "income_and_chill": False}

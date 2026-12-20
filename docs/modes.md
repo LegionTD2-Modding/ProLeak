@@ -151,7 +151,7 @@ of these methods:
 | Call | The lane |
 |---|---|
 | `human()` | a player's seat. Each `human()` lane needs a player |
-| `open(modes.bots.basic())` | a seat a player can take. The bot plays it when no player does |
+| `open(modes.bots.basic())` | a seat a player can take. The bot plays it when no player does. If no lane is `human()`, a player alone takes the first `open()` lane |
 | `bot(modes.bots.basic())` | ProLeak's bot (see below) |
 | `idle()` | has waves but no builder. The idle player never readies, so wave 1 waits for the timer |
 | `closed()` | removes the lane |
@@ -166,7 +166,8 @@ The `human()` and `open()` lanes decide how many players of a
 lane, and at most one per `human()` or `open()` lane. A mode with a single `human()` lane and no
 `open()` lane is for one player. Players keep the team they picked in the lobby (Red for slots 1
 to 4, Blue for slots 5 to 8), and the others take the remaining seats at random. A mode card the
-lobby cannot seat is greyed, with the reason in its tooltip.
+lobby cannot seat is greyed, with the reason in its tooltip. Use only `open()` lanes to let every
+player pick the same team.
 
 ```python
 @modes.mode("crew", title="Crew", subtitle="Four friends, four bots.")

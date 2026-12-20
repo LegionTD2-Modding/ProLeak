@@ -18,32 +18,28 @@ internal sealed class LobbyHub : IDisposable
 {
     private readonly SteamLobbies _steam;
     private readonly Action<string> _tell;
-    private readonly Func<string, string?> _install;
-    private readonly Func<string, (bool Busy, string? Error)> _installState;
     private readonly Func<bool> _inParty;
     private readonly Action _leaveParty;
     private readonly Dictionary<string, string> _avatars = new(StringComparer.Ordinal);
     private readonly HashSet<string> _avatarAsked = new(StringComparer.Ordinal);
     private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
-    // The plugin this player is installing at the leader's request, until it ends.
-    private InstallRequest? _installing;
 
-    /// <param name="install">Installs a registry plugin by id: null, or why it cannot start.</param>
-    /// <param name="installState">Whether a plugin's install is still running, and why its last one failed.</param>
+    /// <param name="installer">Installs what the leader asks for.</param>
     /// <param name="inParty">The player is in an official party with others.</param>
     /// <param name="leaveParty">Leaves the official party, as the party bar's Leave party does.</param>
     public LobbyHub(string version, Func<string> account, Func<IReadOnlyList<PluginHeld>> plugins, Func<MemberState> state, SavedLobby saved,
         IReadOnlyDictionary<string, (byte Tag, ushort Subject)> messages, Action<string> info, Action<string> tell,
-        Func<string, string?> install, Func<string, (bool Busy, string? Error)> installState, Func<bool> inParty, Action leaveParty)
+        ILobbyInstaller installer, Func<bool> inParty, Action leaveParty)
     {
         _tell = tell;
-        _install = install;
-        _installState = installState;
         _inParty = inParty;
         _leaveParty = leaveParty;
         _steam = new SteamLobbies(version);
-        Relay = new LobbyRelay(version, account, messages, info, tell);
-        Session = new LobbySession(_steam, version, account, plugins, state, saved, () => Clock.ElapsedMilliseconds, Environment.GetCommandLineArgs());
+        Relay = new LobbyRelay(new SteamRelay(), version, account, messages, info, tell, () => Clock.ElapsedMilliseconds);
+        Session = new LobbySession(_steam, version, account, plugins, state, saved, () => Clock.ElapsedMilliseconds, Environment.GetCommandLineArgs())
+        {
+            Installer = installer,
+        };
         Session.Changed += view =>
         {
             AskAvatars(view);
@@ -62,7 +58,7 @@ internal sealed class LobbyHub : IDisposable
         };
         Session.Told += tell;
         Relay.Changed += () => Changed?.Invoke();
-        _steam.PeopleChanged += () => Changed?.Invoke();
+        _steam.PersonChanged += _ => PeopleChanged?.Invoke();
     }
 
     public LobbySession Session { get; }
@@ -70,6 +66,9 @@ internal sealed class LobbyHub : IDisposable
 
     /// <summary>The lobby or its game changed: the Mods menu and the party bar redraw.</summary>
     public event Action? Changed;
+
+    /// <summary>A Steam friend's name or state changed: the open invite list shows it.</summary>
+    public event Action? PeopleChanged;
 
     /// <summary>This player entered a lobby someone else leads.</summary>
     public event Action? Joined;
@@ -87,16 +86,6 @@ internal sealed class LobbyHub : IDisposable
     {
         Session.Tick();
         Relay.Tick();
-        if (_installing is { } request && _installState(request.PluginId) is { Busy: false, Error: { } error })
-        {
-            _installing = null;
-            Session.InstallEnded();
-            _tell($"{Session.PluginName(request.PluginId)} could not be installed: {error}");
-        }
-        else if (_installing is { } done && !_installState(done.PluginId).Busy && Session.View.Mine?.State != MemberState.Installing)
-        {
-            _installing = null;
-        }
     }
 
     public string ViewJson() => LobbyJson.Write(Session.View, Avatar);
@@ -169,19 +158,8 @@ internal sealed class LobbyHub : IDisposable
         if (Pending is not { } request) { return "nobody asked you to install anything"; }
         if (request.Answers(answer) is not { } install) { return "the leader asked for another plugin since"; }
         Pending = null;
-        if (!install)
-        {
-            Session.Answer(request, false);
-            return null;
-        }
-        if (_install(request.PluginId) is { } refused)
-        {
-            // The member stays, and the leader's card still names them.
-            return refused;
-        }
-        _installing = request;
-        Session.Answer(request, true);
-        return null;
+        // Refused, the member stays, and the leader's card still names them.
+        return Session.Answer(request, install);
     }
 
     // The ProLeak lobby and the official party exclude each other: opening or joining one leaves the party.
