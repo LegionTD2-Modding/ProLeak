@@ -527,3 +527,74 @@ test('in debug mode the speed slider stands under the pause button, its knob on 
   assert.strictEqual(t.doc.getElementById('proleak-sandbox-speed'), null);
   assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
 });
+
+// The build bar's buttons, as the game draws them: an Action item holding its icon.
+function action(t, image, under) {
+  const li = (under || t.body).appendChild(node('li'));
+  li.className = 'Action';
+  const img = li.appendChild(node('img'));
+  img.className = 'big icon';
+  img.src = 'hud/img/' + image;
+  return li;
+}
+
+function cooling(t) {
+  t.doc.getElementsByClassName = (name) => all(t.body).filter((n) => n.className === name);
+  t.doc.getElementById = (id) => all(t.body).find((n) => n.id === id) || null;
+}
+
+function clocked() {
+  const win = { now: 0, ticks: [], performance: { now: () => win.now } };
+  win.setInterval = (fn) => { win.ticks.push(fn); return win.ticks.length; };
+  win.clearInterval = (id) => { win.ticks[id - 1] = null; };
+  win.tick = (ms) => { win.now += ms; win.ticks.forEach((fn) => fn && fn()); };
+  return win;
+}
+
+const told = (lines, rate) => ({ id: 'core/cooldowns', data: JSON.stringify({ lines, rate: rate === undefined ? 1 : rate }) });
+const overlay = (li) => li.children.find((c) => c.className === 'proleak-cooldown') || null;
+
+test('cooling button shows seconds and sweep', () => {
+  const win = clocked();
+  const t = hud(win);
+  cooling(t);
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  const warrior = action(t, 'Icons/BoneWarrior.png', bar);
+  const other = action(t, 'Icons/Proton.png', bar);
+  t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png', 'Icons/BoneCrusher.png'], left: 7500, length: 10000, upgrade: true }]));
+  const shown = overlay(warrior);
+  assert.ok(shown);
+  assert.strictEqual(shown.children[0].style.height, '75%');
+  assert.strictEqual(shown.children[1].textContent, '8');
+  assert.strictEqual(overlay(other), null);
+  win.tick(2600);
+  assert.strictEqual(overlay(warrior).children[1].textContent, '5');
+  assert.strictEqual(overlay(warrior).children[0].style.height, '49%');
+});
+
+test('sweep clears at zero', () => {
+  const win = clocked();
+  const t = hud(win);
+  cooling(t);
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  const warrior = action(t, 'Icons/BoneWarrior.png', bar);
+  t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png'], left: 1000, length: 10000, upgrade: true }]));
+  win.tick(1000);
+  assert.strictEqual(overlay(warrior), null);
+  assert.ok(win.ticks.every((fn) => fn === null));
+});
+
+test('a paused cooldown stands still and an upgrade button cools only when upgrades wait', () => {
+  const win = clocked();
+  const t = hud(win);
+  cooling(t);
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  const warrior = action(t, 'Icons/BoneWarrior.png', bar);
+  const upgrade = action(t, 'Icons/BoneCrusher.png');
+  t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png', 'Icons/BoneCrusher.png'], left: 4000, length: 10000, upgrade: false }], 0));
+  win.tick(3000);
+  assert.strictEqual(overlay(warrior).children[1].textContent, '4');
+  assert.strictEqual(overlay(upgrade), null);
+  t.h.cooldowns(told([]));
+  assert.strictEqual(overlay(warrior), null);
+});

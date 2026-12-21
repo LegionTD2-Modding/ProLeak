@@ -537,6 +537,7 @@
     'hud.hide': function (m) { if (Hud) { Hud.hide(m); } },
     'hud.screen': function (m) { if (Hud) { Hud.screen(m); } },
     'hud.ready': function (m) { if (Hud) { Hud.ready(m); } },
+    'hud.cooldowns': function (m) { if (Hud && m.id === 'core/cooldowns') { Hud.cooldowns(m); } },
     'hud.left': function () { if (Hud) { Hud.left(); } },
     'menu.go': function (m) { if (Navigate) { Navigate.go(m); } },
     'tooltip.extend': function (m) { if (Tooltips) { Tooltips.extend(m); } },

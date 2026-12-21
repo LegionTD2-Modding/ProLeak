@@ -275,7 +275,8 @@ public sealed class ModeHost
             }
             else if (JsonTree.Str(spec, "bot") is { } heal && float.TryParse(heal, NumberStyles.Float, CultureInfo.InvariantCulture, out var kingHeal))
             {
-                lanes[lane] = Placed.Bot(BotSpec.Basic(kingHeal));
+                var flexible = JsonTree.Str(spec, "flexible") == "true";
+                lanes[lane] = Placed.Bot(flexible ? BotSpec.Flexible(kingHeal) : BotSpec.Basic(kingHeal));
             }
             else { return Broken(entry, $"lane {lane} holds neither a player nor a bot"); }
         }
@@ -344,6 +345,7 @@ public sealed class ModeHost
             case "mythium_rate": p.MythiumRate = clear ? null : (slot, d) => Ask<float>(slot, d); break;
             case "can_build": p.CanBuild = clear ? null : (slot, type, x, z) => Ask<bool>(slot, type, x, z); break;
             case "cost": p.Cost = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;
+            case "sell_value": p.SellValue = clear ? null : (slot, unit, d) => Ask<int>(slot, unit, d); break;
             case "units": p.WaveUnits = clear ? null : (wave, lane) => Strings(owner, fn!, wave, lane); break;
             case "build_seconds": p.BuildSeconds = clear ? null : (wave, d) => Ask<int>(wave, d); break;
             case "next_wave": p.NextWave = clear ? null : (wave, d) => Ask<int>(wave, d); break;
@@ -355,9 +357,22 @@ public sealed class ModeHost
             case "delivery": p.Delivery = clear ? null : (slot, d) => Ask<int>(slot, d); break;
             case "holds": p.GateHolds = clear ? null : unit => Ask<bool>(unit); break;
             case "opens": p.GateOpens = clear ? null : (west, units) => Ask<bool>(west, units.Select(u => Convert.ToInt32(u)).ToList()); break;
+            case "target_value": p.BotTargetValue = clear ? null : (slot, wave, d) => Ask<int>(slot, wave, d); break;
+            case "king_upgrade": p.BotKingUpgrade = clear ? null : (slot, offers) => Text(owner, fn!, slot, offers.ToList()); break;
+            case "sends": p.BotSends = clear ? null : (slot, offers) => Strings(owner, fn!, slot, offers.ToList()); break;
+            case "plan": p.BotPlan = clear ? null : (slot, plan) => Text(owner, fn!, slot, plan); break;
             case "offer": p.SpellOffer = clear ? null : (slot, spells) => Strings(owner, fn!, slot, spells.ToList()); break;
             case "cheats_allowed": mode.Commands.Allowed = clear ? null : slot => Ask<bool>(slot); break;
             default: throw new ArgumentException($"there is no policy '{name}'; the policies are {string.Join(", ", ModePolicies.BySystem.SelectMany(kv => kv.Value))}", nameof(name));
+        }
+    }
+
+    private string? Text(string owner, PyObject fn, params object?[] args)
+    {
+        using (Py.GIL())
+        {
+            using var result = Call(owner, InGameMs, fn, args);
+            return result.IsNone() ? null : result.As<string>();
         }
     }
 

@@ -11,7 +11,8 @@
 // buttons go under it. A click on a plugin's button goes
 // back to its plugin as hud.click. Each time the game draws its top bar or its Objectives panel
 // again, the bars, buttons and objectives are put back where they belong. Leaving the game takes
-// the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay.
+// the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay. A
+// mode's cooldowns on unit lines show on the build bar's and upgrade buttons as they count down.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -523,7 +524,121 @@ var ProLeakHud = (function () {
       }
     }
 
+    // A mode's cooldowns on unit lines (core/cooldowns). Every build bar button of a cooling line,
+    // and every upgrade button when the cooldown holds upgrades too, shows a dark overlay for the
+    // share left and the whole seconds left. The server reports the time left and its clock's rate
+    // (0 while paused), and the HUD counts down from there until the next report.
+    var cooldownLines = [];
+    var cooldownTimer = null;
+    var CooldownClass = 'proleak-cooldown';
+
+    function clock() {
+      return win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now();
+    }
+
+    function cooldownsSet(m) {
+      var data = null;
+      try { data = typeof m.data === 'string' ? JSON.parse(m.data) : null; } catch (e) { data = null; }
+      var at = clock();
+      var rate = data && typeof data.rate === 'number' && data.rate >= 0 ? data.rate : 1;
+      var lines = data && Array.isArray(data.lines) ? data.lines : [];
+      cooldownLines = lines.filter(function (l) {
+        return l && Array.isArray(l.icons) && typeof l.left === 'number' && l.left > 0;
+      }).map(function (l) {
+        return {
+          icons: l.icons.filter(function (i) { return typeof i === 'string' && i.length > 0; }),
+          left: l.left, length: typeof l.length === 'number' && l.length > 0 ? l.length : l.left,
+          upgrade: l.upgrade !== false, at: at, rate: rate,
+        };
+      });
+      drawCooldowns();
+    }
+
+    function within(n, holder) {
+      for (var p = n; p; p = p.parentNode) {
+        if (p === holder) { return true; }
+      }
+      return false;
+    }
+
+    function childOf(n, test) {
+      var list = n.children || [];
+      for (var i = 0; i < list.length; i++) {
+        if (test(list[i])) { return list[i]; }
+      }
+      return null;
+    }
+
+    function endsWithIcon(src, icon) {
+      return src.length > icon.length && src.slice(-icon.length) === icon && src.charAt(src.length - icon.length - 1) === '/';
+    }
+
+    function showCooldown(li, cooldown) {
+      var shown = childOf(li, function (c) { return c.className === CooldownClass; });
+      if (!cooldown) {
+        if (shown) { li.removeChild(shown); }
+        return;
+      }
+      if (!shown) {
+        shown = doc.createElement('div');
+        shown.className = CooldownClass;
+        var sweep = doc.createElement('div');
+        sweep.className = 'proleak-cooldown-sweep';
+        shown.appendChild(sweep);
+        var seconds = doc.createElement('div');
+        seconds.className = 'proleak-cooldown-seconds';
+        shown.appendChild(seconds);
+        li.appendChild(shown);
+      }
+      var img = cooldown.img;
+      if (img && img.offsetWidth > 0) {
+        shown.style.left = img.offsetLeft + 'px';
+        shown.style.top = img.offsetTop + 'px';
+        shown.style.width = img.offsetWidth + 'px';
+        shown.style.height = img.offsetHeight + 'px';
+      }
+      var share = Math.min(1, cooldown.left / cooldown.line.length);
+      shown.children[0].style.height = Math.round(share * 100) + '%';
+      shown.children[1].textContent = String(Math.ceil(cooldown.left / 1000));
+    }
+
+    function drawCooldowns() {
+      var now = clock();
+      var live = [];
+      cooldownLines.forEach(function (l) {
+        var left = l.left - (now - l.at) * l.rate;
+        if (left > 0) { live.push({ line: l, left: left }); }
+      });
+      cooldownLines = live.map(function (c) { return c.line; });
+      var bar = doc.getElementById('DashboardWindow');
+      var actions = typeof doc.getElementsByClassName === 'function' ? doc.getElementsByClassName('Action') : [];
+      for (var i = 0; i < actions.length; i++) {
+        var li = actions[i];
+        var img = childOf(li, function (c) { return c.tagName === 'IMG'; });
+        var src = img && typeof img.src === 'string' ? img.src : '';
+        var onBar = bar !== null && within(li, bar);
+        var hit = null;
+        for (var j = 0; j < live.length && !hit && src; j++) {
+          var c = live[j];
+          if ((onBar || c.line.upgrade) && c.line.icons.some(function (icon) { return endsWithIcon(src, icon); })) {
+            hit = { line: c.line, left: c.left, img: img };
+          }
+        }
+        showCooldown(li, hit);
+      }
+      if (live.length > 0 && cooldownTimer === null && typeof win.setInterval === 'function') {
+        cooldownTimer = win.setInterval(drawCooldowns, 100);
+      } else if (live.length === 0 && cooldownTimer !== null) {
+        win.clearInterval(cooldownTimer);
+        cooldownTimer = null;
+      }
+    }
+
     function left() {
+      if (cooldownLines.length > 0) {
+        cooldownLines = [];
+        drawCooldowns();
+      }
       var hadObjectives = Object.keys(objectives).length > 0;
       objectives = {};
       if (hadObjectives) { showObjectives(); }
@@ -563,7 +678,7 @@ var ProLeakHud = (function () {
     }
 
     return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
-      debug: debugSet, look: look, left: left };
+      debug: debugSet, cooldowns: cooldownsSet, look: look, left: left };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

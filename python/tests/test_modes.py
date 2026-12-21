@@ -86,6 +86,27 @@ def test_a_basic_bot_takes_its_king_heal_threshold(bridge):
         modes.bots.basic(king_heal=2)
 
 
+def test_a_flexible_bot_is_seated_as_one(bridge):
+    game = modes.Game(bridge.server_game)
+    game.lanes[2].bot(modes.bots.flexible(king_heal=0.25))
+    game.lanes[3].open(modes.bots.flexible())
+    assert bridge.server_game.lanes == {2: "Flexible", 3: "Open"}
+    assert bridge.server_game.heals == {2: 0.25, 3: 0.0}
+    assert bridge.server_game.flexible_open == {3}
+    with pytest.raises(ValueError):
+        modes.bots.flexible(king_heal=-1)
+
+
+def test_a_seat_runner_marks_a_flexible_bot(bridge):
+    @modes.mode("flexduo", title="Duo", subtitle="Two.", seat=lambda lobby: {1: lobby.players[0], 2: modes.bots.flexible()})
+    def setup(game):
+        pass
+
+    run = bridge.mode_seats["flexduo"]
+    raw = json.dumps({"west": [None] * 4, "east": [None] * 4, "others": [_player("s1", "Lea", me=True)], "solo": True, "seed": 3})
+    assert json.loads(run(raw))["lanes"]["2"] == {"bot": 0.0, "flexible": True}
+
+
 def test_systems_switch_by_name_and_the_session_does_not(bridge):
     game = modes.Game(bridge.server_game)
     game.waves.enabled = False
@@ -551,7 +572,7 @@ def test_a_seat_runner_returns_lanes_as_json(bridge):
 
     run = bridge.mode_seats["duo"]
     raw = json.dumps({"west": [None] * 4, "east": [None] * 4, "others": [_player("s1", "Lea", me=True)], "solo": True, "seed": 3})
-    assert json.loads(run(raw)) == {"lanes": {"1": {"key": "s1"}, "2": {"bot": 0.25}}}
+    assert json.loads(run(raw)) == {"lanes": {"1": {"key": "s1"}, "2": {"bot": 0.25, "flexible": False}}}
 
 
 def test_a_seat_runner_reports_a_refusal(bridge):

@@ -38,6 +38,10 @@ class ArgumentException(Exception):
     pass
 
 
+class InvalidOperationException(Exception):
+    pass
+
+
 class ArgumentOutOfRangeException(ArgumentException):
     pass
 
@@ -136,6 +140,11 @@ class FakeServerUnit:
         self.learned = []
         self.casts = []
         self.IsFighter = owner == 1
+        self.Line, self.Tier = type_, 0
+        self.Home = [12.5, 80.0] if owner == 1 else None
+        self.Tower = 30 if owner == 1 else None
+        self.Zoned = True
+        self.Regen = [0.01, 0.02] if type_.endswith("king_unit_id") else None
         self.orders = []
         self.AiChoice = None
         self.Speed = 3.0
@@ -180,6 +189,23 @@ class FakeServerPlayer:
     def __init__(self, slot):
         self.Slot, self.Gold, self.Mythium, self.Income, self.Workers, self.Value = slot, 250, 0, 0, 2, 0
         self.locked = {}
+        self.cooling = {}
+
+    LINES = {"bone_warrior_unit_id": "bone_warrior_unit_id", "bone_crusher_unit_id": "bone_warrior_unit_id"}
+
+    def Cooldown(self, unit_type, ms, upgrade=True):
+        if unit_type not in self.LINES:
+            raise ArgumentException(f"there is no fighter type '{unit_type}'")
+        if ms <= 0:
+            raise ArgumentOutOfRangeException("a cooldown lasts at least 1 ms")
+        self.cooling[self.LINES[unit_type]] = (ms, upgrade)
+
+    def ClearCooldown(self, unit_type):
+        self.cooling.pop(self.LINES.get(unit_type, unit_type), None)
+
+    @property
+    def Cooldowns(self):
+        return [FakeKeyValue(k, v[0]) for k, v in self.cooling.items()]
 
     @property
     def Locks(self):
@@ -211,14 +237,22 @@ class FakeServerLane:
         self.game, self.Slot = game, slot
 
     def Human(self): self.game.lanes[self.Slot] = "Human"
-    def Bot(self, king_heal=0.0):
-        self.game.lanes[self.Slot] = "Bot"
+    def Bot(self, king_heal=0.0, flexible=False):
+        self.game.lanes[self.Slot] = "Flexible" if flexible else "Bot"
         self.game.heals[self.Slot] = king_heal
-    def Open(self, king_heal=0.0):
+    def Open(self, king_heal=0.0, flexible=False):
         self.game.lanes[self.Slot] = "Open"
         self.game.heals[self.Slot] = king_heal
+        self.game.flexible_open = getattr(self.game, "flexible_open", set()) | ({self.Slot} if flexible else set())
     def Idle(self): self.game.lanes[self.Slot] = "Idle"
     def Closed(self): self.game.lanes[self.Slot] = "Closed"
+    def BuildIn(self, area, pull, leash=None, shared=None):
+        self.game.areas[self.Slot] = [(list(area), pull, leash, None if shared is None else list(shared))]
+    def AlsoBuildIn(self, area, pull, leash=None, shared=None):
+        if self.Slot not in self.game.areas:
+            raise InvalidOperationException("a lane's first build area comes from BuildIn")
+        self.game.areas[self.Slot].append((list(area), pull, leash, None if shared is None else list(shared)))
+    def BuildInLane(self): self.game.areas.pop(self.Slot, None)
 
     @property
     def Kind(self): return self.game.lanes.get(self.Slot, "Closed")
@@ -226,16 +260,21 @@ class FakeServerLane:
 
 class FakeServerGate:
     def __init__(self):
-        self.IsOpen, self.Life = False, None
+        self.IsOpen, self.Life, self.MaxLife = False, None, None
         self.X, self.Z = 22.5, 40.0
+        self.Attackers = []
 
     def Open(self): self.IsOpen = True
-    def Close(self): self.IsOpen = False
+    def Close(self, life=None):
+        self.IsOpen = False
+        if life is not None:
+            self.Life = life
 
 
 class FakeServerGame:
     def __init__(self):
         self.lanes = {}
+        self.areas = {}
         self.heals = {}
         self.gates = {}
         self.Players = [FakeServerPlayer(1)]
@@ -263,6 +302,17 @@ class FakeServerGame:
             raise ArgumentException(f"no one holds lane {lane}")
         self.cleared_waves = getattr(self, "cleared_waves", []) + [lane]
     ManualWaves = False
+    Zones = False
+    def BotAreas(self, slot, areas, shares):
+        if slot != 2:
+            raise ArgumentException(f"lane {slot} holds no flexible bot")
+        self.bot_areas = list(zip(areas, shares))
+    def BotAreasOf(self, slot): return [[float(a), s] for a, s in getattr(self, "bot_areas", [])]
+    def ZoneOf(self, x, z): return "lane:1" if 8.0 <= x <= 17.0 and 77.5 <= z <= 91.5 else "open"
+    def EnemiesIn(self, zone, west):
+        if zone not in ("lane:1", "open"):
+            raise ArgumentException(f"there is no zone '{zone}'")
+        return 3 if zone == "lane:1" and west else 0
     def End(self, won): self.ended = won
     def Pause(self): self.paused = True
     @property

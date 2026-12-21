@@ -19,6 +19,8 @@ public sealed class ModePolicies
     public Func<int, string, float, float, bool?>? CanBuild;
     /// <summary>(slot, unit type, its gold cost): what placing it costs.</summary>
     public Func<int, string, int, int?>? Cost;
+    /// <summary>(slot, the unit sold, the gold it would pay): what selling it pays.</summary>
+    public Func<int, short, int, int?>? SellValue;
     /// <summary>(wave, lane): the unit types that come down the lane, in order.</summary>
     public Func<int, int, IReadOnlyList<string>?>? WaveUnits;
     /// <summary>(wave, its build seconds): the build phase before the wave.</summary>
@@ -43,17 +45,26 @@ public sealed class ModePolicies
     public Func<short, bool?>? GateHolds;
     /// <summary>(whether it is the west side's gate, the units it waits for): whether it opens now.</summary>
     public Func<bool, IReadOnlyList<short>, bool?>? GateOpens;
+    /// <summary>(a flexible bot's slot, wave, its target): the value it builds toward for the wave.</summary>
+    public Func<int, int, int, int?>? BotTargetValue;
+    /// <summary>(a flexible bot's slot, the king upgrades it can pay now): the one it buys, or null for none.</summary>
+    public Func<int, IReadOnlyList<string>, string?>? BotKingUpgrade;
+    /// <summary>(a flexible bot's slot, the mercenaries it can hire now): the ones it hires.</summary>
+    public Func<int, IReadOnlyList<string>, IReadOnlyList<string>?>? BotSends;
+    /// <summary>(a flexible bot's slot, the plan of one think as JSON): the plan to carry out, as JSON.</summary>
+    public Func<int, string, string?>? BotPlan;
 
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
         [nameof(Income)] = "income", [nameof(Bounty)] = "bounty", [nameof(MythiumRate)] = "mythium_rate",
-        [nameof(CanBuild)] = "can_build", [nameof(Cost)] = "cost",
+        [nameof(CanBuild)] = "can_build", [nameof(Cost)] = "cost", [nameof(SellValue)] = "sell_value",
         [nameof(WaveUnits)] = "units", [nameof(BuildSeconds)] = "build_seconds", [nameof(NextWave)] = "next_wave",
         [nameof(Route)] = "route", [nameof(Warps)] = "warps",
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
         [nameof(SpellOffer)] = "offer",
         [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens",
+        [nameof(BotTargetValue)] = "target_value", [nameof(BotKingUpgrade)] = "king_upgrade", [nameof(BotSends)] = "sends", [nameof(BotPlan)] = "plan",
     };
 
     /// <summary>The policy's name in the Python API (<c>MythiumRate</c> is <c>mythium_rate</c>).</summary>
@@ -64,12 +75,13 @@ public sealed class ModePolicies
     public static readonly IReadOnlyDictionary<string, string[]> BySystem = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["economy"] = new[] { "income", "bounty", "mythium_rate" },
-        ["building"] = new[] { "can_build", "cost" },
+        ["building"] = new[] { "can_build", "cost", "sell_value" },
         ["waves"] = new[] { "units", "build_seconds", "next_wave" },
         ["movement"] = new[] { "route", "warps" },
         ["combat"] = new[] { "damage", "target" },
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },
         ["gates"] = new[] { "holds", "opens" },
+        ["bots"] = new[] { "target_value", "king_upgrade", "sends", "plan" },
     };
 }

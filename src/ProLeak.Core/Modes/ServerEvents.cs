@@ -71,5 +71,14 @@ public static class ServerEvents
         yield return Post("wave.spawned", "The last unit of a lane's wave has spawned: once a wave and lane.", Int("lane", "Lane slot."), Int("wave", "Wave number."),
             Json("units", "The wave's unit ids on the lane, in spawn order."));
         yield return Post("lane.reset", "A lane's fighters stand at their towers again after a wave ended.", Int("lane", "Lane slot."));
+        yield return Post("fighter.placed", "A player placed a fighter.", Int("unit", "The fighter's unit id: its live fighter in continuous play, else its tower.", "unit"),
+            Int("tower", "The tower's unit id.", "unit"), Int("player", "Player slot."), Text("type", "Unit type."),
+            Int("area", "Index of the build area in the lane's areas, or -1 for the lane itself."));
+        yield return Post("fighter.upgraded", "A player upgraded a fighter.", Int("unit", "The fighter's unit id: its live fighter in continuous play, else its tower.", "unit"),
+            Int("tower", "The tower's unit id.", "unit"), Int("player", "Player slot."), Text("type", "Unit type after the upgrade."),
+            Text("from_type", "Unit type before the upgrade."));
+        yield return Post("king.upgraded", "A player bought a king upgrade.", Int("player", "Player slot."), Text("side", "\"west\" or \"east\": the king upgraded."),
+            Text("upgrade", "\"attack\", \"regen\" or \"spell\"."), Int("stacks", "The king's count of that upgrade, this one included."));
+        yield return Post("mercenary.hired", "A player hired a mercenary.", Int("player", "Player slot."), Text("type", "Unit type."));
     }
 }

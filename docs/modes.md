@@ -238,6 +238,20 @@ buys King Regen after a wave damages its king. `modes.bots.basic(king_heal=0.2)`
 only after a wave removes more than one fifth of the king's health (by default, after any
 damage).
 
+`modes.bots.flexible()` seats a flexible bot. It plays as the basic bot, but every placement and
+upgrade passes the same checks as a player's (locks, line cooldowns, the `cost` and `can_build`
+policies, build areas). When waves run continuously, it thinks every second from the first wave
+on. The `bots` policies instruct it, and `game.bot(slot).areas` sets the build areas it fills:
+
+```python
+game.bot(2).areas = [(0, 0.7), (1, 0.3)]
+game.bots.target_value = lambda player, wave, default: default + 50 * wave
+game.bots.sends = lambda player, offers: offers[:1]
+```
+
+Each area is an index into the lane's build areas with its share of the bot's value. Each placement
+goes to the area furthest below its share. Basic bots ignore the `bots` policies.
+
 ### Build areas
 
 `game.lanes[slot].build_area(area, pull=None, leash=None)` makes the lane's player build in
@@ -263,6 +277,14 @@ these squares. Pass None to give the player their lane back.
   Towers already built stay where they are and keep the pull point and leash of the area they
   were built in. Calling `build_area` again with the same squares changes only `pull` and
   `leash`.
+
+`game.lanes[slot].build_areas(areas)` sets several build areas for the lane's player. Each
+[`modes.Area(rect, pull=None, leash=None, shared_with=())`][proleak.modes.Area] follows the rules
+above with its own pull point and leash. An area with `shared_with` is also open to the players
+of those lanes, at all times. On the classic map, an area over a pair's middle removes the rule
+that closes one partner's lane when the other builds there. Bots fill the first area. To keep the
+player's lane, list the lane's own region as one of the areas. `build_area(area)` is the same as
+`build_areas([modes.Area(area)])`.
 
 `game.lanes[slot].leaks_at(region)` makes the lane's wave count as leaked once a unit enters
 `region` instead of the end of the walk the map sets (the corridor top on the 2v2 map). The
@@ -413,6 +435,27 @@ def refunds(ev):
 The HUD updates at the end of the server tick. When a lock blocks an action, the server resends
 all control states in case the player's HUD missed an update.
 
+### Cooldowns
+
+`player.cooldown(unit_type, ms, upgrade=True)` starts a cooldown on a unit line: the base type of
+`unit_type` and every type it upgrades into. While the cooldown runs, the server rejects placing
+any type of the line, and upgrading into one unless `upgrade` is False. A new cooldown on the same
+line replaces the old one. `player.clear_cooldown(unit_type)` ends it, and `player.cooldowns` maps
+each cooling line's base type to the milliseconds left. Cooldowns count game time, so they stop
+while the game is paused.
+
+On the player's build bar, every button of a cooling line shows a dark overlay for the share of
+the cooldown left and the whole seconds left in large digits. Upgrade buttons show it too, unless
+`upgrade` is False. The HUD updates at the end of the server tick, after a rejected action, and
+when the player rejoins.
+
+```python
+@modes.on("fighter.placed")
+def cool_down(ev):
+    tier = ev.game.unit(ev.unit).tier
+    ev.game.player(ev.player).cooldown(ev.type, 10000 * tier)
+```
+
 ## Policies
 
 A policy replaces a single server rule with a function, for example `game.combat.damage = fn`.
@@ -427,6 +470,7 @@ player arguments are `Player` objects.
 | economy | `mythium_rate` | player, default gathering rate | worker gathering rate (1 is the default) |
 | building | `can_build` | player, unit type, x, z | whether the unit can be placed there (`True` bypasses lane and grid restrictions) |
 | building | `cost` | player, unit type, default gold cost | placement cost |
+| building | `sell_value` | player, unit sold, default gold | gold the sale pays, taken with the unit's life at the time of sale. The Sell tooltip shows this price for the selected fighter |
 | waves | `units` | wave, lane | unit types that spawn in the lane, in order |
 | waves | `build_seconds` | wave, default build seconds | duration of the preceding build phase |
 | waves | `next_wave` | cleared wave, default next wave | next wave number, or 0 to end the game with a player victory |
@@ -435,10 +479,14 @@ player arguments are `Player` objects.
 | combat | `damage` | attacker, target, the damage | the damage dealt |
 | combat | `target` | unit, candidate targets | target to attack |
 | mercenaries | `stock` | player, mercenary type, its stock | how many can be hired now |
-| mercenaries | `delivery` | player, default destination lane | destination lane for the mercenary |
+| mercenaries | `delivery` | player, default destination lane | destination lane for the mercenary, or `modes.NO_DELIVERY` to send it nowhere (the hire still pays its income) |
 | spells | `offer` | player, default legion spell choices | replacement spell choices |
 | gates | `holds` | unit | whether the gate waits for the unit and releases it when opening (default: all wave units not controlled or routed by the mode) |
 | gates | `opens` | side (`west`, `east`), units held by the gate | whether the gate opens now (default: once all those units pass the top of the corridor) |
+| bots | `target_value` | flexible bot's player, wave, default target value | the fighter value it builds toward |
+| bots | `king_upgrade` | flexible bot's player, king upgrades it can pay (`attack`, `regen`, `spell`) | the upgrade it buys, or `None` for none (replaces its King Regen rule) |
+| bots | `sends` | flexible bot's player, mercenary types it can hire | the types it hires, in order (replaces its own sends) |
+| bots | `plan` | flexible bot's player, its plan as `{"places": [[type, x, z]], "upgrades": [[unit id, type]], "workers": n}` | the plan to carry out, in the same form |
 
 A policy that references a nonexistent wave number or lane stops the mode.
 
@@ -461,6 +509,11 @@ def setup(game):
 - Past the map's last wave, the sudden death period begins and its waves keep coming.
 - `wave.started` fires at each spawn. `wave.ended` fires when the last unit of that wave is gone,
   so waves can end in any order.
+- A placed fighter fights at once, from where it was placed. A fighter that dies does not return:
+  its tower is removed, and its value and food are subtracted from the player's. Hired
+  mercenaries are sent at the next tick.
+- Players can sell a fighter at any time. A sale pays the fighter's whole value, or what the
+  `sell_value` policy answers. An upgrade cannot be undone.
 - The `build_seconds` and `next_wave` policies apply only to the official cycle.
 
 While the game runs, you can change the interval but cannot switch between the two kinds of play.
@@ -490,9 +543,13 @@ filter matching events just like [`@on`](events-guide.md#only-some-dispatches):
 | `lane.cleared` | `lane`, `wave`: once per wave, when the lane's fighters kill its last wave unit without leaking | |
 | `wave.spawned` | `lane`, `wave`, `units` (the unit IDs in spawn order): once per wave and lane, when the lane's last wave unit has spawned | |
 | `lane.reset` | `lane`: after a wave ends, when the lane's fighters stand at their towers again | |
+| `fighter.placed` | `unit`, `tower`, `player`, `type`, `area` (the index in the lane's build areas, or -1 for the lane itself): when a player places a fighter. In continuous play `unit` is the live fighter, otherwise the tower | |
+| `fighter.upgraded` | `unit`, `tower`, `player`, `type`, `from_type`: when a player upgrades a fighter | |
 | `mode.message` | `message`, `data` (decoded), `sender` (the sending player): a message sent by the mode's client code using `modes.tell(name, data)`, delivered on the next tick. `modes.heard(name)` handles messages with a specific name | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
 | `gate.damaged` | `side`, `life`: each hit on a gate given health by the mode, with its remaining health | |
+| `mercenary.hired` | `player`, `type`: when a player or bot hires a mercenary | |
+| `king.upgraded` | `player`, `side`, `upgrade` (`attack`, `regen` or `spell`), `stacks` (the king's count of that upgrade, this one included): when a player buys a king upgrade | |
 | `unit.order_done` | `unit`, `order` (`move` or `attack`): a move order (`order_move`, `order_route`) reaches its final point, or the target of an `order_attack` disappears. A new order or `controlled = False` cancels the previous order without raising this event | |
 
 `game.tick` and `unit.damaged` are raised only while a handler is subscribed.
@@ -532,8 +589,12 @@ selects another target and does not raise attack events for the ignored pair. Th
 | `game.monument(slot, flag, unit_type, pedestal="")` | sets the monument on a lane flag (1 to 10) in place of the player's card. Use a unit type, `""` for a bare flag, or None to restore the player's card. The pedestal is `""`, `silver`, `gold`, `platinum` or `ruby` |
 
 A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable), `is_fighter`
-(whether a builder placed it) and `spawn_index` (a wave unit's place in its wave on its lane,
-from 0, or None for other units), plus these members:
+(whether a builder placed it), `line` (the base type of its upgrade line), `tier` (its line's tier
+on the build bar, 1 to 6, or 0 for other units), `spawn_index` (a wave unit's place in its wave
+on its lane, from 0, or None for other units), `home` (a placed fighter's spot as `(x, z)`, or
+None), `tower` (a placed fighter's tower ID, or None) and `regen` (a king's healing per second
+from King Regen, as the shares of its whole and missing health, or None for other units), plus
+these members:
 
 - `controlled = True`: the mode controls the unit. It stops, leaves its route and attacks only
   when ordered. `controlled = False` restores its AI, which selects targets and resumes a wave
@@ -552,7 +613,8 @@ from 0, or None for other units), plus these members:
   opening gate restores it.
 - `order_move(x, z)`, `order_route(x, z)`, `order_attack(unit)`: `order_move` moves in a
   straight line, `order_route` follows the wave route of the unit's lane (exiting at the lane's
-  end without crossing walls), and `order_attack` attacks a unit. An attack order removes any
+  end without crossing walls, or back up toward the spawn for a point above the unit), and
+  `order_attack` attacks a unit. An attack order removes any
   ignore for that target. Pass `release=True` to take the unit for that order only: its AI
   takes it back after `unit.order_done`.
 - `ignore(unit)`, `unignore(unit)`: prevent the unit from automatically targeting another unit,
@@ -580,6 +642,34 @@ from 0, or None for other units), plus these members:
 `Lane8`, `LKing` and `RKing` (king areas) and, on the 2v2 map, `LCorridorVisibility` and
 `RCorridorVisibility` (the king area and corridor up to its gate).
 
+## Zones
+
+Set `game.combat.zones = True` to bind fights to areas. The map is split into zones:
+
+- each lane (`lane:1` to `lane:8`)
+- on the 2v2 map, each corridor from its king up to its gate (`corridor:west`, `corridor:east`)
+- on the classic map, each middle shared by two lanes (`middle:1` for lanes 1 and 2)
+- each build area outside those (`area:1:0` for lane 1's first area)
+- the rest of the map (`open`)
+
+A fighter belongs to the zone of the spot where it was placed. The waves' units belong to the zone
+they stand in. Units fight only units of their own zone, so a wave that has left a lane and a
+fighter placed there later ignore each other. A fighter placed while the wave is in its zone is
+fought. When no enemy is left in its zone, a fighter walks back to its spot. Kings, gates, units
+the mode controls and units with `unit.zoned = False` fight in any zone. The setting applies
+immediately.
+
+- `game.zone_of(x, z)` returns the zone at a map point.
+- `game.enemies_in(zone, side)` counts the waves' units attacking the `west` or `east` side that
+  stand in a zone. Use it to heal fighters only while their zone is clear.
+
+```python
+@modes.mode("held", title="Held", subtitle="Fighters hold their ground.")
+def setup(game):
+    game.lanes[1].human()
+    game.combat.zones = True
+```
+
 ## Corridor gates
 
 On the 2v2 map, each side's wave waits behind a gate at the bottom of its corridor. By default,
@@ -592,6 +682,15 @@ a gate directly:
 - `gate.life = 500` on a closed gate: the gate becomes an armored target for the waiting wave,
   without an attack, and opens when its health reaches zero. A gate with health ignores the
   default opening rule, but the `opens` policy and `gate.open()` can still open it.
+- `gate.max_life`: the gate's maximum health, also set by `gate.life` until you set `max_life`
+  yourself. From then on, `gate.life` is capped at `max_life`, so raising the health of a damaged
+  gate heals it. The maximum is kept while the gate is open.
+- `gate.close(life=100)` closes an open gate with that health. Units already below the gate
+  continue to their king.
+- `gate.attackers` returns the units attacking the gate.
+
+In continuous play, a wave never closes a gate. A gate that opens stays open until the mode closes
+it.
 
 ```python
 @modes.on("wave.started")

@@ -120,6 +120,7 @@ public static class UiProtocol
         ["hud.hide"] = new[] { "id" },
         ["hud.screen"] = new[] { "id" },
         ["hud.ready"] = new[] { "id" },
+        ["hud.cooldowns"] = new[] { "id", "data" },
         ["hud.left"] = new[] { "id" },
         ["menu.go"] = new[] { "id" },
         ["tooltip.extend"] = new[] { "id" },

@@ -326,6 +326,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.RightClickPings.Patch(services.Store.Late);
         Ui.SpectatorOverview.Patch(services.Store.Late);
         Ui.SpectatorPings.Patch(services.Store.Late);
+        Ui.SellPrices.Patch(services.Store.Late);
         Ui.SpectatorFloats.Patch(services.Store.Late);
         Ui.SpectatorEndSounds.Patch(services.Store.Late);
         Ui.SpectatorAlarms.Patch(services.Store.Late);
@@ -999,8 +1000,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (_local == null || Runtime == null) { return; }
         var runtime = Runtime;
         // The mode's server told this player: their plugins hear it as mode.told, at the host as at a friend's.
+        // ProLeak's own messages (core/, such as the player's cooldowns) go to the game's page instead.
         void Told(string message, string data)
         {
+            if (message.StartsWith("core/", StringComparison.Ordinal))
+            {
+                if (message == "core/cooldowns")
+                {
+                    runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["op"] = "hud.cooldowns", ["id"] = message, ["data"] = data }));
+                }
+                else if (message == "core/sell_price") { Ui.SellPrices.Told(data); }
+                return;
+            }
             if (runtime.Bus.HasHandlers("mode.told", ProLeak.Core.Events.Phase.Post))
             {
                 runtime.Bus.Post("mode.told", new ProLeak.Core.Events.DictionaryPayload(new Dictionary<string, object?> { ["message"] = message, ["data"] = data }), runtime.Frame);
@@ -1008,6 +1019,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         _local.ModeTold += Told;
         _local.Stopped += runtime.Bridge.LocalGameEnded;
+        _local.Stopped += Ui.SellPrices.Forget;
         try
         {
             var modes = runtime.Bridge.GameModes;

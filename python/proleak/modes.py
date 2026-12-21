@@ -24,16 +24,20 @@ KING_SPELLS = ("lightning_hammer_activator_ability_id", "giant_slayer_ability_id
 """The king spells a mode can give: Lightning Hammer and Giant Slayer (the game's kings' own),
 Judgment, Chain Frost and Immolation."""
 
+NO_DELIVERY = 0
+"""The `delivery` policy's answer for a mercenary that goes to no lane: the hire pays its income,
+and the mercenary leaves the holding area when it would be sent."""
+
 _SYSTEMS = {
     "economy": ("income", "bounty", "mythium_rate"),
-    "building": ("can_build", "cost"),
+    "building": ("can_build", "cost", "sell_value"),
     "waves": ("units", "build_seconds", "next_wave"),
     "movement": ("route", "warps"),
     "combat": ("damage", "target"),
     "mercenaries": ("stock", "delivery"),
     "spells": ("offer",),
     "notices": (),
-    "bots": (),
+    "bots": ("target_value", "king_upgrade", "sends", "plan"),
     "gates": ("holds", "opens"),
 }
 
@@ -416,6 +420,65 @@ class bots: # noqa: N801
             raise ValueError(f"king_heal is a share of the king's life, 0 to 1, got {king_heal!r}")
         return Bot("basic", float(king_heal))
 
+    @staticmethod
+    def flexible(king_heal: float = 0.0) -> Bot:
+        """A bot that plays as [basic][proleak.modes.bots.basic] does until the mode instructs
+        it. It places and upgrades through the checks a player's own commands pass (locks, line
+        cooldowns, the `cost` and `can_build` policies, build areas), follows the `bots` policies
+        and [BotControl][proleak.modes.BotControl] areas, and in continuous play plans every
+        second with the gold it has.
+
+        Args:
+            king_heal: As for [basic][proleak.modes.bots.basic].
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("flex", title="Flex", subtitle="Bots that follow the mode.")
+            def setup(game):
+                game.lanes[1].human()
+                game.lanes[5].bot(modes.bots.flexible())
+        """
+        bots.basic(king_heal)
+        return Bot("flexible", float(king_heal))
+
+
+class BotControl:
+    """A flexible bot's instructions (`game.bot(slot)`), beside the `bots` policies.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("split", title="Split", subtitle="Half lane, half corridor.")
+        def setup(game):
+            game.lanes[1].human()
+            game.lanes[2].bot(modes.bots.flexible())
+
+        @modes.on("game.started")
+        def areas(ev):
+            ev.game.bot(2).areas = [(0, 0.5), (1, 0.5)]
+    """
+
+    def __init__(self, game, slot):
+        self._game = game
+        self._slot = slot
+
+    @property
+    def areas(self) -> list[tuple[int, float]]:
+        """The build areas it fills, as `(index, share)`: the index into its lane's
+        [build_areas][proleak.modes.Lane.build_areas] and the share of its value placed there.
+        Each place goes to the area furthest below its share. An empty list restores its own
+        squares."""
+        with mapped():
+            raw = self._game._raw.BotAreasOf(self._slot)
+        return [(int(a), float(s)) for a, s in raw]
+
+    @areas.setter
+    def areas(self, value):
+        pairs = [(int(a), float(s)) for a, s in value]
+        with mapped():
+            self._game._raw.BotAreas(self._slot, [a for a, _ in pairs], [s for _, s in pairs])
+
 
 class LobbyPlayer:
     """A player of the lobby, as a seat function sees them.
@@ -588,7 +651,7 @@ def _seat_runner(seat):
             if isinstance(who, LobbyPlayer):
                 lanes[str(lane)] = {"key": who._key}
             elif isinstance(who, Bot):
-                lanes[str(lane)] = {"bot": who.king_heal}
+                lanes[str(lane)] = {"bot": who.king_heal, "flexible": who.kind == "flexible"}
             else:
                 raise TypeError(f"lane {lane} holds a player or a bot, got {who!r}")
         return json.dumps({"lanes": lanes})
@@ -649,7 +712,7 @@ class Lane:
         if not isinstance(ai, Bot):
             raise TypeError("lane.open takes a bot such as modes.bots.basic()")
         with mapped():
-            self._raw.Open(ai.king_heal)
+            self._raw.Open(ai.king_heal, ai.kind == "flexible")
 
     def bot(self, ai: Bot) -> None:
         """A bot takes it, such as `bots.basic()`.
@@ -660,7 +723,7 @@ class Lane:
         if not isinstance(ai, Bot):
             raise TypeError("lane.bot takes a bot such as modes.bots.basic()")
         with mapped():
-            self._raw.Bot(ai.king_heal)
+            self._raw.Bot(ai.king_heal, ai.kind == "flexible")
 
     def idle(self) -> None:
         """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for its timer."""
@@ -708,16 +771,41 @@ class Lane:
                     game.lanes[slot].build_area(game.region("LCatch"), leash=4)
                     game.lanes[slot].leaks_at("LKing")
         """
-        if area is None:
+        self.build_areas(None if area is None else [Area(area, pull, leash)])
+
+    def build_areas(self, areas: list[Area] | None) -> None:
+        """The lane's player builds in each of `areas` instead of their lane, as
+        [build_area][proleak.modes.Lane.build_area] does for one. Each [Area][proleak.modes.Area]
+        keeps its own pull point and leash, and an area shared with other lanes is open to their
+        players too, at all times. Bots fill the first area. Pass None to give the player their lane
+        back. To keep the lane, list its own region as one of the areas.
+
+        Args:
+            areas: At least one [Area][proleak.modes.Area], or None.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("hold", title="Hold", subtitle="Lane and corridor.",
+                        map="legiontd2_2v2")
+            def setup(game):
+                lane = modes.Area(game.region("Lane1"))
+                corridor = modes.Area((17, 45.5, 28, 56.5), shared_with=(2,))
+                game.lanes[1].build_areas([lane, corridor])
+        """
+        if areas is None:
             with mapped():
                 self._raw.BuildInLane()
             return
-        corners = (area.left, area.bottom, area.right, area.top) if isinstance(area, Region) else tuple(area)
-        if len(corners) != 4:
-            raise ValueError("a build area is a Region or (left, bottom, right, top)")
-        point = None if pull is None else [float(v) for v in pull]
+        areas = list(areas)
+        if not areas:
+            raise ValueError("build_areas needs at least one area, or None for the lane")
+        if not all(isinstance(a, Area) for a in areas):
+            raise TypeError("build_areas takes modes.Area values")
         with mapped():
-            self._raw.BuildIn([float(v) for v in corners], point, None if leash is None else float(leash))
+            for i, a in enumerate(areas):
+                place = self._raw.BuildIn if i == 0 else self._raw.AlsoBuildIn
+                place(*a.raw())
 
     def leaks_at(self, region: str | None) -> None:
         """The lane's wave counts as leaked once a unit enters `region` instead of the end of the
@@ -853,6 +941,47 @@ class Player:
         """
         with mapped():
             self._raw.Lock(str(control), str(reason))
+
+    def cooldown(self, unit_type: str, ms: int, upgrade: bool = True) -> None:
+        """Starts a cooldown on the line of `unit_type`: its base type and every type it upgrades
+        into. While the cooldown runs, the server refuses placing any type of the line, and
+        upgrading into one unless `upgrade` is False. The player's build bar shows the seconds left
+        on the line's buttons. A new cooldown on a cooling line replaces the old one.
+
+        Args:
+            unit_type: Any fighter type of the line, such as `"bone_crusher_unit_id"`. Another
+                type raises `ValueError`.
+            ms: How long it lasts, in milliseconds of game time, at least 1.
+            upgrade: False lets upgrades through while it runs.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("fighter.placed")
+            def cool_down(ev):
+                tier = ev.game.unit(ev.unit).tier
+                ev.game.player(ev.player).cooldown(ev.type, 10000 * tier,
+                                                   upgrade=False)
+        """
+        if isinstance(ms, bool) or not isinstance(ms, int):
+            raise TypeError("a cooldown lasts a whole number of milliseconds")
+        with mapped():
+            self._raw.Cooldown(str(unit_type), ms, bool(upgrade))
+
+    def clear_cooldown(self, unit_type: str) -> None:
+        """Ends the cooldown of the line of `unit_type`, if one runs.
+
+        Args:
+            unit_type: Any fighter type of the line.
+        """
+        with mapped():
+            self._raw.ClearCooldown(str(unit_type))
+
+    @property
+    def cooldowns(self) -> dict[str, int]:
+        """Each cooling line, by its base type, and the milliseconds left."""
+        with mapped():
+            return {str(kv.Key): int(kv.Value) for kv in self._raw.Cooldowns}
 
     def unlock(self, control: str) -> None:
         """Lifts the mode's lock on a control. A control something else closed (a system switched
@@ -1093,6 +1222,57 @@ class Unit:
         return None if value is None else int(value)
 
     @property
+    def regen(self) -> tuple[float, float] | None:
+        """A king's healing a second from its King Regen upgrades: the share of its whole life,
+        then the share of its missing life. None for other units. Use it to heal other units at
+        the king's rate."""
+        with mapped():
+            value = self._raw.Regen
+        return None if value is None else (float(value[0]), float(value[1]))
+
+    @property
+    def home(self) -> tuple[float, float] | None:
+        """A placed fighter's spot: its tower's (x, z). None for other units."""
+        with mapped():
+            spot = self._raw.Home
+        return None if spot is None else (float(spot[0]), float(spot[1]))
+
+    @property
+    def tower(self) -> int | None:
+        """A placed fighter's tower id, the same for every fighter that tower makes. None for
+        other units."""
+        with mapped():
+            value = self._raw.Tower
+        return None if value is None else int(value)
+
+    @property
+    def zoned(self) -> bool:
+        """Whether [zones][proleak.modes.Combat.zones] bind it (True by default). Assign False to
+        let it fight wherever it stands, as an allied mercenary does."""
+        with mapped():
+            return bool(self._raw.Zoned)
+
+    @zoned.setter
+    def zoned(self, value: bool):
+        if not isinstance(value, bool):
+            raise TypeError(f"zoned is True or False, not {value!r}")
+        with mapped():
+            self._raw.Zoned = value
+
+    @property
+    def line(self) -> str:
+        """The base type of its line: the type it upgraded from, followed back to the first."""
+        with mapped():
+            return str(self._raw.Line)
+
+    @property
+    def tier(self) -> int:
+        """Its line's tier on the build bar, 1 to 6, or 0 for a unit outside the legions'
+        fighters. An upgrade keeps its base type's tier."""
+        with mapped():
+            return int(self._raw.Tier)
+
+    @property
     def is_fighter(self) -> bool:
         """True for a fighter of a player's lane: one a builder placed (in a fight, the unit
         fighting for it)."""
@@ -1153,7 +1333,8 @@ class Unit:
     def order_route(self, x: float, z: float, release: bool = False) -> None:
         """Walk to map point `(x, z)` the way the waves of its lane go: along the lane, out at its
         end and through the walk's openings, never through a wall as [order_move][proleak.modes.Unit.order_move]
-        can. A fighter takes its own lane's walk.
+        can. A fighter takes its own lane's walk. For a point above the unit, it walks the same
+        way back up toward the lane's spawn.
 
         Args:
             x: The map point's x.
@@ -1348,6 +1529,8 @@ def _adapt(game, name, fn):
         return lambda slot, type_, x, z: fn(player(slot), type_, x, z)
     if name in ("cost", "stock"):
         return lambda slot, type_, default: fn(player(slot), type_, default)
+    if name == "sell_value":
+        return lambda slot, u, default: fn(player(slot), unit(u), default)
     if name in ("units", "build_seconds", "next_wave"):
         return fn
     if name == "route":
@@ -1369,6 +1552,15 @@ def _adapt(game, name, fn):
         return lambda west, units: fn("west" if west else "east", [unit(u) for u in units])
     if name == "cheats_allowed":
         return lambda slot: fn(player(slot))
+    if name == "target_value":
+        return lambda slot, wave, default: fn(player(slot), wave, default)
+    if name in ("king_upgrade", "sends"):
+        return lambda slot, offers: fn(player(slot), list(offers))
+    if name == "plan":
+        def plan(slot, text):
+            edited = fn(player(slot), json.loads(text))
+            return None if edited is None else json.dumps(edited)
+        return plan
     raise AttributeError(name)
 
 
@@ -1463,6 +1655,43 @@ class Waves(System):
             self._game._raw.WaveInterval = value
 
 
+class Combat(System):
+    """Damage and target choice (`game.combat`). Its policies are those of a
+    [System][proleak.modes.System]: `damage`, `target`.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("held", title="Held", subtitle="Fighters hold their ground.")
+        def setup(game):
+            game.lanes[1].human()
+            game.combat.zones = True
+    """
+
+    __slots__ = ()
+
+    @property
+    def zones(self) -> bool:
+        """Area-bound fights. The map splits into zones: each lane, each 2v2 corridor from its
+        king up to its gate, each classic middle, each build area outside those, and the open rest
+        of the map. A fighter belongs to the zone of the spot it was placed on, and the waves'
+        units to the zone they stand in. Units fight only units of their own zone, so a wave that
+        has left a lane and a fighter placed there later ignore each other. When no enemy is left
+        in its zone, a fighter walks back to its spot. Kings, gates, units the mode controls and
+        units with [zoned][proleak.modes.Unit.zoned] False fight anywhere. Applies at once."""
+        with mapped():
+            return bool(self._game._raw.Zones)
+
+    def __setattr__(self, attr, value):
+        if attr != "zones":
+            super().__setattr__(attr, value)
+            return
+        if not isinstance(value, bool):
+            raise TypeError(f"zones is True or False, not {value!r}")
+        with mapped():
+            self._game._raw.Zones = value
+
+
 class Commands:
     """The chat commands of the mode's server (`game.commands`): the game's `-` commands.
 
@@ -1547,6 +1776,37 @@ class Commands:
             _runtime.bridge().ModeSwitchCommand(str(name), False)
 
 
+class Area:
+    """A build area for [Lane.build_areas][proleak.modes.Lane.build_areas].
+
+    Args:
+        rect: A [Region][proleak.modes.Region], or its corners `(left, bottom, right, top)`, on the
+            lane's squares (see [Lane.build_area][proleak.modes.Lane.build_area]).
+        pull: The map point `(x, z)` the area's fighters head for when pulled. None: the middle of
+            the area's top edge.
+        leash: How far outside the area, in map units, its fighters target units. None: anywhere.
+        shared_with: Other lanes whose players may also build in the area.
+    """
+
+    def __init__(self, rect: Region | tuple[float, float, float, float], pull: tuple[float, float] | None = None,
+                 leash: float | None = None, shared_with: tuple[int, ...] = ()):
+        corners = (rect.left, rect.bottom, rect.right, rect.top) if isinstance(rect, Region) else tuple(rect)
+        if len(corners) != 4:
+            raise ValueError("a build area is a Region or (left, bottom, right, top)")
+        self.rect: tuple[float, float, float, float] = tuple(float(v) for v in corners)
+        """Its corners `(left, bottom, right, top)`."""
+        self.pull: tuple[float, float] | None = None if pull is None else (float(pull[0]), float(pull[1]))
+        """The point its fighters head for when pulled, or None."""
+        self.leash: float | None = None if leash is None else float(leash)
+        """How far outside it its fighters target units, or None."""
+        self.shared_with: tuple[int, ...] = tuple(int(s) for s in shared_with)
+        """The other lanes whose players may build in it."""
+
+    def raw(self):
+        """The arguments of the server's `BuildIn` for this area."""
+        return ([*self.rect], None if self.pull is None else [*self.pull], self.leash, [*self.shared_with] if self.shared_with else None)
+
+
 class Region:
     """A named rectangle of the map, from [Game.region][proleak.modes.Game.region]."""
 
@@ -1611,14 +1871,25 @@ class Gate:
         with mapped():
             self._raw.Open()
 
-    def close(self) -> None:
-        """Closes it: the next units to reach it wait."""
+    def close(self, life: float | None = None) -> None:
+        """Closes it: the next units to reach it wait. Units already below it go on to their king.
+
+        Args:
+            life: None, or a life the wave above must break, as when setting
+                [life][proleak.modes.Gate.life].
+        """
         with mapped():
-            self._raw.Close()
+            if life is None:
+                self._raw.Close()
+            else:
+                self._raw.Close(float(life))
 
     @property
     def life(self) -> float | None:
-        """None, or the life of a closed gate the waiting wave must break: it opens when the life is gone."""
+        """None, or the life of a closed gate the waiting wave must break: it opens when the life
+        is gone. Setting it also sets [max_life][proleak.modes.Gate.max_life], until the mode sets
+        `max_life` itself. From then on, the life is capped at `max_life`. Raise the life of a
+        damaged gate to heal it."""
         with mapped():
             life = self._raw.Life
         return None if life is None else float(life)
@@ -1627,6 +1898,30 @@ class Gate:
     def life(self, value):
         with mapped():
             self._raw.Life = float(value)
+
+    @property
+    def max_life(self) -> float | None:
+        """The most life the gate has, or None before it has a life. Kept while the gate is open,
+        for the next life. Setting it caps the life, now and every time it is set later.
+
+        Raises:
+            RuntimeError: The gate has no life yet.
+            ValueError: The value is below 1.
+        """
+        with mapped():
+            value = self._raw.MaxLife
+        return None if value is None else float(value)
+
+    @max_life.setter
+    def max_life(self, value):
+        with mapped():
+            self._raw.MaxLife = float(value)
+
+    @property
+    def attackers(self) -> list[Unit]:
+        """The units attacking the gate now."""
+        with mapped():
+            return [Unit(raw) for raw in self._raw.Attackers]
 
 
 class Game:
@@ -1648,7 +1943,7 @@ class Game:
 
     @property
     def building(self) -> System:
-        """Building fighters. Policies: `can_build`, `cost`."""
+        """Building fighters. Policies: `can_build`, `cost`, `sell_value`."""
         return System(self, "building")
 
     @property
@@ -1664,9 +1959,9 @@ class Game:
         return System(self, "movement")
 
     @property
-    def combat(self) -> System:
-        """Damage and target choice. Policies: `damage`, `target`."""
-        return System(self, "combat")
+    def combat(self) -> Combat:
+        """Damage and target choice, and zones. Policies: `damage`, `target`."""
+        return Combat(self, "combat")
 
     @property
     def mercenaries(self) -> System:
@@ -1683,9 +1978,19 @@ class Game:
         """The messages and sounds that tell players what happens. It has no policies."""
         return System(self, "notices")
 
+    def bot(self, slot: int) -> BotControl:
+        """The instructions of the [flexible bot][proleak.modes.bots.flexible] in `slot`.
+
+        Args:
+            slot: The bot's lane.
+        """
+        return BotControl(self, slot)
+
     @property
     def bots(self) -> System:
-        """The bots on the lanes. It has no policies."""
+        """The bots on the lanes. Its policies instruct the
+        [flexible bots][proleak.modes.bots.flexible], each called at most once per think with the
+        bot's player first: `target_value`, `king_upgrade`, `sends`, `plan`."""
         return System(self, "bots")
 
     @property
@@ -1822,6 +2127,34 @@ class Game:
         with mapped():
             rect = self._raw.Region(str(name))
         return None if rect is None else Region(str(name), [float(v) for v in rect])
+
+    def zone_of(self, x: float, z: float) -> str:
+        """The [zone][proleak.modes.Combat.zones] at a map point: `"lane:1"`, `"corridor:west"`,
+        `"middle:1"` (the middle shared by lanes 1 and 2), `"area:1:0"` (lane 1's first build
+        area) or `"open"`.
+
+        Args:
+            x: Map x position.
+            z: Map z position.
+        """
+        with mapped():
+            return str(self._raw.ZoneOf(float(x), float(z)))
+
+    def enemies_in(self, zone: str, side: str) -> int:
+        """How many of the waves' units attacking the `"west"` or `"east"` side stand in a
+        [zone][proleak.modes.Combat.zones] now.
+
+        Args:
+            zone: A zone name, as [zone_of][proleak.modes.Game.zone_of] returns it.
+            side: `"west"` or `"east"`.
+
+        Raises:
+            ValueError: The map has no such zone, or the side is neither.
+        """
+        if side not in ("west", "east"):
+            raise ValueError(f"a side is 'west' or 'east', got {side!r}")
+        with mapped():
+            return int(self._raw.EnemiesIn(str(zone), side == "west"))
 
     def gate(self, side: str) -> Gate:
         """The `"west"` or `"east"` corridor gate.

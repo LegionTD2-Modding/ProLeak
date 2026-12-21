@@ -193,6 +193,15 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   font-size: 1.6vw; font-weight: bold; text-transform: uppercase; color: #fff; text-shadow: 0 0 6px #000;
   background: linear-gradient(#3a8fb7, #1d5a78); border: 2px solid #9fd7f0; border-radius: 4px; box-shadow: 0 0 12px rgba(0, 0, 0, 0.8); }
 .proleak-playback-continue-button:hover { background: linear-gradient(#4aa6d0, #24708f); }
+/* A cooling unit line on a build bar or upgrade button (hud.js): a dark overlay rising from the
+   bottom for the share left, and the whole seconds left in large white digits with a black outline.
+   Clicks go through to the button. */
+.proleak-cooldown { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: hidden; }
+.proleak-cooldown-sweep { position: absolute; left: 0; bottom: 0; width: 100%; background-color: rgba(0, 0, 0, 0.65); }
+.proleak-cooldown-seconds { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); text-align: center;
+  font-size: 1.6rem; line-height: 1.6rem; font-weight: bold; color: #fff;
+  text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000,
+  2px 0 0 #000, 0 0 3px #000; }
 /* The speed slider: a notch for each rate, the knob on one of them. */
 /* The Sandbox's buttons in place of the top bar's pause button (hud.js sets the row's top), at its
    size: each tile lights up while the mouse is on it, and Pause and Lock show toggled. */
