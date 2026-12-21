@@ -18,6 +18,13 @@ ProLeak also logs warnings until its settings are loaded. To investigate a probl
 developer mode (**Enabled** under **Developer mode** in `Mods > Advanced`). All log lines are
 recorded from then on.
 
+The game also writes its own logs: HTML logs in `Dev/Logs` and the local server's text logs in
+`Logs`. ProLeak adds a line that starts with `TAINTED GAME:` and identifies the ProLeak version
+and each running plugin with its version. The line appears in red at the top of each HTML log,
+including the log of each game, and again whenever the running plugins change. The local server's
+log receives it at the start of each local game. When you share these logs, for example in a
+bug report to the game's developers, they can see that ProLeak was running.
+
 ## At the game's start
 
 The game waits for ProLeak to load before logging in, showing a "Loading ProLeak" popup. Each

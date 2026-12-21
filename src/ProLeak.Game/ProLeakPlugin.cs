@@ -37,6 +37,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     /// <summary>The version this build was released as; <see cref="Version"/> is only BepInEx's plugin version.</summary>
     internal static readonly SemVer CoreVersion = BuildVersion.Of(typeof(ProLeakPlugin).Assembly);
 
+    // The note left in the game's own logs: this ProLeak and the plugins running now.
+    private string LogMarkLine() => GameLogMark.Line(CoreVersion.ToString(),
+        Runtime!.Plugins.Plugins.Where(p => Runtime.Plugins.IsRunning(p.Id) && p.Manifest != null).Select(p => (p.Id, p.Manifest!.Version.ToString())));
+
     private readonly Harmony _harmony = new(Guid);
     // The UI's own patches: they stay when ProLeak fails to start, so its card can still show.
     private readonly Harmony _uiHarmony = new(Guid + ".ui");
@@ -410,6 +414,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 StartupLogin.Install(_harmony, _phase, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
                 OldLogsSnooze.Install(_harmony, System.IO.Path.Combine(paths.Root, "data", "old-logs-asked.txt"),
                     m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m), m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+                if (GameLogMarks.Install(_harmony, LogMarkLine(), m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m)))
+                {
+                    Runtime.Plugins.StateChanged += _ => GameLogMarks.Update(LogMarkLine());
+                }
                 TickLoading();
                 try { Hooks.PurchaseHooks.Attach(Runtime); }
                 catch (Exception e)

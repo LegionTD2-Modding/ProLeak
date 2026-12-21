@@ -294,13 +294,21 @@ public sealed class ModeHost
             }
             catch (PythonException e)
             {
-                throw new InvalidOperationException(e.Message, e);
+                throw Failed(owner, e);
             }
             finally { _scope.Pop(); }
         }
     }
 
     internal int HandlerMs(string owner) => _handlerMs(owner);
+
+    // A failed mode call, its Python traceback kept within: a call cut for time says so.
+    private static InvalidOperationException Failed(string owner, PythonException e) =>
+        new(PythonHandler.Translate(owner, e) is PluginTimeoutException t ? t.Message : e.Message, e);
+
+    // The longest one call of a running mode may take before it is cut. The plugin's handler budget
+    // is the mode's budget for a whole tick, which ModeRuntime counts: a slow tick only warns.
+    private const int InGameMs = ModeRuntime.StopAtOnceMs;
 
     /// <summary>Replaces one policy of the running mode with a Python function (None: the official rule).</summary>
     public void SetPolicy(string name, PyObject? fn)
@@ -315,7 +323,7 @@ public sealed class ModeHost
         {
             using (Py.GIL())
             {
-                using var result = Call(owner, _handlerMs(owner), fn!, args);
+                using var result = Call(owner, InGameMs, fn!, args);
                 return result.IsNone() ? null : result.As<T>();
             }
         }
@@ -347,7 +355,7 @@ public sealed class ModeHost
     {
         using (Py.GIL())
         {
-            using var result = Call(owner, _handlerMs(owner), fn, args);
+            using var result = Call(owner, InGameMs, fn, args);
             if (result.IsNone()) { return null; }
             var list = new List<string>();
             var n = result.Length();
@@ -364,7 +372,7 @@ public sealed class ModeHost
     {
         using (Py.GIL())
         {
-            using var result = Call(owner, _handlerMs(owner), fn, args);
+            using var result = Call(owner, InGameMs, fn, args);
             if (result.IsNone()) { return null; }
             var points = new List<(float X, float Z)>();
             var n = result.Length();
@@ -443,7 +451,7 @@ public sealed class ModeHost
         var game = _running!.Game!;
         void Run()
         {
-            using (Py.GIL()) { Call(owner, _handlerMs(owner), fn).Dispose(); }
+            using (Py.GIL()) { Call(owner, InGameMs, fn).Dispose(); }
         }
         return repeat ? game.Every(ms, Run) : game.After(ms, Run);
     }
@@ -478,11 +486,11 @@ public sealed class ModeHost
                 _modes._scope.Push(_h.Owner);
                 try
                 {
-                    _modes._host.Runtime.InvokeMethod("handle_server_event", _h.Owner.ToPython(), _modes._handlerMs(_h.Owner).ToPython(), _h.Fn, ev.ToPython()).Dispose();
+                    _modes._host.Runtime.InvokeMethod("handle_server_event", _h.Owner.ToPython(), InGameMs.ToPython(), _h.Fn, ev.ToPython()).Dispose();
                 }
                 catch (PythonException e)
                 {
-                    throw new InvalidOperationException(e.Message, e);
+                    throw Failed(_h.Owner, e);
                 }
                 finally { _modes._scope.Pop(); }
             }

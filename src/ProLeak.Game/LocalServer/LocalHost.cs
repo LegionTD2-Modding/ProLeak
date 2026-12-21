@@ -440,6 +440,7 @@ internal sealed partial class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        GameLogMarks.MarkServerLog();
         if (lobby != null)
         {
             var seats = lobby.Members.Where(m => m.Steam != lobby.Me)

@@ -65,6 +65,7 @@ public static class Surface
     private const string Timeline = "aag.Natives.Lib.Collections.Timeline`1";
     private const string Actions = "aag.Natives.Lib.Collections.ActionTimeline";
     private const string StreamCamera = "Assets.Features.Dev.StreamCamera";
+    private const string DevLog = "aag.Natives.Api.DeveloperApi";
 
     private static SurfaceEntry E(string id, SurfaceKind kind, string assembly, string type, string member, params string[] features) =>
         new(id, kind, assembly, type, member, null, features);
@@ -303,6 +304,10 @@ public static class Surface
         M("assets.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "assets.music"),
         M("startup.login.try", Game, "Assets.Features.Lobby.Login", "TryLoginIfReady", Array.Empty<string>(), "startup.login"),
         M("startup.old-logs.hud-event", Game, "Assets.Api.HudApi", "TriggerHudEvent", new[] { "System.String", "System.String" }, "startup.old-logs"),
+        M("logs.mark.write", Natives, DevLog, "LogCanvas", new[] { "System.String" }, "logs.mark"),
+        M("logs.mark.new-file", Natives, DevLog, "StartNewLogfile", new[] { "System.String" }, "logs.mark"),
+        M("logs.mark.renamed", Natives, DevLog, "RenameHtmlLogPath", new[] { "System.String", "System.Boolean" }, "logs.mark"),
+        M("logs.mark.server", DarkRift, "DarkRift1.Interface", "LogWarning", new[] { "System.String" }, "logs.mark"),
         E("request-edits.emote-items", SurfaceKind.Field, Game, "Assets.Features.Hud.PingWheel", "emoteItems", "request-edits"),
         M("request-edits.emote-animation", Game, "Assets.Features.Hud.HudOptions", "GetEmoteAnimationType", new[] { "System.String" }, "request-edits"),
     };

@@ -341,20 +341,25 @@ for _ in range({handlers}):
     });
 
     [Fact]
-    public void AHandlerPastItsBudgetStopsTheMode()
+    public void OneHandlerCallPastThePluginsHandlerBudgetOnlyWarns() => WithHandlerBudget(100, () =>
     {
-        var a = Plugin("modeslow", @"
-import time
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
-def tick(ev):
-    time.sleep(1)
-b.ModeOn('game.tick', False, 0, tick)
-");
+        var a = Busy("modelong", 1, 150);
         var (o, m) = Play($"{a}:rev");
+        Ticks(m, 6100, 6300);
+        Assert.Null(o.Mode!.Fault);
+        Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.StartsWith($"the mode {a}:rev ran ")
+            && r.Message.Contains("past its 100 ms (its game.tick handler ran last)"));
+    });
+
+    [Fact]
+    public void AHandlerPastTheModesLimitForOneTickIsCutAndStopsTheMode()
+    {
+        var a = Busy("modeslow", 1, 5000);
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        var (o, m) = Play($"{a}:rev");
         Ticks(m, 6100, 6100);
-        Assert.True(clock.ElapsedMilliseconds < 900);
-        Assert.NotNull(o.Mode!.Fault);
+        Assert.Equal($"its game.tick handler failed: {a} ran past its time budget", o.Mode!.Fault);
+        Assert.InRange(clock.ElapsedMilliseconds, ModeRuntime.StopAtOnceMs - 50, 4000);
     }
 
     [Fact]
