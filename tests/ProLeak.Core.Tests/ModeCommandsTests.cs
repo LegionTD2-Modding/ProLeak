@@ -7,10 +7,10 @@ namespace ProLeak.Core.Tests;
 public class ModeCommandsTests
 {
     [Fact]
-    public void TheCheatsAreOffAndEveryCommandOnUntilTheModeSaysOtherwise()
+    public void TheCheatsWaitForDebugAndEveryCommandIsOnUntilTheModeSaysOtherwise()
     {
         var commands = new ModeCommands();
-        Assert.Equal(CheatRule.Off, commands.Rule);
+        Assert.Equal(CheatRule.Debug, commands.Rule);
         Assert.Null(commands.Allowed);
         Assert.All(ModeCommands.Names, name => Assert.True(commands.IsOn(name)));
     }

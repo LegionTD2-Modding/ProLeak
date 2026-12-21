@@ -76,6 +76,10 @@ public sealed class ModeEntry
     public IReadOnlyList<string> Assets { get; set; } = Array.Empty<string>();
     /// <summary>Whether its games are recorded when Record games is on; ProLeak's own copy of the game is.</summary>
     public bool Record { get; set; }
+    /// <summary>The options its settings window shows before the game; none opens no window.</summary>
+    public ProLeak.Core.Modes.ModeOptions Options { get; set; } = ProLeak.Core.Modes.ModeOptions.None;
+    /// <summary>Picks the map from the options' values (their JSON in, a map name out); null when <see cref="Map"/> is fixed.</summary>
+    public PyObject? MapFn { get; set; }
 }
 
 /// <summary>A server-scope handler a plugin subscribed, used while its mode runs.</summary>

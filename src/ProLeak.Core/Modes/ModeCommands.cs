@@ -42,8 +42,8 @@ public sealed class ModeCommands
 
     private readonly HashSet<string> _off = new(StringComparer.Ordinal);
 
-    /// <summary>When the cheats work; off unless the mode says otherwise.</summary>
-    public CheatRule Rule { get; set; } = CheatRule.Off;
+    /// <summary>When the cheats work: once <c>-debug</c> is typed, unless the mode says otherwise.</summary>
+    public CheatRule Rule { get; set; } = CheatRule.Debug;
 
     /// <summary>(slot): whether the player may use the cheats and <c>-debug</c>; unset or null, every player may.</summary>
     public Func<int, bool?>? Allowed;

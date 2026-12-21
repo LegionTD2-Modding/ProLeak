@@ -910,6 +910,7 @@
        extends [mscorlib]System.Object
 {
   .field public static initonly class [UnityEngine.CoreModule]UnityEngine.GameObject Texts
+  .field public static initonly class [UnityEngine.CoreModule]UnityEngine.GameObject Planes
   .field public static class [UnityEngine.CoreModule]UnityEngine.GameObject Doodads
 } // end of class Assets.Features.Gameplay.SceneManagement
 .class public abstract auto ansi sealed Assets.Features.Gameplay.UnitLifebars

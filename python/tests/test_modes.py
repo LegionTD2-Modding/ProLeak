@@ -277,9 +277,9 @@ def test_the_modes_lists_the_default_game_first(bridge):
 
 def test_the_cheats_rule_is_read_and_set(bridge):
     commands = modes.Game(bridge.server_game).commands
-    assert commands.cheats == "off"
-    commands.cheats = "debug"
     assert commands.cheats == "debug"
+    commands.cheats = "off"
+    assert commands.cheats == "off"
     with pytest.raises(ValueError):
         commands.cheats = "always"
 
@@ -579,3 +579,17 @@ def test_a_mode_without_seat_registers_none(bridge):
         pass
 
     assert bridge.mode_seats["plain"] is None
+
+
+def test_a_mode_sets_the_wave_interval_for_continuous_play(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.waves.interval is None
+    game.waves.interval = 30000
+    assert game.waves.interval == 30000
+    assert bridge.server_game.WaveInterval == 30000
+    game.waves.interval = None
+    assert game.waves.interval is None
+    with pytest.raises(ValueError):
+        game.waves.interval = 0
+    with pytest.raises(TypeError):
+        game.waves.interval = "30s"

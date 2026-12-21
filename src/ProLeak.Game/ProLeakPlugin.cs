@@ -306,6 +306,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             if (runtime.Ui.Send(LogHub.CoreSource, json) is { } refused) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "HUD message refused: " + refused); }
         };
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Error, "watching: " + problem);
+        LocalServer.BuildGrids.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Error, "build grids: " + problem);
         Ui.WatchHud.DevMode = () => runtime.Config.Dev;
         Ui.WatchHud.FighterSpells = services.Data.FighterSpells;
         Ui.SpectatorOverview.Tuned += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "cameras: " + line);

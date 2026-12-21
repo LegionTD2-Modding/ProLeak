@@ -191,10 +191,26 @@
     window.showFullScreenPopup(React.createElement(Setup, { setup: c.setup, mode: c.id, key: JSON.stringify(c.setup) }), false);
   }
 
+  // A mode with options opens its options window, and Play there starts the mode with the values.
+  var Options = null;
+  function optionsWindow(c) {
+    if (typeof window.showFullScreenPopup !== 'function') { return; }
+    if (!Options) {
+      var close = function () { engine.trigger('hideFullScreenPopup'); };
+      Options = ProLeakCards.optionsClass(React, function () {
+        return { EmphasizedMenuButton: window.EmphasizedMenuButton, StandardMenuButton: window.StandardMenuButton };
+      }, function (values, mode) {
+        close();
+        send({ op: 'modes.play', id: 'core/modes', mode: mode, options: values });
+      }, close);
+    }
+    window.showFullScreenPopup(React.createElement(Options, { title: c.title, rows: c.options, mode: c.id, key: c.id + JSON.stringify(c.options) }), false);
+  }
+
   function cardItems() {
     if (!window.ProLeakCards) { return []; }
     return ProLeakCards.items(P.modeCards, function (c) {
-      if (c.setup) { setupWindow(c); } else { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }
+      if (c.setup) { setupWindow(c); } else if (c.options) { optionsWindow(c); } else { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }
     }, function (c) {
       if (typeof window.showFullScreenPopup === 'function') { window.showFullScreenPopup(ProLeakCards.infoPopup(React, c), true); }
     }, function (c) {

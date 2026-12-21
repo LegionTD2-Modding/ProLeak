@@ -68,5 +68,8 @@ public static class ServerEvents
         yield return Post("unit.order_done", "A unit finished the mode's last order: a move reached its point, or an attack's target is gone.",
             Int("unit", "Unit id.", "unit"), Text("order", "\"move\" or \"attack\"."));
         yield return Post("lane.cleared", "A lane's fighters killed the last of its wave without a leak: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
+        yield return Post("wave.spawned", "The last unit of a lane's wave has spawned: once a wave and lane.", Int("lane", "Lane slot."), Int("wave", "Wave number."),
+            Json("units", "The wave's unit ids on the lane, in spawn order."));
+        yield return Post("lane.reset", "A lane's fighters stand at their towers again after a wave ended.", Int("lane", "Lane slot."));
     }
 }

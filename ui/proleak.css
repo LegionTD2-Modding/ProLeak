@@ -666,6 +666,10 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   transform: translateY(-50%); line-height: 0; }
 .proleak-setup-buttons { display: flex; justify-content: center; margin-top: 20px; }
 .proleak-setup-buttons .button { margin: 0 12px; }
+.proleak-setup-subtitle { font-size: 1.5vh; color: #999; }
+.proleak-setup-row.disabled { opacity: 0.4; }
+.proleak-setup-number { width: 120px; padding: 6px 10px; font-size: 2vh; color: white; background: rgba(64, 64, 64, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.3); }
 /* The Ready button centred under a text wider than it (a plugin's ui.ready_button text). */
 #ReadyButton { text-align: center; }
 #ReadyButton .button { margin-left: auto; margin-right: auto; }

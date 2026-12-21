@@ -1204,7 +1204,9 @@ def _dispatch(owner, msg):
     elif op == "modes.play" and owner == "core":
         from . import _mods
         setup = msg.get("setup")
-        _runtime.run_reported(owner, "mode card", _mods._play_card, str(msg.get("mode", "")), setup if isinstance(setup, dict) else None)
+        options = msg.get("options")
+        _runtime.run_reported(owner, "mode card", _mods._play_card, str(msg.get("mode", "")), setup if isinstance(setup, dict) else None,
+                              options if isinstance(options, dict) else None)
     elif op == "lobby.party.act" and owner == "core":
         from . import _mods
         _runtime.run_reported(owner, "party bar", _mods._party_act, str(msg.get("action", "")), str(msg.get("steam") or ""))

@@ -300,3 +300,76 @@ test('the window\'s Play and Back are the game\'s own buttons when it has them',
   t.byText('Play').props.behavior();
   assert.strictEqual(t.played.length, 1);
 });
+
+// A mode's options window as the game draws it.
+function optionsWindow(rows) {
+  const played = [];
+  let closed = 0;
+  const Options = Cards.optionsClass(React, () => ({}), (values, mode) => played.push([values, mode]), () => { closed += 1; });
+  const w = Object.assign({ props: { title: 'Swarm', rows, mode: 'p.x:swarm' }, setState(c) { Object.assign(this.state, c); } }, Options);
+  w.state = w.getInitialState();
+  const nodes = () => (function all(n) {
+    if (!n || typeof n !== 'object') { return []; }
+    return [n].concat(...[].concat(n.children || []).map(all));
+  }(w.render()));
+  const byText = (text) => nodes().find((n) => n.children && n.children[0] === text || n.props && n.props.displayName === text);
+  const rowOf = (label) => nodes().find((n) => n.props && /(^| )proleak-setup-row( |$)/.test(n.props.className || '')
+    && n.children[0].children[0] === label);
+  return { w, played, nodes, byText, rowOf, closed: () => closed };
+}
+
+const ROWS = [
+  { key: 'game', type: 'choice', label: 'Game', subtitle: '', help: 'Who plays.', min: null, max: null, choices: ['survival', 'versus'],
+    active_if: {}, value: 'versus' },
+  { key: 'wave_seconds', type: 'int', label: 'Wave every', subtitle: 'In seconds', help: '', min: 5, max: 300, choices: [],
+    active_if: {}, value: 30 },
+  { key: 'share', type: 'float', label: 'Share', subtitle: '', help: '', min: 0, max: 1, choices: [], active_if: { game: 'versus' }, value: 0.2 },
+  { key: 'fast', type: 'bool', label: 'Fast', subtitle: '', help: '', min: null, max: null, choices: [], active_if: {}, value: false },
+];
+
+test('a mode\'s options window shows each declared row with its value', () => {
+  const t = optionsWindow(ROWS);
+  assert.ok(t.byText('Swarm'));
+  assert.deepStrictEqual(['Game', 'Wave every', 'Share', 'Fast'].map((l) => !!t.rowOf(l)), [true, true, true, true]);
+  assert.ok(t.byText('survival') && t.byText('versus'));
+  assert.ok(/picked/.test(t.byText('versus').props.className));
+  assert.ok(t.byText('In seconds'));
+  assert.strictEqual(controls(t, 'proleak-setup-number')[0].props.value, '30');
+  // A row with help has the game's "?"; one without has none.
+  assert.ok(/proleak-help/.test(t.rowOf('Game').children[0].children[1].props.className));
+  assert.strictEqual(t.rowOf('Fast').children[0].children.filter((c) => c && c.props && /proleak-help/.test(c.props.className || '')).length, 0);
+});
+
+test('a row whose active_if fails is greyed and its controls change nothing', () => {
+  const t = optionsWindow(ROWS);
+  assert.ok(!/disabled/.test(t.rowOf('Share').props.className));
+  t.byText('survival').props.onMouseDown();
+  assert.strictEqual(t.w.state.values.game, 'survival');
+  assert.ok(/disabled/.test(t.rowOf('Share').props.className));
+  const share = controls(t, 'proleak-setup-number')[1];
+  share.props.onChange({ target: { value: '0.9' } });
+  assert.strictEqual(t.w.state.values.share, 0.2);
+});
+
+test('Play sends the values, numbers as numbers within their range', () => {
+  const t = optionsWindow(ROWS);
+  controls(t, 'toggle-button')[0].props.onMouseDown();
+  controls(t, 'proleak-setup-number')[0].props.onChange({ target: { value: '900' } });
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(t.played, [[{ game: 'versus', wave_seconds: 300, share: 0.2, fast: true }, 'p.x:swarm']]);
+  const u = optionsWindow(ROWS);
+  controls(u, 'proleak-setup-number')[0].props.onChange({ target: { value: 'abc' } });
+  u.byText('Play').props.onMouseDown();
+  assert.strictEqual(u.played[0][0].wave_seconds, 30);
+  u.byText('Back').props.onMouseDown();
+  assert.strictEqual(u.closed(), 1);
+});
+
+test('a choice of more than four values is a dropdown', () => {
+  const rows = [{ key: 'c', type: 'choice', label: 'C', subtitle: '', help: '', min: null, max: null, choices: ['a', 'b', 'c', 'd', 'e'],
+    active_if: {}, value: 'a' }];
+  const t = optionsWindow(rows);
+  controls(t, 'dropdown-button')[0].props.onMouseDown();
+  controls(t, 'dropdown-item').find((n) => n.children.indexOf('e') >= 0).props.onMouseDown();
+  assert.strictEqual(t.w.state.values.c, 'e');
+});

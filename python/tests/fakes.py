@@ -139,16 +139,17 @@ class FakeServerUnit:
         self.orders = []
         self.AiChoice = None
         self.Speed = 3.0
+        self.SpawnIndex = 4 if owner == 11 else None
 
-    def OrderMove(self, x, z): self.orders.append(("move", x, z))
-    def OrderRoute(self, x, z): self.orders.append(("route", x, z))
+    def OrderMove(self, x, z, release=False): self.orders.append(("move", x, z) + (("release",) if release else ()))
+    def OrderRoute(self, x, z, release=False): self.orders.append(("route", x, z) + (("release",) if release else ()))
     def Sprint(self, on): self.orders.append(("sprint", on))
     def Steer(self, x, z, vx, vz):
         if not self.Controlled:
             return "the mode does not control the unit"
         self.orders.append(("steer", x, z, vx, vz))
         return None
-    def OrderAttack(self, target): self.orders.append(("attack", target.Id))
+    def OrderAttack(self, target, release=False): self.orders.append(("attack", target.Id) + (("release",) if release else ()))
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
     def Face(self, x, z): self.orders.append(("face", x, z))
@@ -257,6 +258,11 @@ class FakeServerGame:
         return self.units.setdefault(50 if west else 51, FakeServerUnit(50 if west else 51, "earthking_unit_id", 9 if west else 10, 0))
     def Random(self, n): return n - 1
     def StartWave(self): self.started_waves = getattr(self, "started_waves", 0) + 1
+    def ClearWave(self, lane):
+        if lane not in (1, 2):
+            raise ArgumentException(f"no one holds lane {lane}")
+        self.cleared_waves = getattr(self, "cleared_waves", []) + [lane]
+    ManualWaves = False
     def End(self, won): self.ended = won
     def Pause(self): self.paused = True
     @property
@@ -266,6 +272,13 @@ class FakeServerGame:
         if value is not None and not 0 < value <= 8:
             raise ArgumentOutOfRangeException("a rate is above 0 and at most 8")
         self.speed = value
+    @property
+    def WaveInterval(self): return getattr(self, "wave_interval", None)
+    @WaveInterval.setter
+    def WaveInterval(self, value):
+        if value is not None and value <= 0:
+            raise ArgumentOutOfRangeException("the wave interval must be above 0")
+        self.wave_interval = value
     def RandomFloat(self): return 0.25
     def Spawn(self, type_, owner, x, z):
         u = FakeServerUnit(99, type_, owner, 0)
@@ -322,6 +335,9 @@ class FakeBridge:
         self.actions = []
         self.modes, self.mode_handlers, self.mode_plays, self.mode_answer = [], [], [], None
         self.mode_seats = {}
+        self.mode_options = {}
+        self.mode_maps = {}
+        self.mode_options_values = {}
         self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "ProLeak Local", "map": "", "players": 0}]
         self.systems, self.policies, self.timers, self.cancelled = {}, {}, [], []
         self.mode_refused = False
@@ -543,17 +559,21 @@ class FakeBridge:
     def AssetLighting(self, look): self._asset("lighting", json.loads(look))
     def AssetLightingReset(self): self._asset("reset_lighting")
     def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]", record=False,
-                     seat=None):
+                     seat=None, options="[]", map_fn=None):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         self.mode_seats[name] = seat
+        self.mode_options[name] = options
+        self.mode_maps[name] = map_fn
         self.mode_assets = json.loads(assets)
         self.mode_record = record
         return "p.test:" + name
+    def ModeOptionsJson(self):
+        return json.dumps(self.mode_options_values)
     def ModeOn(self, event, pre, priority, fn):
         self.mode_handlers.append((event, pre, priority, fn))
         return len(self.mode_handlers)
-    def ModePlay(self, name):
-        self.mode_plays.append(name)
+    def ModePlay(self, name, options=None):
+        self.mode_plays.append(name if options is None else (name, json.loads(options)))
         return self.mode_answer
     def ModesJson(self): return json.dumps(self.modes_json)
     def ModeSetSystem(self, name, on):
@@ -563,7 +583,7 @@ class FakeBridge:
         self.systems[name] = on
     def ModeSystem(self, name): return self.systems.get(name, True)
     def ModeSetPolicy(self, name, fn): self.policies[name] = fn
-    def ModeCheatRule(self): return getattr(self, "cheat_rule", "off")
+    def ModeCheatRule(self): return getattr(self, "cheat_rule", "debug")
     def ModeSetCheatRule(self, rule):
         if rule not in ("off", "debug", "on"):
             raise ArgumentException(f"cheats are 'off', 'debug' or 'on', got '{rule}'")

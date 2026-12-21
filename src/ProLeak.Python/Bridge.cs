@@ -53,6 +53,8 @@ public sealed class CoreServices
     public Func<string, string?> PluginDir { get; set; } = _ => null;
     /// <summary>The picture a plugin's plugin.yml gives its modes' cards (<c>card</c>), or null.</summary>
     public Func<string, string?> PluginCard { get; set; } = _ => null;
+    /// <summary>Where a plugin's mode keeps its options' values (plugin id, mode name); null keeps none.</summary>
+    public Func<string, string, string?> ModeOptionsPath { get; set; } = (_, _) => null;
     /// <summary>Whether a plugin is loading (its module and <c>on_load</c> run); none is, unless told.</summary>
     public Func<string, bool> IsLoading { get; set; } = _ => false;
     public Func<IReadOnlyList<IDictionary<string, object?>>> PluginList { get; set; } =
@@ -101,6 +103,7 @@ public sealed partial class Bridge
         _s = services;
         _host = host;
         GameModes = new Modes.ModeHost(host, services.Gate, services.Log, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
+        GameModes.SavedOptions = SavedOptions;
         _s.Game.NameplateGone += OnNameplateGone;
         _s.Game.GroundMarkGone += OnGroundMarkGone;
         _s.Game.PovGone += OnPovGone;
@@ -824,10 +827,12 @@ public sealed partial class Bridge
     /// it that opens the info popup's text.
     /// </summary>
     public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
-        string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false, PyObject? seat = null)
+        string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false, PyObject? seat = null,
+        string options = "[]", PyObject? mapFn = null)
     {
         var owner = Plugin("modes.mode");
         Require();
+        var declared = ProLeak.Core.Modes.ModeOptions.Parse(options);
         var used = Registrable(assets, "modes.mode");
         var card = new Modes.ModeCard(title, subtitle, "", tooltip ?? "", double.IsNaN(hue) ? null : hue, info ?? "", infoPopup ?? "");
         if (card.Problem() is { } problem) { throw new ArgumentException(problem); }
@@ -839,6 +844,8 @@ public sealed partial class Bridge
             setup == null || setup.IsNone() ? null : setup, seat == null || seat.IsNone() ? null : seat);
         entry.Assets = used;
         entry.Record = record;
+        entry.Options = declared;
+        entry.MapFn = mapFn == null || mapFn.IsNone() ? null : mapFn;
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
             GameModes.Released(owner);
@@ -883,7 +890,22 @@ public sealed partial class Bridge
         ["subtitle"] = m.Card.Subtitle, ["image"] = m.Card.Image, ["tooltip"] = m.Card.Tooltip, ["hue"] = m.Card.Hue,
         ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
         ["card"] = CardJson(GameModes.Card(m)),
+        ["options"] = m.Options.Options.Count == 0 ? null : m.Options.Rows(SavedOptions(m)),
     })).ToList());
+
+    // A mode's options' values as saved for its next game, defaults where none; a value that no
+    // longer fits its option is logged and dropped.
+    private IReadOnlyDictionary<string, object?> SavedOptions(Modes.ModeEntry entry)
+    {
+        if (entry.Options.Options.Count == 0) { return new Dictionary<string, object?>(); }
+        if (_s.ModeOptionsPath(entry.Owner, entry.Name) is not { } path) { return entry.Options.Resolve(new Dictionary<string, object?>()).Values; }
+        var (values, warnings) = entry.Options.Load(path);
+        foreach (var w in warnings) { _s.Log.Log(entry.Owner, ProLeak.Core.Logging.LogLevel.Warning, $"mode {entry.Name} options: {w}"); }
+        return values;
+    }
+
+    /// <summary>The values of the running mode's options, as JSON.</summary>
+    public string ModeOptionsJson() => Json.Write(GameModes.RunningOptions);
 
     private static Dictionary<string, object?> CardJson(ProLeak.Core.Lobby.CardState card) => new()
     {
@@ -915,7 +937,7 @@ public sealed partial class Bridge
     /// Starts a local game with a mode: the Mods menu plays any, a plugin its own by name. The
     /// default game plays as <see cref="PlayLocally"/> does. Null, or why not.
     /// </summary>
-    public string? ModePlay(string name)
+    public string? ModePlay(string name, string? optionsJson = null)
     {
         var caller = _host.Caller.Current ?? throw new ArgumentException("modes.play: only a plugin's own code or the Mods menu can call it");
         Require();
@@ -928,22 +950,48 @@ public sealed partial class Bridge
         // The lobby must be able to play it: its card says why not, and a setup that fails says why.
         if (entry.Seat == null && GameModes.SeatsProblem(entry) is { } unprepared) { return unprepared; }
         if (GameModes.Card(entry) is { Enabled: false } card) { return card.Reason; }
+        // The options chosen in the mode's window are checked and kept for its next game; a start
+        // from code plays the values kept.
+        var values = SavedOptions(entry);
+        if (optionsJson != null && entry.Options.Options.Count > 0)
+        {
+            if (JsonTree.Parse(optionsJson) is not IReadOnlyDictionary<string, object?> chosen) { return "the mode's options are a table"; }
+            var (resolved, problems) = entry.Options.Resolve(chosen);
+            if (problems.Count > 0) { return $"the mode's options: {string.Join("; ", problems)}"; }
+            values = resolved;
+            if (_s.ModeOptionsPath(entry.Owner, entry.Name) is { } path) { entry.Options.Save(path, values); }
+        }
         // A mode with a seat function places the lobby now, with this game's own draw.
         Modes.ModeHost.SeatPlan? seated = null;
         if (entry.Seat != null)
         {
             var view = GameModes.LobbyView();
-            seated = GameModes.Seating(entry, view, ProLeak.Server.MatchSeed.Of(entry.Id, view.Members.Select(m => m.Name), DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            seated = GameModes.Seating(entry, view, ProLeak.Server.MatchSeed.Of(entry.Id, view.Members.Select(m => m.Name), DateTimeOffset.UtcNow.ToUnixTimeSeconds()), values);
             if (seated.Lanes == null) { return seated.Refusal ?? Modes.ModeHost.SeatBroken; }
         }
         var s = _s.Config.LocalSettings;
         // A mode that names no map plays local_map, or the one its lanes call for. Its setup seats
         // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
-        var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, null, s.Sandbox,
+        // A mode plays a normal game: local_sandbox is the plain local game's too, and the mode's
+        // own cheat rule decides debug mode.
+        var map = entry.Map.Length > 0 ? entry.Map : s.Map;
+        if (entry.MapFn != null)
+        {
+            try
+            {
+                using (Py.GIL())
+                {
+                    using var picked = entry.MapFn.Invoke(new PyString(Json.Write(values)));
+                    map = picked.ToString() ?? map;
+                }
+            }
+            catch (PythonException e) { return $"the mode {entry.Id} could not pick its map: {e.Message}"; }
+        }
+        var settings = new LocalSettings(s.GameElo, map, s.AutoPick, s.AutoPickSeconds, null, sandbox: false,
             maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
         // The mode's assets load while its server starts.
         _s.Game.AssetPrecache(entry.Assets, screen: false);
-        return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o, seated));
+        return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o, seated, values));
     }
 
     public void ModeSetSystem(string name, bool on) => GameModes.SetSystem(name, on);

@@ -217,7 +217,9 @@ var ProLeakCards = (function () {
   // The setup window's class. `game()` gives the game's EmphasizedMenuButton and
   // StandardMenuButton (none: plain buttons in their look); play(choice, mode) starts the game
   // and close() closes the window. Its props: the card's setup and mode.
-  function setupClass(React, game, play, close) {
+  // The controls the setup and options windows draw as the game's options do. `game()` gives the
+  // game's EmphasizedMenuButton and StandardMenuButton (none: plain buttons in their look).
+  function widgets(React, game) {
     var h = React.createElement;
     // The Mods pages' tooltip placement, when loaded: a tooltip the screen's top would cut opens below.
     var placeTip = typeof ProLeakRender !== 'undefined' && ProLeakRender.placeTip ? ProLeakRender.placeTip : null;
@@ -234,16 +236,46 @@ var ProLeakCards = (function () {
       return h('div', { className: 'button big' + (kind === 'EmphasizedMenuButton' ? ' em' : ''), onMouseDown: act }, label);
     }
 
-    // A row as the game's options lay one out: the label with the game's "?" beside it, its text
-    // the tooltip, and the controls.
-    function row(label, help, controls) {
-      return h('div', { className: 'proleak-setup-row' },
-        h('div', { className: 'proleak-setup-label' }, label,
-          h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
-            h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
-            h('span', { className: 'tooltiptext' }, help))),
+    // A row as the game's options lay one out: the label with the game's "?" beside it when there
+    // is help, its text the tooltip, a subtitle under the label, and the controls.
+    function row(label, help, controls, subtitle, disabled) {
+      var parts = [label];
+      if (help) {
+        parts.push(h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
+          h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
+          h('span', { className: 'tooltiptext' }, help)));
+      }
+      if (subtitle) { parts.push(h('div', { className: 'proleak-setup-subtitle' }, subtitle)); }
+      return h('div', { className: 'proleak-setup-row' + (disabled ? ' disabled' : '') },
+        h('div', { className: 'proleak-setup-label' }, parts),
         h('div', { className: 'proleak-setup-controls' }, controls));
     }
+
+    // The game's dropdown: its button shows `label`, its panel `items` ([key, text, on]), and
+    // pick(key) answers a click; `open` is whether its panel shows, and setOpen(bool) shows it. A
+    // dropdown that ticks keeps its panel open.
+    function dropdown(open, setOpen, label, items, pick, ticks) {
+      return h('div', { className: 'proleak-setup-dropdown' },
+        h('div', { className: 'hide-popup-backer fixed' + (open ? '' : ' hidden'), onMouseDown: function () { setOpen(false); } }),
+        h('div', { className: 'dropdown-button button', onMouseDown: function () { setOpen(true); } },
+          h('span', null, label),
+          h('span', { className: 'proleak-dropdown-arrow' }, h('img', { src: 'hud/img/small-icons/sort-triangle.png' }))),
+        h('div', { className: 'dropdown-panel' + (open ? '' : ' hidden') }, items.map(function (item) {
+          return h('div', { key: String(item[0]), className: 'dropdown-item' + (item[2] ? ' selected' : ''),
+            onMouseDown: function () { pick(item[0]); } },
+            ticks ? h('span', { className: 'proleak-tick' }, item[2] ? '\u2713' : '') : null, item[1]);
+        })));
+    }
+
+    return { toggle: toggle, button: button, row: row, dropdown: dropdown };
+  }
+
+  function setupClass(React, game, play, close) {
+    var h = React.createElement;
+    var ui = widgets(React, game);
+    var toggle = ui.toggle;
+    var button = ui.button;
+    function row(label, help, controls) { return ui.row(label, help, controls); }
 
     return React.createClass({
       getInitialState: function () {
@@ -263,20 +295,8 @@ var ProLeakCards = (function () {
         var set = function (change) { return function () { self.setState(change); }; };
         var flip = function (key) { return function () { var change = {}; change[key] = !self.state[key]; self.setState(change); }; };
 
-        // The game's dropdown: its button shows `label`, its panel `items` ([key, text, on]), and
-        // pick(key) answers a click. A dropdown that ticks keeps its panel open.
         function dropdown(name, label, items, pick, ticks) {
-          var open = s.open === name;
-          return h('div', { className: 'proleak-setup-dropdown' },
-            h('div', { className: 'hide-popup-backer fixed' + (open ? '' : ' hidden'), onMouseDown: set({ open: null }) }),
-            h('div', { className: 'dropdown-button button', onMouseDown: set({ open: name }) },
-              h('span', null, label),
-              h('span', { className: 'proleak-dropdown-arrow' }, h('img', { src: 'hud/img/small-icons/sort-triangle.png' }))),
-            h('div', { className: 'dropdown-panel' + (open ? '' : ' hidden') }, items.map(function (item) {
-              return h('div', { key: String(item[0]), className: 'dropdown-item' + (item[2] ? ' selected' : ''),
-                onMouseDown: function () { pick(item[0]); } },
-                ticks ? h('span', { className: 'proleak-tick' }, item[2] ? '\u2713' : '') : null, item[1]);
-            })));
+          return ui.dropdown(s.open === name, function (on) { self.setState({ open: on ? name : null }); }, label, items, pick, ticks);
         }
 
         var rows = [
@@ -314,8 +334,94 @@ var ProLeakCards = (function () {
     });
   }
 
+  // Whether a row's active_if holds for `values`: every named option has the value it names.
+  function active(row, values) {
+    var when = row.active_if || {};
+    return Object.keys(when).every(function (k) { return String(values[k]) === String(when[k]); });
+  }
+
+  // A number box's text as the option's value: a number within its range, or the value kept.
+  function numberOf(row, text, kept) {
+    var n = row.type === 'int' ? parseInt(text, 10) : parseFloat(text);
+    if (isNaN(n)) { return kept; }
+    if (row.min !== null && row.min !== undefined && n < row.min) { n = row.min; }
+    if (row.max !== null && row.max !== undefined && n > row.max) { n = row.max; }
+    return n;
+  }
+
+  // A mode's options window, the setup window's look. Its props: the mode's title, its rows (each
+  // option's declaration and value) and its id; play(values, mode) starts the game and close()
+  // closes the window.
+  function optionsClass(React, game, play, close) {
+    var h = React.createElement;
+    var ui = widgets(React, game);
+    var Most = 4;
+
+    return React.createClass({
+      getInitialState: function () {
+        var values = {};
+        var texts = {};
+        (this.props.rows || []).forEach(function (r) {
+          values[r.key] = r.type === 'int' || r.type === 'float' ? Number(r.value) : r.type === 'bool' ? !!r.value : r.value;
+          texts[r.key] = String(values[r.key]);
+        });
+        return { values: values, texts: texts, open: null };
+      },
+      render: function () {
+        var self = this;
+        var s = this.state;
+        function set(key, value) {
+          var values = {};
+          Object.keys(s.values).forEach(function (k) { values[k] = s.values[k]; });
+          values[key] = value;
+          self.setState({ values: values });
+        }
+        function setText(key, text) {
+          var texts = {};
+          Object.keys(s.texts).forEach(function (k) { texts[k] = s.texts[k]; });
+          texts[key] = text;
+          self.setState({ texts: texts });
+        }
+        var rows = (this.props.rows || []).map(function (r) {
+          var on = active(r, s.values);
+          var v = s.values[r.key];
+          var controls;
+          if (r.type === 'bool') {
+            controls = ui.toggle(v, function () { if (on) { set(r.key, !v); } });
+          } else if (r.type === 'choice' && r.choices.length <= Most) {
+            controls = r.choices.map(function (c) {
+              return h('div', { key: c, className: 'button proleak-setup-pick' + (v === c ? ' picked' : ''),
+                onMouseDown: function () { if (on) { set(r.key, c); } } }, c);
+            });
+          } else if (r.type === 'choice') {
+            controls = ui.dropdown(s.open === r.key, function (open) { self.setState({ open: open && on ? r.key : null }); }, String(v),
+              r.choices.map(function (c) { return [c, c, c === v]; }), function (c) { set(r.key, c); self.setState({ open: null }); }, false);
+          } else {
+            controls = h('input', { type: 'text', className: 'proleak-setup-number', value: s.texts[r.key], disabled: !on,
+              onChange: function (e) { if (on) { setText(r.key, e.target.value); } } });
+          }
+          return ui.row(r.label, r.help, controls, r.subtitle, !on);
+        });
+        // Numbers as typed, read when Play is pressed: within their range, or the value they had.
+        function values() {
+          var out = {};
+          (self.props.rows || []).forEach(function (r) {
+            out[r.key] = r.type === 'int' || r.type === 'float' ? numberOf(r, s.texts[r.key], s.values[r.key]) : s.values[r.key];
+          });
+          return out;
+        }
+        return h('div', { id: 'ProLeakModeOptions', className: 'proleak-setup' },
+          h('div', { className: 'proleak-setup-title' }, this.props.title),
+          h('div', { className: 'proleak-setup-rows' }, rows),
+          h('div', { className: 'proleak-setup-buttons' },
+            ui.button('StandardMenuButton', 'Back', close),
+            ui.button('EmphasizedMenuButton', 'Play', function () { play(values(), self.props.mode); })));
+      },
+    });
+  }
+
   var api = { items: items, hueRules: hueRules, applyHues: applyHues, infoPopup: infoPopup, menuClass: menuClass, rotate: rotate,
-    rowsFor: rowsFor, rowWidth: rowWidth, setupClass: setupClass, choiceOf: choiceOf, DefaultHue: DefaultHue, RowCards: RowCards };
+    rowsFor: rowsFor, rowWidth: rowWidth, setupClass: setupClass, optionsClass: optionsClass, choiceOf: choiceOf, DefaultHue: DefaultHue, RowCards: RowCards };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   return api;
 }());

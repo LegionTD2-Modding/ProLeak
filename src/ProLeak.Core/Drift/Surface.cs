@@ -230,7 +230,7 @@ public static class Surface
         M("watch.wave-tooltip", Game, "Assets.Features.Hud.HudMasthead", "GetWaveTooltipText", new[] { "System.Int32" }, "camera"),
         E("watch.loading-stickers", SurfaceKind.Field, Game, "Assets.Features.Hud.HudLoadingScreen", "lastLoadingStickerProperties", "camera"),
         E("watch.enemy-lane-glows", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "enemyLaneGlows", "camera"),
-        E("lanes.grid-overlays", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "gridOverlays", "assets.lanes"),
+        E("lanes.grid-overlays", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "gridOverlays", "assets.lanes", "local-server"),
         E("lanes.build-cursor", SurfaceKind.Field, Game, "Assets.States.Objects.GridAimer", "SavedGridAimer", "assets.lanes"),
         E("lanes.build-cursor-cells", SurfaceKind.Field, Game, "Assets.States.Objects.GridAimer", "Cells", "assets.lanes"),
         E("watch.merc-icon-player", SurfaceKind.Field, Game, "Assets.States.Components.MercenaryIconHandler", "player", "camera"),

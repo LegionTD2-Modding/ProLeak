@@ -238,6 +238,100 @@ buys King Regen after a wave damages its king. `modes.bots.basic(king_heal=0.2)`
 only after a wave removes more than one fifth of the king's health (by default, after any
 damage).
 
+### Build areas
+
+`game.lanes[slot].build_area(area, pull=None, leash=None)` makes the lane's player build in
+another part of the map instead of their lane. Call it in `setup`, with or without `seat=`, or
+while the game runs. `area` is a [`Region`][proleak.modes.Region] or its corners
+`(left, bottom, right, top)` on the lane's squares: left and right a whole number of map units
+from the lane's left edge, and bottom and top a whole number from its bottom edge. On both maps,
+x is whole and z ends in .5, as in `(18, 51.5, 27, 62.5)`. The game draws its build grid on
+these squares. Pass None to give the player their lane back.
+
+- The player's lane is closed to building and the area's squares become buildable on their
+  screen. The game's build grid is drawn over the area. Squares on a wall stay closed. A
+  Shepherd's sheep moves only inside the area.
+- Bots of that lane build in the area, starting from the edge nearer `pull`.
+- When a fighter built in the area acquires a target, every fighter built in the same area (both
+  partners' when two lanes share it) heads for `pull`, and so do their pets. By default, `pull`
+  is the middle of the area's top edge, where the waves come from on both maps.
+- Pulled fighters can target any unit of their lane's wave, wherever it is, as fighters in a
+  lane can. With `leash`, fighters built in the area and their pets only target units within
+  that many map units of it, so they wait at `pull` for the rest of the wave.
+- When the game starts, the player's camera moves to the area.
+- While the game runs, the previous area's squares close and the new area's squares open.
+  Towers already built stay where they are and keep the pull point and leash of the area they
+  were built in. Calling `build_area` again with the same squares changes only `pull` and
+  `leash`.
+
+`game.lanes[slot].leaks_at(region)` makes the lane's wave count as leaked once a unit enters
+`region` instead of the end of the walk the map sets (the corridor top on the 2v2 map). The
+region must lie on the wave's walk. Leaked units pay the usual leak shares when they die, and
+`wave.leaked` is raised by the first unit entering the region. Call it in `setup` or while the
+game runs, and pass None to restore the map's region.
+
+When the gates are disabled on the 2v2 map, leaked wave units get their own search range back
+when they enter the corridor, as on the classic map.
+
+```python
+@modes.mode("last-stand", title="Last stand", subtitle="Build at the king.",
+            map="legiontd2_2v2")
+def setup(game):
+    game.gates.enabled = False
+    for slot in (1, 2, 5, 6):
+        side = "L" if slot <= 4 else "R"
+        game.lanes[slot].open()
+        game.lanes[slot].build_area(game.region(side + "Catch"), leash=4)
+        game.lanes[slot].leaks_at(side + "King")
+```
+
+`game.region(name)` also works in `setup`.
+
+## Mode options
+
+Options let the player set up a mode before the game. Pass them to `@modes.mode(..., options=[...])`
+with `modes.option`. The mode's card then opens a settings window with one row for each option, in
+the style of the ProLeak Local window, and **Play** starts the game with the values chosen.
+
+```python
+def map_of(o):
+    return "legiontd2" if o["map"] == "4v4" else "legiontd2_2v2"
+
+
+@modes.mode(
+    "swarm", title="Swarm", subtitle="Waves on a clock.", seat=seat,
+    map=map_of,
+    options=[
+        modes.option("map", "2v2", choices=["2v2", "4v4"], label="Map"),
+        modes.option(
+            "wave_seconds", 30, min=5, max=300,
+            label="Wave every", subtitle="In seconds",
+        ),
+        modes.option(
+            "barrier", 500, min=1, label="Barrier health",
+            active_if={"map": "2v2"},
+        ),
+    ],
+)
+def setup(game):
+    seconds = game.options["wave_seconds"]
+```
+
+`modes.option(key, default, ...)` accepts the same `type`, `label`, `subtitle`, `help`, `min`,
+`max` and `choices` as [`settings.add`](plugin-settings.md#declaring-a-setting), and options use the
+same checks. Options are `bool`, `int`, `float` or `"choice"`. A choice of up to four values shows
+as buttons, and a longer one as a drop-down. `active_if` lists values of other options that must
+all hold for the row to be enabled. A disabled row is greyed out and keeps its value.
+
+The values reach the mode as a dictionary keyed by option: `lobby.options` in the seat function
+and `game.options` in `setup` and server-scope handlers. `map` can be a function that accepts these
+values and returns the map's name. `modes.play(name)` starts the mode with the values saved last.
+
+ProLeak saves the values chosen in `ProLeak/config/<plugin id>.mode.<mode name>.yml` and opens the
+window on them the next time. Saved values that no longer fit their option are replaced by the
+default, with a warning in the log. The mode runs on the lobby leader's server, so only the
+leader's values count.
+
 ## Official modes
 
 Modes can also use built-in game modes. In `setup`, set `game.special_mode` to one classic
@@ -348,6 +442,30 @@ player arguments are `Player` objects.
 
 A policy that references a nonexistent wave number or lane stops the mode.
 
+## Continuous play
+
+Set `game.waves.interval` in `setup` to a number of milliseconds to replace the build and fight
+phases with a wave clock. A wave then spawns every interval, whatever is still alive.
+
+```python
+@modes.mode("onrush", title="Onrush", subtitle="A wave every 30 seconds.")
+def setup(game):
+    game.lanes[1].human()
+    game.waves.interval = 30000
+```
+
+- Wave 1 spawns when every human player is ready, or when the first interval ends.
+- The top bar counts down to the next spawn.
+- Income is paid at each spawn, through the `income` policy and the `player.income` event, and
+  the kings level up as they do after each wave.
+- Past the map's last wave, the sudden death period begins and its waves keep coming.
+- `wave.started` fires at each spawn. `wave.ended` fires when the last unit of that wave is gone,
+  so waves can end in any order.
+- The `build_seconds` and `next_wave` policies apply only to the official cycle.
+
+While the game runs, you can change the interval but cannot switch between the two kinds of play.
+The next wave then spawns one interval after the last one, or at once if that time has passed.
+
 ## Server events
 
 `modes.on(event, pre=False, priority=0, **fields)` registers a server event handler. `ev.game`
@@ -370,6 +488,8 @@ filter matching events just like [`@on`](events-guide.md#only-some-dispatches):
 | `lane.leaked` | `lane`, `wave`, `percent`: once per wave, when all the lane's fighters die | |
 | `wave.leaked` | `lane`, `wave`, `unit`, `percent`: once per wave, when the first wave unit passes the lane's end, even if fighters are still alive | |
 | `lane.cleared` | `lane`, `wave`: once per wave, when the lane's fighters kill its last wave unit without leaking | |
+| `wave.spawned` | `lane`, `wave`, `units` (the unit IDs in spawn order): once per wave and lane, when the lane's last wave unit has spawned | |
+| `lane.reset` | `lane`: after a wave ends, when the lane's fighters stand at their towers again | |
 | `mode.message` | `message`, `data` (decoded), `sender` (the sending player): a message sent by the mode's client code using `modes.tell(name, data)`, delivered on the next tick. `modes.heard(name)` handles messages with a specific name | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
 | `gate.damaged` | `side`, `life`: each hit on a gate given health by the mode, with its remaining health | |
@@ -387,7 +507,7 @@ selects another target and does not raise attack events for the ignored pair. Th
 
 | Member | |
 |---|---|
-| `game.lanes[slot]` | the lanes, set in `setup` |
+| `game.lanes[slot]` | the lanes, set in `setup`. Build areas and leak regions can also change while the game runs |
 | `game.players` | the player in each lane: `slot`, `gold`, `mythium`, `income`, `workers` (settable and immediately visible), `value` |
 | `game.player(slot)` | the player in that slot, or None |
 | `game.units(owner=, lane=, type=)` | living units matching the filters |
@@ -395,7 +515,9 @@ selects another target and does not raise attack events for the ignored pair. Th
 | `game.wave`, `game.tick` | the wave, the server clock in milliseconds |
 | `game.random(n)`, `game.random_float()` | the game's seeded random number stream |
 | `game.after(ms, fn)`, `game.every(ms, fn)`, `game.cancel(timer)` | timers using the server clock. Timers do not run after the game ends |
-| `game.start_wave()` | starts the wave in one second, like `-start` but without awarding mythium. Does nothing outside the build phase |
+| `game.start_wave()` | starts the wave in one second, like `-start` but without awarding mythium. Does nothing outside the build phase. With manual waves, it is the only way a wave starts |
+| `game.waves.manual = True` | each build phase waits until `game.start_wave()`. The players' Ready and `-start` start nothing, and the top bar's timer stands still. A cleared wave comes again unless the `next_wave` policy names another |
+| `game.clear_wave(lane)` | removes the lane's wave units and their summons without awarding bounty, as `-skip` does for every lane. Does nothing when the lane has no wave units |
 | `game.end(won=True)` | ends the game immediately in victory or defeat for the players |
 | `game.pause()` | pauses the game. The player's pause key or button resumes it. Mode handlers and timers do not run while paused |
 | `game.speed` | game seconds per real second. Set it above 0 and up to 8 to slow down or speed up the game, overriding its battle speed increases. Set it to None to restore the game's speed. A mode keeps its wave 1 battle speed until the end of the fight (the official game doubles it after 65 s). Timers use game time: with `game.speed = 0.25`, `game.after(1000, ...)` waits 4 s |
@@ -409,8 +531,9 @@ selects another target and does not raise attack events for the ignored pair. Th
 | `game.load_build(build)` | loads a saved build (the game's `-save` text, or a weekly challenge winner's `towerBuild`) onto the player's lane |
 | `game.monument(slot, flag, unit_type, pedestal="")` | sets the monument on a lane flag (1 to 10) in place of the player's card. Use a unit type, `""` for a bare flag, or None to restore the player's card. The pedestal is `""`, `silver`, `gold`, `platinum` or `ruby` |
 
-A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable) and `is_fighter`
-(whether a builder placed it), plus these members:
+A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable), `is_fighter`
+(whether a builder placed it) and `spawn_index` (a wave unit's place in its wave on its lane,
+from 0, or None for other units), plus these members:
 
 - `controlled = True`: the mode controls the unit. It stops, leaves its route and attacks only
   when ordered. `controlled = False` restores its AI, which selects targets and resumes a wave
@@ -423,10 +546,15 @@ A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable) a
   and orders. Combine this with `controlled`, `spawn` and `send` to make units stand still,
   stand and fight, follow a lane or follow a lane and fight.
 - `sprint(on=True)`: enable or disable the game's sprint buff and speed.
+- `search_range`: how far the unit searches for targets, in map units. Setting it overrides the
+  unit's own range until it is set again. Set it to None to restore the unit's own range. The
+  game also changes it: a leak shortens the search range of the leaking wave's units, and an
+  opening gate restores it.
 - `order_move(x, z)`, `order_route(x, z)`, `order_attack(unit)`: `order_move` moves in a
   straight line, `order_route` follows the wave route of the unit's lane (exiting at the lane's
   end without crossing walls), and `order_attack` attacks a unit. An attack order removes any
-  ignore for that target.
+  ignore for that target. Pass `release=True` to take the unit for that order only: its AI
+  takes it back after `unit.order_done`.
 - `ignore(unit)`, `unignore(unit)`: prevent the unit from automatically targeting another unit,
   immediately dropping it as a target if necessary, or remove that restriction. The ignore
   applies to that unit instance only, even if its ID is reused later.
@@ -488,15 +616,16 @@ as `-gold 500`). Cheat commands require debug mode. The mode controls it through
 
 | Value | Debug mode |
 |---|---|
-| `"off"` (the default) | always disabled: `-debug` is rejected, and cheat commands tell players that debug mode is off |
-| `"debug"` | once a player types `-debug`, for the rest of the game, as in an official custom game |
+| `"off"` | always disabled: `-debug` is rejected, and cheat commands tell players that debug mode is off |
+| `"debug"` (the default) | once a player types `-debug`, for the rest of the game, as in an official custom game |
 | `"on"` | from the start |
 
 `game.commands.allow(fn)` controls who can cheat and use `-debug`. `fn` receives each `Player`
 and returns True or False. `game.commands.disable(name)` disables a command (it behaves like an
 unknown command), and `enable(name)` restores it. Standard local games enable cheats only in the
-sandbox. The game's Codex omits `-ratings`, `-next`, `-info` and the type and wave kind
-commands, but the server still supports them.
+sandbox. Mode games never play as the sandbox, even when cheats are enabled for local games: they
+start with the usual gold, mythium and build time. The game's Codex omits `-ratings`, `-next`,
+`-info` and the type and wave kind commands, but the server still supports them.
 
 | Command | Cheat | What it does |
 |---|---|---|

@@ -211,7 +211,9 @@ uses its own defaults), and values that enable unsupported local game rules.
 
 `local_sandbox: true` enables the official sandbox rules: 10000 gold and mythium, a supply cap
 of 100, one hour to build before wave 1, sales at full value (until you choose Mastermind), and
-debug mode. The official sandbox chat commands also work:
+debug mode. It applies to the ProLeak Local card only: plugin game modes start as normal games,
+and their players type `-debug` to enable the cheats. The official sandbox chat commands also
+work:
 
 | Command | Does |
 |---|---|

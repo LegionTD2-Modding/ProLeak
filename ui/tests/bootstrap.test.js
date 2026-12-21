@@ -516,6 +516,38 @@ test('the ProLeak Local card opens its setup window, and Play there starts the g
   ['showFullScreenPopup', 'EmphasizedMenuButton', 'StandardMenuButton', 'ProLeakCards'].forEach((n) => { delete global[n]; });
 });
 
+test('a mode card with options opens its options window, and Play there starts the mode with the values', () => {
+  global.ProLeakCards = require('../cards.js');
+  const b = loadBootstrap();
+  const popups = [];
+  global.showFullScreenPopup = (el, clickToClose) => popups.push([el, clickToClose]);
+  global.getTrainingPlayMenu = () => [];
+  const options = [{ key: 'wave_seconds', type: 'int', label: 'Wave every', subtitle: '', help: '', min: 5, max: 300, choices: [],
+    active_if: {}, value: 30 }];
+  engine.trigger('loadView', 'training');
+  b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
+    { id: 'a.b:swarm', title: 'Swarm', subtitle: 'Waves.', image: 'x.png', options }] });
+  const [card] = getTrainingPlayMenu();
+  const before = b.sent.length;
+  card.behavior();
+  assert.strictEqual(b.sent.length, before);
+  const [[el, clickToClose]] = popups;
+  assert.strictEqual(clickToClose, false);
+  assert.deepStrictEqual([el.props.title, el.props.rows, el.props.mode], ['Swarm', options, 'a.b:swarm']);
+  const window = Object.assign({ props: el.props, setState(c) { Object.assign(this.state, c); } }, el.type);
+  window.state = window.getInitialState();
+  const tree = window.render();
+  const play = (function find(n) {
+    if (!n || typeof n !== 'object') { return null; }
+    if (n.props && (n.props.displayName === 'Play' || n.children && n.children[0] === 'Play')) { return n; }
+    return [].concat(n.children || [], n.props && n.props.children || []).reduce((got, c) => got || find(c), null);
+  }(tree));
+  (play.props.behavior || play.props.onMouseDown)();
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:swarm', options: { wave_seconds: 30 } });
+  assert.ok(b.triggered.some((t) => t[0] === 'hideFullScreenPopup'));
+  ['showFullScreenPopup', 'ProLeakCards'].forEach((n) => { delete global[n]; });
+});
+
 test('the same cards again leave the screen as it is, and reopening asks once more', () => {
   global.ProLeakCards = require('../cards.js');
   const b = loadBootstrap();

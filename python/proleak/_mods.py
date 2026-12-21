@@ -50,9 +50,9 @@ def _send_cards():
     ui._send("core", {"op": "modes.cards", "id": "core/modes", "cards": cards})
 
 
-def _play_card(mode_id, setup=None):
+def _play_card(mode_id, setup=None, options=None):
     """A mode's card on the Solo & Co-op screen was clicked; the ProLeak Local card's comes with its
-    setup window's choice."""
+    setup window's choice, and a mode with options with the values of its window."""
     mode = next((m for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == mode_id), None)
     if mode is None:
         ui.toast(f"There is no mode {mode_id} any more.", header="Game modes")
@@ -62,7 +62,7 @@ def _play_card(mode_id, setup=None):
         if problem is not None:
             ui.toast(ui._sentence(problem), header="Game modes")
         return
-    _play_mode(mode)
+    _play_mode(mode, options)
 
 
 def _ask_install(mode_id):
@@ -93,9 +93,14 @@ def install_asked():
              buttons=(accept, "Decline"), on_result=answered)
 
 
-def _play_mode(mode):
+def _play_mode(mode, options=None):
     bridge = _runtime.bridge()
-    problem = bridge.PlayLocally() if mode is None or mode["owner"] == "proleak" else bridge.ModePlay(mode["id"])
+    if mode is None or mode["owner"] == "proleak":
+        problem = bridge.PlayLocally()
+    elif options is not None:
+        problem = bridge.ModePlay(mode["id"], json.dumps(options))
+    else:
+        problem = bridge.ModePlay(mode["id"])
     if problem is not None:
         ui.toast(ui._sentence(problem), header="Game modes")
 

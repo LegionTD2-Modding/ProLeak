@@ -38,10 +38,79 @@ _SYSTEMS = {
 }
 
 
+class Option:
+    """A mode option declared with [option][proleak.modes.option]."""
+
+    def __init__(self, spec):
+        self._spec = spec
+
+    def spec(self) -> dict:
+        """The option as ProLeak stores it: key, type, default, label, subtitle, help, min, max,
+        choices and active_if."""
+        return dict(self._spec)
+
+    def __repr__(self):
+        return f"Option({self._spec['key']!r}, {self._spec['default']!r})"
+
+
+_OPTION_TYPES = ("bool", "int", "float", "choice")
+
+
+def option(key: str, default: bool | int | float | str, *, type: str | None = None, label: str | None = None, # noqa: A002
+           subtitle: str | None = None, help: str | None = None, min: float | None = None, max: float | None = None, # noqa: A002
+           choices: list[str] | None = None, active_if: dict[str, object] | None = None) -> Option:
+    """Declares an option of a mode, for [mode][proleak.modes.mode]'s `options`.
+
+    The player sets the mode's options in its settings window before the game. ProLeak saves the
+    values for the next game and passes them to `seat` as `lobby.options` and to `setup` as
+    `game.options`, by key. The type follows `default` (`bool`, `int` or `float`), and a text
+    default with `choices` is a `"choice"`. The checks are those of
+    [settings.add][proleak.settings.add].
+
+    Args:
+        key: The option's key: lowercase letters, digits and `_`, starting with a letter.
+        default: The value until the player changes it.
+        type: `"bool"`, `"int"`, `"float"` or `"choice"`. None: from `default` and `choices`.
+        label: The name the window shows. None: the key.
+        subtitle: A short line under the label.
+        help: Longer text in the "?" box beside the label.
+        min: The lowest number allowed. None: no bound.
+        max: The highest number allowed. None: no bound.
+        choices: The values a `"choice"` option offers, in the order the window shows them.
+        active_if: Values of other options of the mode, by key, that must all hold for the row to
+            be enabled. A disabled row keeps its value but is greyed out.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode(
+            "swarm", title="Swarm", subtitle="Waves on a clock.",
+            options=[
+                modes.option(
+                    "game", "versus", choices=["survival", "versus"]
+                ),
+                modes.option("wave_seconds", 30, min=5, max=300),
+            ],
+        )
+        def setup(game):
+            seconds = game.options["wave_seconds"]
+    """
+    from .settings import _kind
+    kind = _kind(default, type, choices)
+    if kind not in _OPTION_TYPES:
+        raise ValueError(f"{key}: an option is a bool, int, float or choice, got {kind}")
+    if kind == "choice" and not choices:
+        raise ValueError(f"{key}: a choice option needs choices")
+    return Option({"key": str(key), "type": kind, "default": default, "choices": [str(c) for c in choices or ()],
+                   "label": str(label or ""), "subtitle": str(subtitle or ""), "help": str(help or ""),
+                   "min": min, "max": max, "active_if": dict(active_if or {})})
+
+
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
          hue: float | None = None, info: str | None = None, info_popup: str | None = None,
-         map: str | None = None, players: int | None = None, assets: list[str] | None = None, record: bool = False,
-         seat: Callable[[Lobby], dict[int, LobbyPlayer | Bot] | Refusal] | None = None) -> Callable[[Setup], Setup]: # noqa: A002
+         map: str | Callable[[dict], str] | None = None, players: int | None = None, assets: list[str] | None = None,
+         record: bool = False, seat: Callable[[Lobby], dict[int, LobbyPlayer | Bot] | Refusal] | None = None,
+         options: list[Option] | None = None) -> Callable[[Setup], Setup]: # noqa: A002
     """Registers a game mode of this plugin, as the decorator of its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -79,7 +148,8 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
             `info_popup`.
         info_popup: The text the link opens in a popup. A blank line starts a paragraph, and a
             paragraph whose lines all start with `- ` is a list.
-        map: `"legiontd2"` (the classic map) or `"legiontd2_2v2"`. None: `local_map` when set,
+        map: `"legiontd2"` (the classic map) or `"legiontd2_2v2"`, or a function that accepts the
+            options' values (a dict) and returns one of them. None: `local_map` when set,
             otherwise the map the lanes call for.
         players: The players a side the mode is made for. None: it does not say.
         assets: The game's sounds, models and effects only the mode uses, as
@@ -91,6 +161,9 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
             [LobbyPlayer][proleak.modes.LobbyPlayer] or [Bot][proleak.modes.Bot], or a
             [refuse][proleak.modes.refuse]. Lanes left out are closed. Each player must have
             exactly one lane. [seat_default][proleak.modes.seat_default] is the usual start.
+        options: The mode's [options][proleak.modes.option]. With options, the card opens a
+            settings window before the game, and `seat` and `setup` read the values chosen as
+            `lobby.options` and `game.options`.
 
     Example:
         from proleak import modes
@@ -107,6 +180,21 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
     """
     if seat is not None and not callable(seat):
         raise TypeError("seat is a function that accepts the lobby")
+    declared = [o.spec() for o in options or ()]
+    keys = [o["key"] for o in declared]
+    for o in declared:
+        if keys.count(o["key"]) > 1:
+            raise ValueError(f"option {o['key']} is declared twice")
+        for other in o["active_if"]:
+            if other == o["key"] or other not in keys:
+                raise ValueError(f"option {o['key']}: active_if names {other}, which is no other option of the mode")
+    pick_map = None
+    if callable(map):
+        chooser = map
+
+        def pick_map(raw):
+            return str(chooser(json.loads(str(raw))))
+        map = None # noqa: A001
 
     def register(setup):
         def run(raw):
@@ -115,7 +203,7 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
             _runtime.bridge().ModeRegister(str(name), str(title), str(subtitle), str(map or ""), int(players or 0), str(image or ""),
                                            str(tooltip or ""), float("nan") if hue is None else float(hue), str(info or ""),
                                            str(info_popup or ""), run, json.dumps([str(a) for a in assets or []]), bool(record),
-                                           None if seat is None else _seat_runner(seat))
+                                           None if seat is None else _seat_runner(seat), json.dumps(declared), pick_map)
         return setup
     return register
 
@@ -377,6 +465,7 @@ class Lobby:
         bots: Every bot: the West team's, then the East team's.
         total: The players and bots.
         solo: True when the player plays alone, without a lobby.
+        options: The values of the mode's [options][proleak.modes.option] for this start, by key.
         random: A `random.Random` for choices such as who joins which team. Card checks use a
             fixed seed, so a refusal must not depend on it.
 
@@ -389,7 +478,8 @@ class Lobby:
             return modes.seat_default(lobby)
     """
 
-    def __init__(self, west, east, others, solo, rng):
+    def __init__(self, west, east, others, solo, rng, options=None):
+        self.options = dict(options or {})
         self.west = west
         self.east = east
         self.others = tuple(others)
@@ -408,7 +498,7 @@ class Lobby:
                 return bots.basic()
             return LobbyPlayer(str(p["key"]), str(p["name"]), bool(p.get("leader")), bool(p.get("me")))
         return Lobby(LobbyTeam(one(p) for p in raw["west"]), LobbyTeam(one(p) for p in raw["east"]), [one(p) for p in raw["others"]],
-                     bool(raw.get("solo")), _random.Random(int(raw.get("seed", 0))))
+                     bool(raw.get("solo")), _random.Random(int(raw.get("seed", 0))), raw.get("options"))
 
 
 class Refusal:
@@ -581,6 +671,68 @@ class Lane:
         """The lane is shut: its waves never come."""
         with mapped():
             self._raw.Closed()
+
+    def build_area(self, area: Region | tuple[float, float, float, float] | None,
+                   pull: tuple[float, float] | None = None, leash: float | None = None) -> None:
+        """The lane's player builds in `area` instead of their lane, and so does its bot. Call it in
+        `setup` or while the game runs. Pass None to give the player their lane back.
+
+        The player's lane is closed to building and the area's squares become buildable on their
+        screen, with the game's build grid drawn over them. Squares on a wall stay closed. When a
+        fighter built in the area acquires a target, every fighter built in the same area (the
+        partner's too, when both lanes share it) heads for `pull`, and so do their pets. Bots fill
+        the area from its top or bottom edge, whichever lies nearer `pull`.
+
+        While the game runs, the squares of the previous area close and the new ones open. Towers
+        already built stay where they are and keep the pull point and leash of the area they were
+        built in. Calling it again with the same squares changes only `pull` and `leash`.
+
+        Args:
+            area: A [Region][proleak.modes.Region] such as `game.region("LCatch")`, or its corners
+                `(left, bottom, right, top)`, on the lane's squares: left and right a whole number
+                of map units from the lane's left edge, bottom and top a whole number from its
+                bottom edge (on both maps, whole x and z at .5). None: the lane.
+            pull: The map point `(x, z)` the area's fighters head for when pulled. None: the middle
+                of the area's top edge, where the waves come from.
+            leash: How far outside the area, in map units, its fighters and their pets target units.
+                None: they chase their lane's wave anywhere, as fighters in a lane do.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("last-stand", title="Last stand", subtitle="Build at the king.",
+                        map="legiontd2_2v2")
+            def setup(game):
+                game.gates.enabled = False
+                for slot in (1, 2):
+                    game.lanes[slot].build_area(game.region("LCatch"), leash=4)
+                    game.lanes[slot].leaks_at("LKing")
+        """
+        if area is None:
+            with mapped():
+                self._raw.BuildInLane()
+            return
+        corners = (area.left, area.bottom, area.right, area.top) if isinstance(area, Region) else tuple(area)
+        if len(corners) != 4:
+            raise ValueError("a build area is a Region or (left, bottom, right, top)")
+        point = None if pull is None else [float(v) for v in pull]
+        with mapped():
+            self._raw.BuildIn([float(v) for v in corners], point, None if leash is None else float(leash))
+
+    def leaks_at(self, region: str | None) -> None:
+        """The lane's wave counts as leaked once a unit enters `region` instead of the end of the
+        lane's walk the map sets (the corridor top on the 2v2 map). The region must lie on the
+        wave's walk, such as `"LKing"`. Call it in `setup` or while the game runs. Pass None to
+        restore the map's region.
+
+        A leaked unit pays the usual leak shares when it dies, and `wave.leaked` comes with the
+        first unit to enter the region.
+
+        Args:
+            region: The name of a region the lane's waves walk through, or None.
+        """
+        with mapped():
+            self._raw.LeaksAt(None if region is None else str(region))
 
 
 class Lanes:
@@ -933,11 +1085,36 @@ class Unit:
         return None if reason is None else str(reason)
 
     @property
+    def spawn_index(self) -> int | None:
+        """A wave unit's place in its wave on its lane, from 0: the order of the `units` field of
+        `wave.spawned`. None for any other unit."""
+        with mapped():
+            value = self._raw.SpawnIndex
+        return None if value is None else int(value)
+
+    @property
     def is_fighter(self) -> bool:
         """True for a fighter of a player's lane: one a builder placed (in a fight, the unit
         fighting for it)."""
         with mapped():
             return bool(self._raw.IsFighter)
+
+    @property
+    def search_range(self) -> float:
+        """How far the unit searches for targets, in map units. Setting it overrides the unit's own
+        range until it is set again. Set it to None to restore the unit's own range.
+
+        The game also changes it: a leak shortens the search range of the leaking wave's units so
+        they head for the king, and an opening gate (or the corridor, when the gates are disabled)
+        restores it.
+        """
+        with mapped():
+            return float(self._raw.SearchRange)
+
+    @search_range.setter
+    def search_range(self, value):
+        with mapped():
+            self._raw.SearchRange = None if value is None else float(value)
 
     @property
     def fights(self) -> bool:
@@ -951,12 +1128,14 @@ class Unit:
         with mapped():
             self._raw.Fights = bool(value)
 
-    def order_move(self, x: float, z: float) -> None:
+    def order_move(self, x: float, z: float, release: bool = False) -> None:
         """Walk to map point `(x, z)`.
 
         Args:
             x: The map point's x.
             z: The map point's z.
+            release: True takes the unit for this order only: its AI takes it back once the order
+                is done, after `unit.order_done`.
 
         Example:
             from proleak import modes
@@ -969,9 +1148,9 @@ class Unit:
                     ev.unit.order_move(40, 20)
         """
         with mapped():
-            self._raw.OrderMove(float(x), float(z))
+            self._raw.OrderMove(float(x), float(z), bool(release))
 
-    def order_route(self, x: float, z: float) -> None:
+    def order_route(self, x: float, z: float, release: bool = False) -> None:
         """Walk to map point `(x, z)` the way the waves of its lane go: along the lane, out at its
         end and through the walk's openings, never through a wall as [order_move][proleak.modes.Unit.order_move]
         can. A fighter takes its own lane's walk.
@@ -979,6 +1158,7 @@ class Unit:
         Args:
             x: The map point's x.
             z: The map point's z.
+            release: As for [order_move][proleak.modes.Unit.order_move].
 
         Example:
             from proleak import modes
@@ -991,7 +1171,7 @@ class Unit:
                         unit.order_route(gate.x, gate.z)
         """
         with mapped():
-            self._raw.OrderRoute(float(x), float(z))
+            self._raw.OrderRoute(float(x), float(z), bool(release))
 
     def sprint(self, on: bool = True) -> None:
         """Give the unit the game's sprint (its buff and its speed, as the waves get it once both
@@ -1084,11 +1264,12 @@ class Unit:
     speed: float = property(lambda self: float(self._get("Speed")))
     """Its move speed now, in map units a second."""
 
-    def order_attack(self, target: Unit) -> None:
+    def order_attack(self, target: Unit, release: bool = False) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 
         Args:
             target: A server [Unit][proleak.modes.Unit] of the game.
+            release: As for [order_move][proleak.modes.Unit.order_move].
 
         Example:
             from proleak import modes
@@ -1100,7 +1281,7 @@ class Unit:
                     ev.unit.order_attack(targets[0])
         """
         with mapped():
-            self._raw.OrderAttack(target._raw)
+            self._raw.OrderAttack(target._raw, bool(release))
 
     def ignore(self, target: Unit) -> None:
         """Never take `target` as a target, and drop it at once if attacking it.
@@ -1232,6 +1413,56 @@ class System:
             _runtime.bridge().ModeSetPolicy(attr, None if value is None else _adapt(self._game, attr, value))
 
 
+class Waves(System):
+    """The waves (`game.waves`): what comes, and when. Its policies are those of a
+    [System][proleak.modes.System]: `units`, `build_seconds`, `next_wave`.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("onrush", title="Onrush", subtitle="A wave every 30 seconds.")
+        def setup(game):
+            game.lanes[1].human()
+            game.waves.interval = 30000
+    """
+
+    __slots__ = ()
+
+    @property
+    def interval(self) -> int | None:
+        """Continuous play: a wave spawns every this many milliseconds, whatever is still alive, with
+        no build phase between. None (the default) keeps the official cycle. Set it in `setup` to
+        choose continuous play. While the game runs, only the interval can change: the next wave
+        spawns that long after the last one. Wave 1 spawns when every human is ready, or when the
+        first interval ends. Income is paid at each spawn, and `wave.ended` fires once the last unit
+        of that wave is gone."""
+        with mapped():
+            value = self._game._raw.WaveInterval
+        return None if value is None else int(value)
+
+    @property
+    def manual(self) -> bool:
+        """Manual waves: each build phase waits until [Game.start_wave][proleak.modes.Game.start_wave],
+        the players' Ready and `-start` start nothing, and the top bar's timer stands still. A
+        cleared wave comes again unless the `next_wave` policy names another. Applies from the next
+        build phase."""
+        with mapped():
+            return bool(self._game._raw.ManualWaves)
+
+    def __setattr__(self, attr, value):
+        if attr == "manual":
+            with mapped():
+                self._game._raw.ManualWaves = bool(value)
+            return
+        if attr != "interval":
+            super().__setattr__(attr, value)
+            return
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+            raise TypeError(f"the wave interval is a whole number of milliseconds, not {value!r}")
+        with mapped():
+            self._game._raw.WaveInterval = value
+
+
 class Commands:
     """The chat commands of the mode's server (`game.commands`): the game's `-` commands.
 
@@ -1254,7 +1485,7 @@ class Commands:
 
     @property
     def cheats(self) -> str:
-        """`"off"` (the default): never. `"debug"`: once a player types `-debug`, as in an official
+        """`"off"`: never. `"debug"` (the default): once a player types `-debug`, as in an official
         custom game. `"on"`: from the start."""
         with mapped():
             return str(_runtime.bridge().ModeCheatRule())
@@ -1405,6 +1636,12 @@ class Game:
         self._raw = raw
 
     @property
+    def options(self) -> dict[str, object]:
+        """The values of the mode's [options][proleak.modes.option] for this game, by key."""
+        with mapped():
+            return json.loads(str(_runtime.bridge().ModeOptionsJson()))
+
+    @property
     def economy(self) -> System:
         """Income, kill bounty and mythium. Policies: `income`, `bounty`, `mythium_rate`."""
         return System(self, "economy")
@@ -1415,9 +1652,10 @@ class Game:
         return System(self, "building")
 
     @property
-    def waves(self) -> System:
-        """The waves: what comes, and the build time before it. Policies: `units`, `build_seconds`, `next_wave`."""
-        return System(self, "waves")
+    def waves(self) -> Waves:
+        """The waves: what comes, and the build time before it. Policies: `units`, `build_seconds`,
+        `next_wave`. [Waves.interval][proleak.modes.Waves.interval] switches to continuous play."""
+        return Waves(self, "waves")
 
     @property
     def movement(self) -> System:
@@ -1576,7 +1814,7 @@ class Game:
     def region(self, name: str) -> Region | None:
         """A named region of the map, such as `"LKing"` (the west king's area), `"LCorridorVisibility"`
         (the west king's area and corridor on the 2v2 map) or `"Spawn1"`. None when the map has
-        none of that name.
+        none of that name. It also works in `setup`.
 
         Args:
             name: The region's name.
@@ -1815,7 +2053,8 @@ class Game:
 
     def start_wave(self) -> None:
         """Ends the build phase now, as the game's `-start` does: the wave comes a second later.
-        Out of a build phase it does nothing.
+        Out of a build phase it does nothing. With [manual waves][proleak.modes.Waves.manual] it
+        is the only way a wave starts.
 
         Example:
             from proleak import modes
@@ -1865,6 +2104,23 @@ class Game:
         """
         with mapped():
             self._raw.LoadBuild(build if isinstance(build, str) else json.dumps(build))
+
+    def clear_wave(self, lane: int) -> None:
+        """Removes the wave units of `lane` and their summons, paying no bounty, as the game's
+        `-skip` does for every lane. It does nothing when the lane has no wave units.
+
+        Args:
+            lane: The lane's slot.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.leaked")
+            def forgive(ev):
+                ev.game.clear_wave(ev.lane)
+        """
+        with mapped():
+            self._raw.ClearWave(int(lane))
 
     def monument(self, slot: int, flag: int, unit_type: str | None, pedestal: str = "") -> None:
         """Shows a monument of `unit_type` on a lane's flag, in place of what the player's cards

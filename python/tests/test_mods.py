@@ -1985,3 +1985,11 @@ def test_a_member_who_may_not_invite_is_told_so_from_the_party_bar(bridge):
     party_act(action="invite")
     assert len(sent(bridge, "page.set")) == before
     assert sent(bridge, "toast")[-1]["text"] == "Only the leader can invite friends to this lobby."
+
+
+def test_a_mode_card_with_options_plays_the_values_its_window_sends(bridge):
+    bridge.modes_json.append(REVERSE)
+    _open_modes(bridge)
+    values = {"game": "survival", "wave_seconds": 45}
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev", "options": values}))
+    assert bridge.mode_plays == [("kidev.rev:rev", values)]

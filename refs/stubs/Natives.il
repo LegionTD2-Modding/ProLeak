@@ -363,6 +363,15 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Extensions::IsMastermindDisabledForMode
+  .method public hidebysig static void  SetParent(class [UnityEngine]UnityEngine.GameObject gameObject,
+                                                  class [UnityEngine]UnityEngine.GameObject parent) cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.ExtensionAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::SetParent
   .method public hidebysig static class [UnityEngine]UnityEngine.GameObject
           LoadObject(string path) cil managed
   {
@@ -2588,6 +2597,14 @@
   } // end of method Rectangle::.ctor
   .method public hidebysig instance bool
           ContainsPoint(valuetype aag.Natives.Lib.Primitives.Point point) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rectangle::ContainsPoint
+  .method public hidebysig instance bool
+          ContainsPoint(float32 x,
+                        float32 z) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
@@ -5961,6 +5978,13 @@
 .class public abstract auto ansi sealed aag.Natives.Api.SquareApi
        extends [mscorlib]System.Object
 {
+  .method public hidebysig static bool  IsSquareBuildable(uint16 player,
+                                                          valuetype aag.Natives.Lib.Primitives.Point point) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SquareApi::IsSquareBuildable
   .method public hidebysig static bool  RegionExists(string name) cil managed
   {
     .maxstack  8
@@ -5981,6 +6005,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SquareApi::GetRegionNames
+  .method public hidebysig static valuetype [UnityEngine]UnityEngine.Vector3
+          GetGroundPosition(valuetype aag.Natives.Lib.Primitives.Point point) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SquareApi::GetGroundPosition
   .method public hidebysig static class [mscorlib]System.Collections.Generic.IList`1<valuetype aag.Natives.Lib.Primitives.Rectangle>
           GetBuildableAreas(uint16 player) cil managed
   {

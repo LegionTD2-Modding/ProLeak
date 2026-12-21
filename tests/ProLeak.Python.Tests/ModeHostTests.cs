@@ -61,7 +61,12 @@ public class ModeHostTests
         // Its seats were read by running its setup once already: that run is not the game's.
         Exec($"import proleak._runtime as r\ndel r._mode_seen[{before}:]");
         var (_, prepare) = _f.Game.ModePlayed!.Value;
-        var o = new MatchOptions { PlayFabId = "ABCDEF0123456789", DisplayName = "Kidev", GameId = "abc123", RandomSeed = 1 };
+        // Lane 1's edges on the classic map: build areas sit on its squares.
+        var o = new MatchOptions
+        {
+            PlayFabId = "ABCDEF0123456789", DisplayName = "Kidev", GameId = "abc123", RandomSeed = 1,
+            LaneMinX = 8f, LaneMinZ = 77.5f, LaneMaxX = 17f, LaneMaxZ = 91.5f,
+        };
         Assert.Null(_f.Main.Run(() => prepare(o)));
         var m = _f.Main.Run(() => new LocalMatch(o));
         _f.Main.Run(() =>
@@ -106,6 +111,22 @@ public class ModeHostTests
             Assert.Equal(4, _f.Game.Local!.Teams);
         }
         finally { _f.Runtime.Config.LocalTeams = null; }
+    }
+
+    [Fact]
+    public void AModePlaysANormalGameWhenLocalGamesHaveCheats()
+    {
+        var a = Plugin("modesandbox", "b.ModeRegister('plain', 'Plain', 'Normal.', 'legiontd2', 0, '', '', float('nan'), '', '', None)\n");
+        _f.Runtime.Config.LocalSandbox = true;
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:plain")));
+            Assert.False(_f.Game.Local!.Sandbox);
+            // The plain local game keeps its sandbox.
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayLocally()));
+            Assert.True(_f.Game.Local!.Sandbox);
+        }
+        finally { _f.Runtime.Config.LocalSandbox = false; }
     }
 
     [Fact]
@@ -430,6 +451,71 @@ def setup(game):
         Assert.Equal("refused", Seen());
         Assert.Equal(90f, o.KingFacing[true]);
         Assert.False(o.KingFacing.ContainsKey(false));
+    }
+
+    [Fact]
+    public void AModeGivesALaneABuildAreaAndChecksIt()
+    {
+        var a = Plugin("area", @"
+from proleak import modes
+@modes.mode('area', title='Area', subtitle='Build elsewhere.')
+def setup(game):
+    game.lanes[1].build_area(modes.Region('guard', (17, 45.5, 28, 56.5)), pull=(22.5, 60), leash=4)
+    game.lanes[2].build_area((17, 45.5, 28, 56.5))
+    for bad in (lambda: game.lanes[1].build_area((17, 45.5, 28)), lambda: game.lanes[1].build_area((17.2, 45.5, 28, 56.5)),
+                lambda: game.lanes[1].build_area((17, 46, 28, 57)), lambda: game.lanes[1].leaks_at('Nowhere')):
+        try:
+            bad()
+        except ValueError:
+            seen.append('refused')
+");
+        var (o, _) = Play($"{a}:area");
+        Assert.Equal("refused,refused,refused,refused", Seen());
+        var guard = o.BuildAreas[1];
+        Assert.Equal((17f, 45.5f, 28f, 56.5f, 22.5f, 60f), (guard.Area.MinX, guard.Area.MinZ, guard.Area.MaxX, guard.Area.MaxZ, guard.PullX, guard.PullZ));
+        Assert.Equal(4f, guard.Leash);
+        var plain = o.BuildAreas[2];
+        Assert.Equal((22.5f, 56.5f), (plain.PullX, plain.PullZ));
+        Assert.Null(plain.Leash);
+    }
+
+    [Fact]
+    public void AModeMovesABuildAreaAndSetsASearchRangeWhileTheGameRuns()
+    {
+        var a = Plugin("moving", @"
+from proleak import modes
+@modes.mode('moving', title='Moving', subtitle='Build elsewhere later.')
+def setup(game):
+    game.lanes[1].build_area((17, 45.5, 28, 56.5))
+    game.lanes[2].build_area((17, 45.5, 28, 56.5))
+    game.lanes[2].build_area(None)
+    game.lanes[2].leaks_at(None)
+@modes.on('game.started')
+def started(ev):
+    game = ev.game
+    game.lanes[1].build_area((18, 51.5, 27, 62.5), leash=2)
+    # This map's crab has no combat row: it searches nowhere and takes no range.
+    unit = game.spawn('crab_unit_id', 11, 20, 40)
+    seen.append(f'{unit.search_range:g}')
+    try:
+        unit.search_range = 3
+    except Exception as e:
+        seen.append('no targets' if 'takes no targets' in str(e) else str(e))
+    for bad in (lambda: setattr(unit, 'search_range', -1), lambda: game.lanes[1].build_area((18, 51.5, 27, 62))):
+        try:
+            bad()
+        except ValueError:
+            seen.append('refused')
+");
+        var (o, m) = Play($"{a}:moving");
+        Ticks(m, 5100, 8000);
+        Assert.Null(m.ModeFault);
+        Assert.Equal("0,no targets,refused,refused", Seen());
+        var moved = o.BuildAreas[1];
+        Assert.Equal((18f, 51.5f, 27f, 62.5f), (moved.Area.MinX, moved.Area.MinZ, moved.Area.MaxX, moved.Area.MaxZ));
+        Assert.Equal(2f, moved.Leash);
+        Assert.False(o.BuildAreas.ContainsKey(2));
+        Assert.False(o.LeakRegions.ContainsKey(2));
     }
 
     [Fact]

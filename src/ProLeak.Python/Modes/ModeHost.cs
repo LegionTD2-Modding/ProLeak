@@ -76,6 +76,14 @@ public sealed class ModeHost
         _runningOwner = null;
     }
 
+    /// <summary>The values of the running mode's options (none before a mode is set up).</summary>
+    public IReadOnlyDictionary<string, object?> RunningOptions { get; private set; } = NoOptions;
+
+    private static readonly IReadOnlyDictionary<string, object?> NoOptions = new Dictionary<string, object?>();
+
+    /// <summary>A mode's options' values as saved for its next game.</summary>
+    public Func<ModeEntry, IReadOnlyDictionary<string, object?>> SavedOptions { get; set; } = _ => NoOptions;
+
     /// <summary>The name of the player at this computer, for a seat function's player alone.</summary>
     public Func<string> MyName { get; set; } = () => "Player";
 
@@ -83,7 +91,7 @@ public sealed class ModeHost
     /// Sets up <paramref name="options"/> to play the mode: the lanes a seat function placed
     /// (<paramref name="seated"/>) first, then the setup. Null, or why it cannot start.
     /// </summary>
-    public string? Prepare(ModeEntry entry, MatchOptions options, SeatPlan? seated = null)
+    public string? Prepare(ModeEntry entry, MatchOptions options, SeatPlan? seated = null, IReadOnlyDictionary<string, object?>? values = null)
     {
         if (seated?.Lanes != null && options.Place(seated.Lanes, seated.Host) is { } unplaced)
         {
@@ -95,9 +103,10 @@ public sealed class ModeHost
         mode.Overran += (what, ms) => _log.Log(entry.Owner, LogLevel.Warning,
             $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {mode.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
         var game = new ServerGame(mode, options);
-        var previous = (_running, _runningOwner);
+        var previous = (_running, _runningOwner, RunningOptions);
         _running = mode;
         _runningOwner = entry.Owner;
+        RunningOptions = values ?? SavedOptions(entry);
         foreach (var h in Catalog.HandlersOf(entry.Owner))
         {
             mode.Events.Subscribe(h.Event, h.Pre ? Phase.Pre : Phase.Post, new ServerHandler(this, h));
@@ -110,7 +119,7 @@ public sealed class ModeHost
             }
             catch (Exception e)
             {
-                (_running, _runningOwner) = previous;
+                (_running, _runningOwner, RunningOptions) = previous;
                 return $"the mode {entry.Id} could not be set up: {e.Message}";
             }
         }
@@ -132,7 +141,7 @@ public sealed class ModeHost
     {
         if (_seats.TryGetValue(entry, out var known)) { return known; }
         var o = new MatchOptions();
-        var running = (_running, _runningOwner);
+        var running = (_running, _runningOwner, RunningOptions);
         (ModeSeats?, string?) seated;
         try
         {
@@ -140,7 +149,7 @@ public sealed class ModeHost
             if (problem != null) { _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} has no seats: {problem}"); }
             seated = problem == null ? (SeatsOf(o.Slots), null) : (null, problem);
         }
-        finally { (_running, _runningOwner) = running; }
+        finally { (_running, _runningOwner, RunningOptions) = running; }
         _seats[entry] = seated;
         return seated;
     }
@@ -206,7 +215,7 @@ public sealed class ModeHost
     /// drawing from <paramref name="seed"/>, and checks what it returns: lanes 1 to 8, each player
     /// on exactly one. A failure is logged and gives neither lanes nor a refusal.
     /// </summary>
-    public SeatPlan Seating(ModeEntry entry, LobbyView view, int seed)
+    public SeatPlan Seating(ModeEntry entry, LobbyView view, int seed, IReadOnlyDictionary<string, object?>? values = null)
     {
         if (entry.Seat == null) { throw new ArgumentException($"the mode {entry.Id} has no seat function"); }
         var alone = view.Role == LobbyRole.None || view.Members.Count == 0;
@@ -232,6 +241,7 @@ public sealed class ModeHost
                 : view.Members.Where(m => m.Slot == 0).Select<LobbyMember, object?>(m => Player(m.Steam.ToString(CultureInfo.InvariantCulture))).ToList(),
             ["solo"] = alone,
             ["seed"] = seed,
+            ["options"] = values ?? SavedOptions(entry),
         };
         var host = players.Values.First(p => p.Me).Account;
         string answer;

@@ -23,6 +23,9 @@ public sealed class PluginPaths
     public string CoreConfigPath => Path.Combine(Config, "proleak.yml");
     public string SettingsPath(string id) => Path.Combine(Config, id + ".yml");
 
+    /// <summary>Where the values of a plugin's mode's options are kept between games.</summary>
+    public string ModeOptionsPath(string id, string mode) => Path.Combine(Config, id + ".mode." + mode + ".yml");
+
     public void EnsureCreated()
     {
         foreach (var d in new[] { Plugins, Config, Data, Logs, Cache }) { Directory.CreateDirectory(d); }
