@@ -28,9 +28,7 @@ public class FriendsGameGuardFromTheGameTests
             name.Name == "Natives" ? c.LoadFromAssemblyPath(Path.Combine(managed, "Natives.dll")) : null;
         AssemblyLoadContext.Default.Resolving += natives;
         var body = typeof(FriendsGameGuard).GetMethod("Connect", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var context = new AssemblyLoadContext("friends-guard", isCollectible: true);
-        context.Resolving += (c, name) =>
-            File.Exists(Path.Combine(managed, name.Name + ".dll")) ? c.LoadFromAssemblyPath(Path.Combine(managed, name.Name + ".dll")) : null;
+        var context = new InstalledGame("friends-guard", managed);
         try
         {
             var assembly = context.LoadFromAssemblyPath(Path.Combine(managed, "Assembly-CSharp.dll"));
@@ -45,7 +43,6 @@ public class FriendsGameGuardFromTheGameTests
         }
         finally
         {
-            context.Unload();
             AssemblyLoadContext.Default.Resolving -= natives;
         }
     }
