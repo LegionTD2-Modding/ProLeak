@@ -57,6 +57,10 @@
   var Navigate = window.ProLeakNavigate ? ProLeakNavigate.create(window, engine, Redraw) : null;
   // The HUD actions' tooltips, reported to plugins, which may open their extended text.
   var Tooltips = window.ProLeakTooltips ? ProLeakTooltips.create(engine, Redraw, function (m) { send(m); }) : null;
+  // The players on profiles and loading screens, reported to plugins.
+  if (window.ProLeakPlayers && Redraw) {
+    ProLeakPlayers.create(Redraw, function () { return window.globalState ? globalState.matchmakerQueue : ''; }, function (m) { send(m); });
+  }
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // The restart button on the card of an installed ProLeak update. The game's card has no
   // buttons, so the click is caught on its way down; the card then closes on the same click.

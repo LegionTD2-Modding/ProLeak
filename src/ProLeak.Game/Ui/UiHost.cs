@@ -25,7 +25,7 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js", "lobbygame.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "players.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js", "lobbygame.js",
         "debug/sandbox-start.png", "debug/sandbox-start-hover.png", "debug/sandbox-clear.png", "debug/sandbox-clear-hover.png",
         "debug/sandbox-pause.png", "debug/sandbox-pause-hover.png", "debug/sandbox-pause-on.png", "debug/sandbox-pause-on-hover.png",
         "debug/sandbox-unlock.png", "debug/sandbox-unlock-hover.png", "debug/sandbox-lock.png", "debug/sandbox-lock-hover.png",
@@ -67,8 +67,8 @@ internal sealed class UiHost
 
     public event Action<string>? FromJs;
 
-    /// <summary>The page reports a HUD action's tooltip shown or hidden: the event's name and fields.</summary>
-    public event Action<string, Dictionary<string, object?>>? Tooltip;
+    /// <summary>The page reports what it shows (a HUD action's tooltip, a player's profile or loading card): the event's name and fields.</summary>
+    public event Action<string, Dictionary<string, object?>>? PageEvent;
 
     /// <summary>The game bound its UI view: the game is running. Raised on the main thread.</summary>
     public event Action? Bound;
@@ -133,6 +133,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/hud.js\"></script>"
                    + "<script src=\"proleak/navigate.js\"></script>"
                    + "<script src=\"proleak/tooltips.js\"></script>"
+                   + "<script src=\"proleak/players.js\"></script>"
                    + "<script src=\"proleak/hudchat.js\"></script>"
                    + "<script src=\"proleak/stickers.js\"></script>"
                    + "<script src=\"proleak/cards.js\"></script>"
@@ -323,7 +324,16 @@ internal sealed class UiHost
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> tip
                     && ProLeak.Core.Ui.Tooltips.Fields(m.Op, tip) is { } fields)
                 {
-                    Tooltip?.Invoke(m.Op, fields);
+                    PageEvent?.Invoke(m.Op, fields);
+                }
+                return;
+            }
+            if (m.Op == "profile.shown" || m.Op == "profile.hidden" || m.Op == "loading.player_shown")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> shown
+                    && ProLeak.Core.Ui.ShownPlayers.Fields(m.Op, shown) is { } player)
+                {
+                    PageEvent?.Invoke(m.Op, player);
                 }
                 return;
             }

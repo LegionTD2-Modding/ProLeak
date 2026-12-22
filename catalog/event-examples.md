@@ -189,6 +189,18 @@ def no_spell_upgrades(ev):
     ev.cancel()
 ```
 
+## loading.player_shown
+
+```python
+from proleak import log, on
+
+
+@on("loading.player_shown")
+def opponent(ev):
+    if not ev.name.endswith(" Bot"):
+        log.info(f"{ev.name} plays in slot {ev.slot} ({ev.queue})")
+```
+
 ## mastermind.choosing
 
 ```python
@@ -374,6 +386,28 @@ from proleak import on, ui
 @on("player.reconnected")
 def back(ev):
     ui.toast(ev.player.name, header="Reconnected")
+```
+
+## profile.hidden
+
+```python
+from proleak import log, on
+
+
+@on("profile.hidden")
+def closed(ev):
+    log.debug(f"Profile {ev.player_id} closed")
+```
+
+## profile.shown
+
+```python
+from proleak import log, on
+
+
+@on("profile.shown")
+def opened(ev):
+    log.info(f"Looking at {ev.name}")
 ```
 
 ## purchase.cancelled

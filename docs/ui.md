@@ -268,6 +268,24 @@ def always_extended(ev):
         ui.extend_tooltip(ev.action)
 ```
 
+## Profiles and loading screens
+
+`profile.shown` fires when the game displays a player's profile, with the player's `name` and
+`player_id` (their account ID). `profile.hidden` fires when the profile's Overview tab closes or
+displays another player.
+
+`loading.player_shown` fires for each player on the loading screen, with their `slot`, `name` and
+the game's `queue`. It fires again if the name or queue changes.
+
+```python
+from proleak import on, ui
+
+
+@on("profile.shown")
+def opened(ev):
+    ui.toast(f"Looking at {ev.name}")
+```
+
 ## Menu navigation
 
 `ui.open_menu(view, tab=None, unit=None)` opens a game menu as if the player navigated there.

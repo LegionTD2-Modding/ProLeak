@@ -359,7 +359,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.GroundImageShare = UiHost.ShareGroundImage;
             services.IconShare = UiHost.SharePluginIcon;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
-            UiHost.Tooltip += (name, fields) =>
+            UiHost.PageEvent += (name, fields) =>
             {
                 var rt = Runtime;
                 if (rt != null && rt.Bus.HasHandlers(name, ProLeak.Core.Events.Phase.Post)) { rt.Bus.Post(name, new ProLeak.Core.Events.DictionaryPayload(fields), rt.Frame); }

@@ -3,7 +3,7 @@ using ProLeak.Core.Events;
 
 namespace ProLeak.Core.Curated;
 
-/// <summary>Mouse and keyboard events. Handlers observe; the game's own input still runs.</summary>
+/// <summary>Mouse and keyboard events, and what the game's page shows. Handlers observe; the game's own input still runs.</summary>
 public static class InputSpecs
 {
     public static readonly EventSpec Click = new("input.click", EventOrigin.Curated, new[]
@@ -65,5 +65,23 @@ public static class InputSpecs
         CuratedFields.Field("action", FieldType.Integer, typeof(int), doc: "The HUD action whose tooltip went."),
     }, cancellable: false, postOnly: true, doc: "The tooltip of a HUD action goes (the cursor leaves its button).");
 
-    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked, TooltipShown, TooltipHidden };
+    public static readonly EventSpec ProfileShown = new("profile.shown", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("name", FieldType.String, typeof(string), doc: "The player's name."),
+        CuratedFields.Field("player_id", FieldType.String, typeof(string), doc: "The player's account id, the game's playFabId."),
+    }, cancellable: false, postOnly: true, doc: "A player's profile shows on its Overview tab, once the game has loaded it.");
+
+    public static readonly EventSpec ProfileHidden = new("profile.hidden", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("player_id", FieldType.String, typeof(string), doc: "The player's account id, as profile.shown gave it."),
+    }, cancellable: false, postOnly: true, doc: "The profile's Overview tab closes or shows another player.");
+
+    public static readonly EventSpec LoadingPlayerShown = new("loading.player_shown", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("slot", FieldType.Integer, typeof(int), doc: "The player's slot, 1 to 8."),
+        CuratedFields.Field("name", FieldType.String, typeof(string), doc: "The player's name. The names of bots end in \" Bot\"."),
+        CuratedFields.Field("queue", FieldType.String, typeof(string), doc: "The game's queue, for example Normal (ranked), Classic or Custom."),
+    }, cancellable: false, postOnly: true, doc: "A player's card shows on the loading screen. It fires again when the card's name or the queue changes.");
+
+    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked, TooltipShown, TooltipHidden, ProfileShown, ProfileHidden, LoadingPlayerShown };
 }
