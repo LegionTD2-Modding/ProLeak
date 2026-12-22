@@ -198,6 +198,43 @@ def test_starting_a_thread_in_a_handler_is_allowed(bridge):
     assert done == [1]
 
 
+def test_starting_a_thread_in_a_handler_is_allowed_where_the_library_is_zipped():
+    # The game's Python has its library in a zip: code there names its file without a folder.
+    script = """
+import pathlib, sys, sysconfig, types
+path = pathlib.Path(sysconfig.get_path("stdlib")) / "threading.py"
+threading = types.ModuleType("threading")
+threading.__file__ = str(path)
+sys.modules["threading"] = threading
+exec(compile(path.read_text(), "threading.py", "exec"), threading.__dict__)
+from proleak import _runtime
+from proleak.errors import BlockingCallOnMainThread
+from tests.fakes import FakeBridge
+_runtime.install(FakeBridge(), route_stdio=False)
+done = []
+thread = threading.Thread(target=done.append, args=(1,))
+_runtime.invoke("p.a", 1000, thread.start)
+thread.join()
+assert done == [1]
+try:
+    _runtime.invoke("p.a", 1000, threading.Event().wait, 0.01)
+except BlockingCallOnMainThread:
+    print("passed")
+"""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    ran = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, timeout=30)
+    assert ran.stdout.strip() == "passed", ran.stderr
+
+
+def test_a_thread_starting_in_a_handler_may_wait_for_its_locks(bridge):
+    thread = threading.Thread(target=lambda: None)
+    lock = thread._started._cond._lock
+    lock.acquire()
+    threading.Timer(0.05, lock.release).start()
+    _runtime.invoke("p.a", 1000, thread.start)
+    thread.join()
+
+
 def test_require_main_refuses_on_a_worker_thread(bridge):
     errors = []
     t = threading.Thread(target=lambda: errors.append(_try(lambda: _runtime.require_main("chat.say"))))

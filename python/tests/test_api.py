@@ -1,3 +1,4 @@
+import socket
 import threading
 import time
 
@@ -5,7 +6,7 @@ import pytest
 
 from proleak import _runtime, chat, on, off, plugins, server, settings, tasks, timers
 from proleak._events import Event
-from proleak.errors import NotAllowedHere, PostOnlyEvent, WrongThread
+from proleak.errors import BlockingCallOnMainThread, NotAllowedHere, PostOnlyEvent, WrongThread
 from tests.fakes import FakeCtx
 
 
@@ -129,6 +130,33 @@ def test_timer_cancel(bridge):
     t.cancel()
     _runtime.tick(1)
     assert hits == []
+
+
+def test_run_in_thread_waits_out_a_worker_holding_its_lock(bridge):
+    def handler():
+        fut = tasks.run_in_thread(lambda: 7)
+        with pytest.raises(BlockingCallOnMainThread):
+            time.sleep(0.01)
+        return fut
+
+    as_plugin("p.busy", lambda: tasks.run_in_thread(int)).result(2)
+    lock = tasks._pools["p.busy"]._idle_semaphore._cond._lock   # a worker takes it as it finishes
+    lock.acquire()
+    threading.Timer(0.05, lock.release).start()
+    assert as_plugin("p.busy", lambda: _runtime.invoke("p.busy", 1000, handler)).result(2) == 7
+
+
+def test_spawn_starts_its_loop_in_a_handler_where_socket_pairs_connect(bridge, monkeypatch):
+    # Windows has no socketpair of its own: Python connects two sockets.
+    monkeypatch.setattr(socket, "socketpair", socket._fallback_socketpair)
+    monkeypatch.setattr(tasks, "_loop", None)
+
+    async def answer():
+        return 7
+
+    fut = as_plugin("p.loop", lambda: _runtime.invoke("p.loop", 1000, lambda: tasks.spawn(answer())))
+    assert fut.result(2) == 7
+    tasks._loop.call_soon_threadsafe(tasks._loop.stop)
 
 
 def test_run_in_thread_attributes_owner_and_stops_on_unload(bridge):

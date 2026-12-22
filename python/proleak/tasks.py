@@ -75,7 +75,7 @@ def run_in_thread(fn: Callable, *args, **kwargs) -> concurrent.futures.Future:
             tasks.run_in_thread(fetch, "https://example.com/motd.txt")
     """
     owner = _runtime.owner_of(fn)
-    with _lock:
+    with _runtime.short_waits(), _lock:
         pool = _pools.get(owner)
         created = pool is None
         if created:
@@ -97,15 +97,17 @@ def run_in_thread(fn: Callable, *args, **kwargs) -> concurrent.futures.Future:
             with _lock:
                 _running.get(owner, set()).discard(ident)
 
-    return pool.submit(work)
+    with _runtime.short_waits():
+        return pool.submit(work)
 
 
 def _shutdown(owner):
-    with _lock:
-        pool = _pools.pop(owner, None)
-        idents = _running.pop(owner, set())
-    if pool is not None:
-        pool.shutdown(wait=False, cancel_futures=True)
+    with _runtime.short_waits():
+        with _lock:
+            pool = _pools.pop(owner, None)
+            idents = _running.pop(owner, set())
+        if pool is not None:
+            pool.shutdown(wait=False, cancel_futures=True)
     for ident in idents:
         ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(ident), ctypes.py_object(PluginUnloaded))
 
@@ -145,7 +147,7 @@ def _drain_main():
 
 def _get_loop():
     global _loop
-    with _loop_lock:
+    with _runtime.short_waits(), _loop_lock:
         if _loop is None:
             _loop = asyncio.new_event_loop()
             threading.Thread(target=_loop.run_forever, name="proleak-asyncio", daemon=True).start()
@@ -182,7 +184,8 @@ def spawn(coro: Coroutine) -> concurrent.futures.Future:
     """
     frame = getattr(coro, "cr_frame", None)
     owner = (_runtime._owner_for_module(frame.f_globals.get("__name__")) if frame else None) or _runtime.owner_of()
-    fut = asyncio.run_coroutine_threadsafe(_owned(owner, coro), _get_loop())
+    with _runtime.short_waits():
+        fut = asyncio.run_coroutine_threadsafe(_owned(owner, coro), _get_loop())
     token = _runtime.own(owner, "async_task", fut.cancel)
 
     def done(_f):
@@ -191,7 +194,8 @@ def spawn(coro: Coroutine) -> concurrent.futures.Future:
         except Exception: # noqa: BLE001
             pass
 
-    fut.add_done_callback(done)
+    with _runtime.short_waits():
+        fut.add_done_callback(done)
     return fut
 
 

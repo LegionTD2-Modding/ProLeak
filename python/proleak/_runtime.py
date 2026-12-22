@@ -463,18 +463,32 @@ def owner_of(fn=None):
 
 # blocking-call guards
 
+_thread_state = threading.local()
+
+
+class short_waits:
+    """Lets ProLeak's own code make the short internal waits of handing work to a thread. A
+    plugin's code never runs inside it."""
+
+    def __enter__(self):
+        _thread_state.short_waits = getattr(_thread_state, "short_waits", 0) + 1
+
+    def __exit__(self, *exc):
+        _thread_state.short_waits -= 1
+
+
 def _in_main_handler():
-    return bool(_deadlines) and threading.get_ident() == MAIN_IDENT
+    return bool(_deadlines) and threading.get_ident() == MAIN_IDENT and not getattr(_thread_state, "short_waits", 0)
 
 
-_THREADING_FILE = threading.__file__
+_THREAD_START = threading.Thread.start.__code__
 
 
 def _inside_thread_start():
     """True when threading's own Thread.start is waiting for its new thread (a short internal wait)."""
     frame = sys._getframe(2)
-    while frame is not None and frame.f_code.co_filename in (_THREADING_FILE, __file__):
-        if frame.f_code.co_name == "start":
+    while frame is not None and frame.f_code.co_filename in _SHIELDED:
+        if frame.f_code is _THREAD_START:
             return True
         frame = frame.f_back
     return False
@@ -514,7 +528,7 @@ class _GuardedLock:
             return True
         if not blocking or timeout == 0:
             return False
-        if _in_main_handler():
+        if _in_main_handler() and not _inside_thread_start():
             raise BlockingCallOnMainThread("waiting for a lock blocks the game; use proleak.tasks.run_in_thread")
         return self._lock.acquire(blocking, timeout)
 
