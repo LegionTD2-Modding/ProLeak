@@ -2342,7 +2342,7 @@ class Game:
     def unit_spell(self, key: str, cast: Callable[[Player, Unit], bool | None], *, title: str, text: str, image: str, gold: int,
                    ready: Callable[[Player, Unit], bool] | None = None) -> None:
         """Sells a spell on fighters. When a player selects a living fighter of their side, the
-        spell appears over the bottom bar with its price on the icon and a tooltip. A click casts
+        spell appears on the bottom bar with its price on the icon and a tooltip. A click casts
         it on that fighter. The icon is grayed out while the player cannot pay or while
         `ready` returns False, and the server rejects the cast in the same cases. Set it in `setup`
         or at any time in the game.

@@ -1585,6 +1585,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::SendInGameChatMessage
+  .method public hidebysig static void  SetSavedHudSource(valuetype [Natives]aag.Natives.HudSection section,
+                                                          int16 unit) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::SetSavedHudSource
   .method public hidebysig static void  RefreshHudSource(valuetype [Natives]aag.Natives.HudSection section) cil managed
   {
     .maxstack  8
@@ -1597,6 +1604,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::GetHudSourceUnit
+  .method public hidebysig static int16  GetSavedHudSourceUnit(valuetype [Natives]aag.Natives.HudSection section) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::GetSavedHudSourceUnit
   .method public hidebysig static int16  GetHudShortcutUnit(valuetype [Natives]aag.Natives.HudShortcut section) cil managed
   {
     .maxstack  8

@@ -1962,6 +1962,7 @@
        extends [mscorlib]System.Object
 {
   .field public initonly string AbilityType
+  .field public initonly valuetype [GameData]aag.GameData.Actions.OrderStrings OrderString
 } // end of class aag.Natives.Lib.Properties.AbilityProperties
 .class public auto ansi aag.Natives.Lib.Properties.PlayerProperties
        extends [mscorlib]System.Object

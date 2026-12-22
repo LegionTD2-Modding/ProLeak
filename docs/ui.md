@@ -225,15 +225,17 @@ Screen buttons remain. End screen lines and banners remain until the next game l
   the game's subtitle there. Each plugin has one line. `ui.end_line(None)` removes it.
 - `ui.end_banner(text, file=, color=)` replaces Victory or Defeat with a text when a game ends, and
   the emblem above it with a PNG or JPG of the plugin (750 by 250 pixels, at most 2 MB). `color`
-  sets the glow behind the text. `ui.end_banner(None)` restores the game's banner.
+  sets the glow behind the text. Line breaks in the text are kept. `ui.end_banner(None)` restores
+  the game's banner.
 - `ui.announce(text, look=, seconds=)` shows a text in the game's announcer, where the game shows
   Fight and Build. `look="battle"` (the default) and `look="defend"` select the pictures around
   the text. The text disappears after 3 seconds by default. `ui.announce(None)` removes it early.
 - `ui.top_buttons([(label, on_click), ...])` adds buttons below the top bar's pause button,
   styled like the replay wave controls. Pass an empty list to remove them.
 - `ui.hide_hud(*parts)` hides `"ready_button"`, `"fighter_buttons"` (only the bottom bar's fighter
-  buttons, not the bar itself), `"lane_mercenaries"` (received mercenaries above each cave) or
-  `"announcements"` (the game's Fight and Build texts). Parts remain hidden across HUD redraws
+  buttons, not the bar itself), `"lane_mercenaries"` (received mercenaries above each cave),
+  `"announcements"` (the game's Fight and Build texts), or `"west_king"` and `"east_king"` (a king's
+  portrait, health bar and tooltip in the top bar). Parts remain hidden across HUD redraws
   while any plugin hides them. `ui.hide_hud()` restores the parts hidden by the calling plugin.
 - `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen,
   styled like its main button (Start Challenge on `"weekly_challenge"`, the weekly challenge

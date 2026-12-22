@@ -471,10 +471,10 @@ line replaces the old one. `player.clear_cooldown(unit_type)` ends it, and `play
 each cooling line's base type to the milliseconds left. Cooldowns count game time, so they stop
 while the game is paused.
 
-On the player's build bar, every button of a cooling line shows a dark overlay for the share of
-the cooldown left and the whole seconds left in large digits. Upgrade buttons show it too, unless
-`upgrade` is False. The HUD updates at the end of the server tick, after a rejected action, and
-when the player rejoins.
+On the player's build bar, every button of a cooling line is grayed out, as when the player lacks
+gold. A ring on it shows the whole seconds left and loses its arc as they pass. Upgrade buttons
+show it too, unless `upgrade` is False. The HUD updates at the end of the server tick, after a
+rejected action, and when the player rejoins.
 
 ```python
 @modes.on("fighter.placed")
@@ -486,9 +486,11 @@ def cool_down(ev):
 ## Unit spells
 
 `game.unit_spell(key, cast, title=..., text=..., image=..., gold=...)` sells a spell on
-fighters. When a player selects a living fighter of their side, the spell appears over the bottom bar
-with its price on the icon and a tooltip in the game's style. A click casts it on the selected
-fighter. Other units, such as kings and mercenaries, have no unit spells. A mode has at most 6.
+fighters. When a player selects a living fighter of their side, the spell appears on the bottom
+bar with its price on the icon and a tooltip in the game's style. For the player's own fighter, it
+appears next to the upgrades and the Sell button. For a teammate's fighter, the bar shows only the
+spells. A click casts it on the selected fighter. Other units, such as kings and mercenaries, have
+no unit spells. A mode has at most 6.
 
 ```python
 def heal(player, unit):
@@ -579,6 +581,10 @@ def setup(game):
 - A lane leaks when a wave's last unit has left it and at least one of them went past its end.
   While one is still on the lane, a new fighter can hold it back. After a leak, the lane's next
   leak counts once a fighter has been placed on the lane again.
+- Workers gather mythium from the first spawn on. Players can hire mercenaries and buy king
+  upgrades at any time, and queued ones are bought as soon as they are affordable.
+- When a player selects one of their fighters, the bottom bar shows its upgrades and Sell button,
+  as in a build phase.
 - Players can sell a fighter at any time. A sale pays the fighter's whole value, or what the
   `sell_value` policy answers. An upgrade cannot be undone.
 - The `build_seconds` and `next_wave` policies apply only to the official cycle.

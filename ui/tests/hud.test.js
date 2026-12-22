@@ -51,16 +51,19 @@ function hud(win) {
   return Object.assign(p, { h, sent, followed, redraw });
 }
 
+const barLine = (t) => all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
+
 test('a king bar sits under its king and fills from its own side', () => {
   const t = hud();
   t.h.kingBar({ id: 'a.b/kingbar/west', side: 'west', value: 0.25 });
-  const outer = all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
-  assert.ok(outer);
+  const line = barLine(t);
+  assert.ok(line);
+  const outer = line.parentNode;
   assert.strictEqual(outer.style.left, '100px');
   assert.strictEqual(outer.style.width, '200px');
-  assert.strictEqual(outer.children[0].style.width, '25%');
-  assert.ok(outer.children[0].style.cssText.indexOf('right: 0') >= 0);
-  assert.ok(outer.children[0].style.backgroundImage.indexOf('lifebar_gold') >= 0);
+  assert.strictEqual(line.children[0].style.width, '25%');
+  assert.ok(line.children[0].style.cssText.indexOf('right: 0') >= 0);
+  assert.ok(line.children[0].style.backgroundImage.indexOf('lifebar_gold') >= 0);
   assert.deepStrictEqual(t.followed[0].names, ['Masthead', 'Kings', 'Wave']);
   // The game drew the kings again without it: the bar is put back with the redraw.
   outer.parentNode.removeChild(outer);
@@ -73,7 +76,7 @@ test('a king bar sits under its king and fills from its own side', () => {
 test('king bar hover shows tooltip', () => {
   const t = hud();
   t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: '430 / 900' });
-  const outer = all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
+  const outer = barLine(t).parentNode;
   assert.strictEqual(outer.className, 'simple-tooltip tab-tooltip-below');
   assert.strictEqual(outer.style.pointerEvents, 'auto');
   const tip = outer.children[1];
@@ -88,10 +91,40 @@ test('tooltip None removes it', () => {
   const t = hud();
   t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: '430 / 900' });
   t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: null });
-  const outer = all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
+  const outer = barLine(t).parentNode;
   assert.strictEqual(outer.children.length, 1);
   assert.strictEqual(outer.className, '');
   assert.strictEqual(outer.style.pointerEvents, 'none');
+});
+
+// The game shows a king's tooltip while the mouse is anywhere in the king's part of the top bar.
+test('a king bar and the pixels around it stand outside the king\'s part', () => {
+  const t = hud();
+  t.h.kingBar({ id: 'a.b/kingbar/west', side: 'west', value: 0.5, tooltip: '430 / 900' });
+  const line = barLine(t);
+  const outer = line.parentNode;
+  assert.strictEqual(outer.parentNode, t.masthead);
+  // The bar is at 26 to 32, and the mouse is on it from 21 to 37.
+  assert.deepStrictEqual([outer.style.top, outer.style.height, line.style.top], ['21px', '16px', '5px']);
+  // A second plugin's bar follows without a gap or an overlap.
+  t.h.kingBar({ id: 'c.d/kingbar/west', side: 'west', value: 0.5, tooltip: '1 / 2' });
+  assert.deepStrictEqual([outer.style.top, outer.style.height], ['21px', '12px']);
+  const second = t.masthead.children[t.masthead.children.length - 1];
+  assert.deepStrictEqual([second.style.top, second.style.height], ['33px', '11px']);
+});
+
+test('a hidden king leaves the top bar with its plugin bar until the game is left', () => {
+  const t = hud();
+  const king = (cover) => t.doc.getElementById(cover).parentNode;
+  t.h.hide({ id: 'a.b/hide', parts: ['east_king'] });
+  assert.strictEqual(king('RightKingGlowCover').style.display, 'none');
+  assert.ok(!king('LeftKingGlowCover').style.display);
+  // The game draws the king again.
+  king('RightKingGlowCover').style.display = '';
+  t.redraw();
+  assert.strictEqual(king('RightKingGlowCover').style.display, 'none');
+  t.h.left();
+  assert.strictEqual(king('RightKingGlowCover').style.display, '');
 });
 
 // The game's end screen: its result block with the title and the subtitle.
@@ -594,7 +627,7 @@ function action(t, image, under) {
 }
 
 function cooling(t) {
-  t.doc.getElementsByClassName = (name) => all(t.body).filter((n) => n.className === name);
+  t.doc.getElementsByClassName = (name) => all(t.body).filter((n) => (' ' + n.className + ' ').indexOf(' ' + name + ' ') >= 0);
   t.doc.getElementById = (id) => all(t.body).find((n) => n.id === id) || null;
 }
 
@@ -609,25 +642,41 @@ function clocked() {
 const told = (lines, rate) => ({ id: 'core/cooldowns', data: JSON.stringify({ lines, rate: rate === undefined ? 1 : rate }) });
 const overlay = (li) => li.children.find((c) => c.className === 'proleak-cooldown') || null;
 
-test('cooling button shows seconds and sweep', () => {
+// What a canvas was last asked to draw: its last arc, as the share of the circle.
+function ringing(t) {
+  const create = t.doc.createElement;
+  t.doc.createElement = (tag) => {
+    const n = create(tag);
+    if (tag === 'canvas') {
+      const ctx = { clearRect() {}, beginPath() {}, fill() {}, stroke() {}, arc(x, y, r, from, to) { n.share = (to - from) / (2 * Math.PI); } };
+      n.getContext = () => ctx;
+    }
+    return n;
+  };
+}
+
+test('a cooling button is grayed with the seconds left in a ring that loses its arc', () => {
   const win = clocked();
   const t = hud(win);
   cooling(t);
   const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  ringing(t);
   const warrior = action(t, 'Icons/BoneWarrior.png', bar);
   const other = action(t, 'Icons/Proton.png', bar);
   t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png', 'Icons/BoneCrusher.png'], left: 7500, length: 10000, upgrade: true }]));
   const shown = overlay(warrior);
   assert.ok(shown);
-  assert.strictEqual(shown.children[0].style.height, '75%');
+  assert.strictEqual(shown.children[0].share.toFixed(2), '0.75');
+  assert.strictEqual(warrior.className, 'Action proleak-cooling');
+  assert.strictEqual(other.className, 'Action');
   assert.strictEqual(shown.children[1].textContent, '8');
   assert.strictEqual(overlay(other), null);
   win.tick(2600);
   assert.strictEqual(overlay(warrior).children[1].textContent, '5');
-  assert.strictEqual(overlay(warrior).children[0].style.height, '49%');
+  assert.strictEqual(overlay(warrior).children[0].share.toFixed(2), '0.49');
 });
 
-test('sweep clears at zero', () => {
+test('the ring and the gray go at zero', () => {
   const win = clocked();
   const t = hud(win);
   cooling(t);
@@ -636,6 +685,7 @@ test('sweep clears at zero', () => {
   t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png'], left: 1000, length: 10000, upgrade: true }]));
   win.tick(1000);
   assert.strictEqual(overlay(warrior), null);
+  assert.strictEqual(warrior.className, 'Action');
   assert.ok(win.ticks.every((fn) => fn === null));
 });
 
@@ -729,11 +779,11 @@ test('continuous play keeps the build bar\'s build phase look until the game is 
 });
 
 // The selected unit's spells as the server tells them.
-const spells = (unit, list) => ({ id: 'core/unit_spells', data: JSON.stringify({ unit, spells: list }) });
+const spells = (unit, list, own) => ({ id: 'core/unit_spells', data: JSON.stringify({ unit, own: own !== false, spells: list }) });
 const HEAL = { key: 'health', title: 'Full <health>', text: 'Restores all health.', image: 'icons/Stimpack.png', gold: 50, ready: true };
 const MANA = { key: 'mana', title: 'Full mana', text: 'Restores all mana.', image: 'icons/Booster.png', gold: 25, ready: false };
 
-test('the selected unit\'s spells stand over the bottom bar with their price and tooltip', () => {
+test('the selected unit\'s spells stand on the bottom bar with their price and tooltip', () => {
   const t = hud();
   const bar = t.body.appendChild(node('div', 'DashboardWindow'));
   t.h.unitSpells(spells(7, [HEAL, MANA]));
@@ -744,6 +794,45 @@ test('the selected unit\'s spells stand over the bottom bar with their price and
   assert.match(heal.innerHTML, /proleak-unit-spell-price">50<img src="hud\/img\/icons\/Gold\.png">/);
   assert.match(heal.innerHTML, /<div class="header">Full &lt;health&gt;<\/div>/);
   assert.ok(heal.innerHTML.indexOf('grayed-out') < 0 && mana.innerHTML.indexOf('grayed-out') >= 0);
+});
+
+// The bar with a selected fighter's own buttons, at the game's places for them.
+function fighterBar(t, places, scale) {
+  t.doc.getElementsByClassName = (name) => all(t.body).filter((n) => n.className === name);
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  places.forEach((p) => { action(t, 'Icons/X.png', bar).style.left = Math.round((24 + 71 * (p - 1)) * (scale || 1)) + 'px'; });
+  return bar;
+}
+
+const lefts = (t) => t.doc.getElementById('proleak-unit-spells').children.map((c) => c.style.left);
+
+test('the spells take the last places the fighter\'s own buttons leave free, at any UI scale', () => {
+  const t = hud();
+  fighterBar(t, [1, 2, 6]);
+  t.h.unitSpells(spells(7, [HEAL, MANA]));
+  assert.deepStrictEqual(lefts(t), ['213px', '284px']);
+  const wide = hud({ getUiScale: () => 1.25 });
+  fighterBar(wide, [1, 5, 6], 1.25);
+  wide.h.unitSpells(spells(7, [HEAL, MANA]));
+  assert.deepStrictEqual(lefts(wide), ['178px', '266px']);
+});
+
+test('spells without room on the bar stand over it', () => {
+  const t = hud();
+  fighterBar(t, [1, 2, 3, 5, 6]);
+  t.h.unitSpells(spells(7, [HEAL, MANA]));
+  assert.strictEqual(t.doc.getElementById('proleak-unit-spells').className, 'over');
+});
+
+test('a teammate\'s fighter has its spells in place of the build buttons', () => {
+  const t = hud();
+  fighterBar(t, [1, 2, 3, 4, 5, 6]);
+  const rule = t.head.children[0];
+  t.h.unitSpells(spells(7, [HEAL, MANA], false));
+  assert.deepStrictEqual(lefts(t), ['0px', '71px']);
+  assert.ok(rule.textContent.indexOf('#DashboardWindow ul { visibility: hidden') >= 0);
+  t.h.unitSpells(spells(-1, []));
+  assert.ok(rule.textContent.indexOf('#DashboardWindow ul') < 0);
 });
 
 test('a click casts a ready spell on the unit it was shown for, and a gray one casts nothing', () => {
@@ -785,6 +874,14 @@ function victory(t) {
   t.doc.querySelectorAll = () => [title];
   return { header, title };
 }
+
+test('an end banner keeps its line breaks', () => {
+  const t = hud();
+  t.h.endBanner({ id: 'a.b/endbanner', text: 'WAVE 8\n4:46', color: '#ff0000' });
+  const { title } = victory(t);
+  t.redraw();
+  assert.deepStrictEqual([title.textContent, title.style.whiteSpace], ['WAVE 8\n4:46', 'pre-line']);
+});
 
 test('an end banner takes the place of Victory and of its emblem until the next game loads', () => {
   const t = hud();

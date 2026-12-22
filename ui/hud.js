@@ -14,7 +14,7 @@
 // the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay. A
 // mode's cooldowns on unit lines show on the build bar's and upgrade buttons as they count down. In
 // continuous play the build bar keeps its build phase look during the fight. A plugin's announcement
-// shows in the game's own announcer. A mode's unit spells stand over the bottom bar while a unit that
+// shows in the game's own announcer. A mode's unit spells stand on the bottom bar while a fighter that
 // takes them is selected. A plugin's end banner takes the place of Victory and Defeat.
 var ProLeakHud = (function () {
   'use strict';
@@ -25,6 +25,8 @@ var ProLeakHud = (function () {
     ready_button: '#ReadyButton { visibility: hidden !important; pointer-events: none !important; }',
     fighter_buttons: '#DashboardWindow ul { visibility: hidden !important; }',
     announcements: '',   // the game's calls to its announcer are skipped (hookAnnouncer)
+    west_king: '',       // a king's place in the top bar has no name of its own (placeKings)
+    east_king: '',
   };
   // The game grays the build bar's and the upgrade buttons out during a fight (.inactive). In
   // continuous play they keep their build phase look: what cannot be paid for stays gray.
@@ -45,6 +47,15 @@ var ProLeakHud = (function () {
   var SandboxButtonsId = 'proleak-sandbox-buttons';
   var EndLineId = 'proleak-end-line';
   var UnitSpellsId = 'proleak-unit-spells';
+  // How far around a king bar the mouse still counts as on it, in px.
+  var BarReach = 5;
+  // The bottom bar's six places, in px at UI scale 1: the first one's left, the step between two, and
+  // where the first one stands in the bar's window. The game puts a selected fighter's upgrades from the first and its sale at the last.
+  var Places = 6;
+  var FirstPlace = 24;
+  var PlaceStep = 71;
+  var RowLeft = 22;
+  var RowTop = 70;
   // Every look of the debug tiles (proleak.css), each with its hover look: loaded out of sight
   // as the page opens, so the first game draws them at once.
   var SandboxLooks = ['start', 'clear', 'pause', 'pause-on', 'unlock', 'lock', 'help'];
@@ -93,6 +104,7 @@ var ProLeakHud = (function () {
     var announcer = null;     // the game's own announcer functions, once its HUD is drawn
     var announced = null;     // the id of the plugin's announcement now shown
     var announceTimer = null;
+    var spellsAlone = false;  // a teammate's fighter is selected: its spells replace the build buttons
     var sandboxShown = false; // the debug tiles stand on the pause button
     // The game's debug mode, as ProLeak last told it, and whether ProLeak's debug controls stand in
     // for the game's own (the debug_controls setting).
@@ -109,19 +121,35 @@ var ProLeakHud = (function () {
       doc.addEventListener('mouseup', function () { slider.release(); });
     }
 
-    function kingBar(side) {
+    // A king's part of the top bar: portrait, life bar, King upgrades and tooltip.
+    function kingPart(side) {
       var cover = doc.getElementById(side === 'west' ? 'LeftKingGlowCover' : 'RightKingGlowCover');
-      return cover && cover.parentNode && cover.parentNode.querySelector ? cover.parentNode.querySelector('.progress-container') : null;
+      return cover ? cover.parentNode : null;
+    }
+
+    function kingBar(side) {
+      var part = kingPart(side);
+      return part && part.querySelector ? part.querySelector('.progress-container') : null;
+    }
+
+    function placeKings() {
+      ['west', 'east'].forEach(function (side) {
+        var part = kingPart(side);
+        var shown = hides(side + '_king') ? 'none' : '';
+        if (part && part.style && (part.style.display || '') !== shown) { part.style.display = shown; }
+      });
     }
 
     function makeBar(b) {
       b.outer = doc.createElement('div');
-      b.outer.style.cssText = 'position: absolute; height: 6px; background: rgba(0, 0, 0, 0.6); border-radius: 2px;'
-        + ' pointer-events: none;';
+      b.outer.style.cssText = 'position: absolute; pointer-events: none;';
+      b.line = doc.createElement('div');
+      b.line.style.cssText = 'position: absolute; left: 0; right: 0; height: 6px; background: rgba(0, 0, 0, 0.6); border-radius: 2px;';
+      b.outer.appendChild(b.line);
       b.fill = doc.createElement('div');
       b.fill.style.cssText = 'position: absolute; top: 0; bottom: 0; background-size: 100% 100%; border-radius: 2px;'
         + (b.side === 'west' ? ' right: 0;' : ' left: 0;');
-      b.outer.appendChild(b.fill);
+      b.line.appendChild(b.fill);
     }
 
     // The bar's tooltip, in the game's own look, shown below it on hover.
@@ -142,24 +170,32 @@ var ProLeakHud = (function () {
     }
 
     // Like the kings' bars, the west one empties from the left and the east one from the right;
-    // a second plugin's bar of the same side goes under the first.
+    // a second plugin's bar of the same side goes under the first. The bars stand in the top bar, over
+    // the king's part and outside it: the mouse on one, or on the few pixels around it, has left the
+    // king for the game, so only the bar's tooltip shows.
     function placeBars() {
       var below = { west: 0, east: 0 };
-      Object.keys(bars).sort().forEach(function (id) {
+      var ids = Object.keys(bars).sort();
+      ids.forEach(function (id, i) {
         var b = bars[id];
         var under = kingBar(b.side);
         var at = under ? under.getBoundingClientRect() : null;
-        if (!at || at.width === 0) {
+        if (!at || at.width === 0 || !doc.getElementById('Masthead')) {
           if (b.outer) { b.outer.style.display = 'none'; }
           return;
         }
         if (!b.outer) { makeBar(b); }
-        if (b.outer.parentNode !== under.parentNode) { under.parentNode.appendChild(b.outer); }
+        var masthead = doc.getElementById('Masthead');
+        if (b.outer.parentNode !== masthead) { masthead.appendChild(b.outer); }
         b.outer.style.display = '';
         var host = (b.outer.offsetParent || doc.body).getBoundingClientRect();
         b.outer.style.left = (at.left - host.left) + 'px';
         // Up against the king's bar, clear of the King upgrades under it.
-        b.outer.style.top = (at.bottom - 4 + 7 * below[b.side] - host.top) + 'px';
+        var last = !ids.slice(i + 1).some(function (next) { return bars[next].side === b.side; });
+        var above = below[b.side] === 0 ? BarReach : 0;
+        b.outer.style.top = (at.bottom - 4 + 7 * below[b.side] - above - host.top) + 'px';
+        b.outer.style.height = (above + (last ? 6 + BarReach : 7)) + 'px';
+        b.line.style.top = above + 'px';
         b.outer.style.width = at.width + 'px';
         b.fill.style.backgroundImage = 'url("' + b.image + '")';
         b.fill.style.width = (100 * Math.max(0, Math.min(1, b.value))) + '%';
@@ -365,6 +401,7 @@ var ProLeakHud = (function () {
       Object.keys(Parts).forEach(function (part) {
         if (hides(part) && Parts[part]) { css.push(Parts[part]); }
       });
+      if (spellsAlone && !hides('fighter_buttons')) { css.push(Parts.fighter_buttons); }
       if (debug.sandbox) { css.push(SandboxStyle); }
       if (continuous) { css.push(ContinuousStyle); }
       if (!rule) {
@@ -372,6 +409,7 @@ var ProLeakHud = (function () {
         (doc.head || doc.body).appendChild(rule);
       }
       rule.textContent = css.join('\n');
+      placeKings();
     }
 
     // A screen's view draws the plugins' buttons after its own children, at the bottom middle, as
@@ -488,6 +526,7 @@ var ProLeakHud = (function () {
     }
 
     function look() {
+      placeKings();
       placeBars();
       placeButtons();
     }
@@ -550,6 +589,7 @@ var ProLeakHud = (function () {
       // The game's announcement now on screen goes too: its own end is skipped from here on.
       if (shown && hides('announcements') && announced === null && announcer) { announcer.enabled(false); }
       drawHidden();
+      placeBars();
     }
 
     function screenSet(m) {
@@ -580,12 +620,14 @@ var ProLeakHud = (function () {
     }
 
     // A mode's cooldowns on unit lines (core/cooldowns). Every build bar button of a cooling line,
-    // and every upgrade button when the cooldown holds upgrades too, shows a dark overlay for the
-    // share left and the whole seconds left. The server reports the time left and its clock's rate
+    // and every upgrade button when the cooldown holds upgrades too, looks as when the gold is short,
+    // with the whole seconds left in a ring that loses its arc as they pass. The server reports the time left and its clock's rate
     // (0 while paused), and the HUD counts down from there until the next report.
     var cooldownLines = [];
     var cooldownTimer = null;
     var CooldownClass = 'proleak-cooldown';
+    var CoolingClass = 'proleak-cooling';
+    var RingSize = 96;  // the ring's own pixels, drawn smaller (proleak.css)
 
     function clock() {
       return win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now();
@@ -628,18 +670,45 @@ var ProLeakHud = (function () {
       return src.length > icon.length && src.slice(-icon.length) === icon && src.charAt(src.length - icon.length - 1) === '/';
     }
 
+    // The ring, whole at a share of 1, losing its arc clockwise from the top.
+    function drawRing(canvas, share) {
+      var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      if (!ctx) { return; }
+      var middle = RingSize / 2;
+      var top = -Math.PI / 2;
+      function arc(radius, from) {
+        ctx.beginPath();
+        ctx.arc(middle, middle, radius, from, top + 2 * Math.PI, false);
+      }
+      ctx.clearRect(0, 0, RingSize, RingSize);
+      arc(middle - 2, top);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.fill();
+      ctx.lineWidth = 9;
+      arc(middle - 8, top);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.stroke();
+      arc(middle - 8, top + 2 * Math.PI * (1 - share));
+      ctx.strokeStyle = '#ffcc00';
+      ctx.stroke();
+    }
+
     function showCooldown(li, cooldown) {
       var shown = childOf(li, function (c) { return c.className === CooldownClass; });
+      var cooling = (' ' + li.className + ' ').indexOf(' ' + CoolingClass + ' ') >= 0;
       if (!cooldown) {
         if (shown) { li.removeChild(shown); }
+        if (cooling) { li.className = li.className.replace(' ' + CoolingClass, ''); }
         return;
       }
+      if (!cooling) { li.className += ' ' + CoolingClass; }
       if (!shown) {
         shown = doc.createElement('div');
         shown.className = CooldownClass;
-        var sweep = doc.createElement('div');
-        sweep.className = 'proleak-cooldown-sweep';
-        shown.appendChild(sweep);
+        var ring = doc.createElement('canvas');
+        ring.className = 'proleak-cooldown-ring';
+        ring.width = ring.height = RingSize;
+        shown.appendChild(ring);
         var seconds = doc.createElement('div');
         seconds.className = 'proleak-cooldown-seconds';
         shown.appendChild(seconds);
@@ -653,7 +722,7 @@ var ProLeakHud = (function () {
         shown.style.height = img.offsetHeight + 'px';
       }
       var share = Math.min(1, cooldown.left / cooldown.line.length);
-      shown.children[0].style.height = Math.round(share * 100) + '%';
+      drawRing(shown.children[0], share);
       shown.children[1].textContent = String(Math.ceil(cooldown.left / 1000));
     }
 
@@ -785,6 +854,12 @@ var ProLeakHud = (function () {
       return 'rgba(' + [1, 3, 5].map(function (i) { return parseInt(color.substr(i, 2), 16); }).join(', ') + ', ' + alpha + ')';
     }
 
+    // A banner's text keeps its line breaks.
+    function writeLines(title, text) {
+      if (title.style) { title.style.whiteSpace = 'pre-line'; }
+      if (title.textContent !== text) { title.textContent = text; }
+    }
+
     function drawEndBanner() {
       var ids = Object.keys(endBanners).sort();
       if (ids.length === 0 || !doc.querySelectorAll) { return; }
@@ -799,10 +874,10 @@ var ProLeakHud = (function () {
         header.style.backgroundPosition = (b.image ? 'center, ' : '') + 'center 30vh';
         header.style.backgroundSize = (b.image ? '39.0625vw 13.02vw, ' : '') + '39.0625vw 12vh';
         header.style.textShadow = '0 0 20px ' + b.color;
-        if (titles[i].textContent !== b.text) { titles[i].textContent = b.text; }
+        writeLines(titles[i], b.text);
       }
       var title = doc.querySelector('.postgame-main .gameresult .header');
-      if (title && title.textContent !== b.text) { title.textContent = b.text; }
+      if (title) { writeLines(title, b.text); }
     }
 
     function endBannerSet(m) {
@@ -824,8 +899,11 @@ var ProLeakHud = (function () {
       drawEndLine();
     }
 
-    // A mode's unit spells (core/unit_spells): the selected unit's, over the bottom bar, in the look
-    // of the game's action buttons with the price on top. The server says which can be cast.
+    // A mode's unit spells (core/unit_spells): the selected fighter's, on the bottom bar, in the look
+    // of the game's action buttons with the price on top. The server says which can be cast. The
+    // player's own fighter has its upgrades and its sale there (the game's), and the spells take the
+    // last free places. A teammate's has the spells alone, in place of the build buttons. Spells that
+    // find no free place stand over the bar.
     var unitSpells = { unit: -1, spells: [] };
     // What the row on the page was drawn from.
     var spellsLook = '';
@@ -855,17 +933,58 @@ var ProLeakHud = (function () {
       return item;
     }
 
+    // The scale the game gives its buttons' places (its root font size is rounded).
+    function uiScale() {
+      return typeof win.getUiScale === 'function' ? win.getUiScale() : 1;
+    }
+
+    // The bar's places the game's buttons leave free, from 1.
+    function freePlaces(bar) {
+      var taken = {};
+      var scale = uiScale();
+      var actions = typeof doc.getElementsByClassName === 'function' ? doc.getElementsByClassName('Action') : [];
+      for (var i = 0; i < actions.length; i++) {
+        if (within(actions[i], bar)) { taken[Math.round((parseFloat(actions[i].style.left) / scale - FirstPlace) / PlaceStep) + 1] = true; }
+      }
+      var free = [];
+      for (var n = 1; n <= Places; n++) {
+        if (!taken[n]) { free.push(n); }
+      }
+      return free;
+    }
+
+    function spellPlaces(bar) {
+      var count = unitSpells.spells.length;
+      if (unitSpells.own === false) { return unitSpells.spells.map(function (s, i) { return i + 1; }); }
+      var free = freePlaces(bar);
+      return free.length >= count ? free.slice(free.length - count) : null;
+    }
+
     function drawUnitSpells() {
       var shown = doc.getElementById(UnitSpellsId);
       var bar = doc.getElementById('DashboardWindow');
-      var look = JSON.stringify(unitSpells);
+      var places = bar && unitSpells.spells.length > 0 ? spellPlaces(bar) : null;
+      var alone = unitSpells.spells.length > 0 && unitSpells.own === false;
+      if (alone !== spellsAlone) {
+        spellsAlone = alone;
+        drawHidden();
+      }
+      var look = JSON.stringify([unitSpells, places, uiScale()]);
       if (shown && bar && shown.parentNode === bar && spellsLook === look) { return; }
       if (shown && shown.parentNode) { shown.parentNode.removeChild(shown); }
       if (!bar || unitSpells.spells.length === 0) { return; }
       var row = doc.createElement('div');
       row.id = UnitSpellsId;
+      row.className = places ? '' : 'over';
+      if (places) {
+        row.style.left = Math.round(RowLeft * uiScale()) + 'px';
+        row.style.top = Math.round(RowTop * uiScale()) + 'px';
+      }
       spellsLook = look;
-      unitSpells.spells.forEach(function (s) { row.appendChild(spellButton(s, unitSpells.unit)); });
+      unitSpells.spells.forEach(function (s, i) {
+        var button = row.appendChild(spellButton(s, unitSpells.unit));
+        if (places) { button.style.left = Math.round(PlaceStep * (places[i] - 1) * uiScale()) + 'px'; }
+      });
       bar.appendChild(row);
     }
 

@@ -2220,7 +2220,8 @@ def end_banner(text: str | None, *, file: str | None = None, color: str = "#8a4f
     loads. When several plugins set one, the first in plugin order shows.
 
     Args:
-        text: The text. None or empty brings the game's banner back.
+        text: The text, on several lines when it contains line breaks. None or empty brings the game's
+            banner back.
         file: A PNG or JPG in the plugin's folder, at most 2 MB, drawn at the size of the game's
             emblem (750 by 250 pixels). None shows no emblem.
         color: The color of the glow behind the text, such as `"#ff4040"`.
@@ -2325,7 +2326,7 @@ def ready_button(on_press: Callable[[], None] | None, *, text: str = "") -> None
              {"op": "hud.ready", "text": None})
 
 
-HUD_PARTS = ("ready_button", "fighter_buttons", "lane_mercenaries", "announcements")
+HUD_PARTS = ("ready_button", "fighter_buttons", "lane_mercenaries", "announcements", "west_king", "east_king")
 """The HUD parts [hide_hud][proleak.ui.hide_hud] hides."""
 
 
@@ -2333,7 +2334,8 @@ def hide_hud(*parts: str) -> None:
     """Hides parts of the game's HUD while the plugin asks, however often the game draws them:
     `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons, the
     bar itself staying), `"lane_mercenaries"` (the mercenaries a lane received, shown over its
-    cave), `"announcements"` (the game's Fight and Build texts at the bottom of the screen). A call
+    cave), `"announcements"` (the game's Fight and Build texts at the bottom of the screen),
+    `"west_king"` and `"east_king"` (a king's portrait, health bar and tooltip in the top bar). A call
     replaces the plugin's hidden parts, and `hide_hud()` shows them all again.
     A part stays hidden while any plugin hides it.
 
