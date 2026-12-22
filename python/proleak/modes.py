@@ -467,7 +467,7 @@ class BotControl:
     def areas(self) -> list[tuple[int, float]]:
         """The build areas it fills, as `(index, share)`: the index into its lane's
         [build_areas][proleak.modes.Lane.build_areas] and the share of its value placed there.
-        Each place goes to the area furthest below its share. An empty list restores its own
+        Each placement goes to the area furthest below its share. An empty list restores its own
         squares."""
         with mapped():
             raw = self._game._raw.BotAreasOf(self._slot)

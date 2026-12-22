@@ -115,6 +115,7 @@ public static class UiProtocol
         ["waves.looks"] = new[] { "id" },
         ["waves.vote"] = new[] { "id" },
         ["hud.king_bar"] = new[] { "id" },
+        ["hud.end_line"] = new[] { "id" },
         ["hud.buttons"] = new[] { "id" },
         ["hud.objectives"] = new[] { "id" },
         ["hud.hide"] = new[] { "id" },

@@ -403,11 +403,22 @@ def test_the_waves_bar_takes_each_plugins_wish_and_gives_it_back_on_unload(bridg
 
 def test_a_king_bar_is_set_per_side_and_taken_away_on_unload(bridge):
     as_plugin("p.kb", lambda: ui.king_bar("west", 1.4))
-    assert sent(bridge, "hud.king_bar")[-1] == {"op": "hud.king_bar", "id": "p.kb/kingbar/west", "side": "west", "value": 1.0, "image": None}
+    assert sent(bridge, "hud.king_bar")[-1] == {"op": "hud.king_bar", "id": "p.kb/kingbar/west", "side": "west", "value": 1.0, "image": None, "tooltip": None}
+    as_plugin("p.kb", lambda: ui.king_bar("west", 0.5, tooltip="430 / 900"))
+    assert sent(bridge, "hud.king_bar")[-1]["tooltip"] == "430 / 900"
     with pytest.raises(ValueError, match="west or east"):
         as_plugin("p.kb", lambda: ui.king_bar("north", 0.5))
     bridge.release_owner("p.kb")
     assert sent(bridge, "hud.king_bar")[-1] == {"op": "hud.king_bar", "id": "p.kb/kingbar/west", "side": "west", "value": None}
+
+
+def test_an_end_line_is_set_and_taken_away_on_unload(bridge):
+    as_plugin("p.el", lambda: ui.end_line("12:34 held"))
+    assert sent(bridge, "hud.end_line")[-1] == {"op": "hud.end_line", "id": "p.el/endline", "text": "12:34 held"}
+    as_plugin("p.el", lambda: ui.end_line(""))
+    assert sent(bridge, "hud.end_line")[-1]["text"] is None
+    bridge.release_owner("p.el")
+    assert sent(bridge, "hud.end_line")[-1] == {"op": "hud.end_line", "id": "p.el/endline", "text": None}
 
 
 def test_a_top_button_click_calls_its_plugin_only(bridge):

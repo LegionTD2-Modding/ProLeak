@@ -2130,7 +2130,7 @@ def _hud_set(owner, msg, clear):
         _hud[hud_id] = _runtime.own(owner, "ui_hud", release)
 
 
-def king_bar(side: str, value: float | None, *, image: str | None = None) -> None:
+def king_bar(side: str, value: float | None, *, image: str | None = None, tooltip: str | None = None) -> None:
     """A thin bar under one side's king life bar at the top of the HUD, filled to `value`, emptying
     toward the middle as the kings' bars do. Each plugin has one bar a side, and a second plugin's
     goes under the first. Whatever covers the top bar (the pause menu, the legion window) covers
@@ -2141,21 +2141,45 @@ def king_bar(side: str, value: float | None, *, image: str | None = None) -> Non
         value: From 0 (empty) to 1 (full). None takes the bar away.
         image: One of the game's HUD images for the fill, such as
             `"hud/img/hudv2/lifebar_gold.png"`. None: the gold one.
+        tooltip: Text shown below the bar on hover, in the game's tooltip look, such as
+            `"430 / 900"`. None: no tooltip.
 
     Example:
         from proleak import on, ui
 
         @on("wave.started")
         def full(ev):
-            ui.king_bar("west", 1.0)
+            ui.king_bar("west", 1.0, tooltip="900 / 900")
     """
     _runtime.require_main("ui.king_bar")
     if side not in ("west", "east"):
         raise ValueError(f"ui.king_bar: a side is west or east, got {side!r}")
     owner = _runtime.owner_of()
     msg = {"op": "hud.king_bar", "id": f"{owner}/kingbar/{side}", "side": side,
-           "value": None if value is None else max(0.0, min(1.0, float(value))), "image": image}
+           "value": None if value is None else max(0.0, min(1.0, float(value))), "image": image,
+           "tooltip": None if tooltip is None else str(tooltip)}
     _hud_set(owner, msg, {"op": "hud.king_bar", "side": side, "value": None})
+
+
+def end_line(text: str | None) -> None:
+    """A line under the title of the end screen (Victory, Defeat), in the look of the game's own
+    subtitle there. Each plugin has one line, and lines from several plugins appear in plugin
+    order. The line stays through the end screen until the next game loads.
+
+    Args:
+        text: The line. None or empty removes it.
+
+    Example:
+        from proleak import game, ui
+
+        @game.on_end
+        def held():
+            ui.end_line("12:34 held")
+    """
+    _runtime.require_main("ui.end_line")
+    owner = _runtime.owner_of()
+    msg = {"op": "hud.end_line", "id": f"{owner}/endline", "text": str(text) if text else None}
+    _hud_set(owner, msg, {"op": "hud.end_line", "text": None})
 
 
 def top_buttons(buttons: list[tuple[str, Callable[[], None]]]) -> None:

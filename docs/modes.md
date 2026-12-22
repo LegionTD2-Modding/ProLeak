@@ -240,8 +240,8 @@ damage).
 
 `modes.bots.flexible()` seats a flexible bot. It plays as the basic bot, but every placement and
 upgrade passes the same checks as a player's (locks, line cooldowns, the `cost` and `can_build`
-policies, build areas). When waves run continuously, it thinks every second from the first wave
-on. The `bots` policies instruct it, and `game.bot(slot).areas` sets the build areas it fills:
+policies, build areas). When waves run continuously, it plans every second, starting at the first
+wave. The `bots` policies instruct it, and `game.bot(slot).areas` sets the build areas it fills:
 
 ```python
 game.bot(2).areas = [(0, 0.7), (1, 0.3)]
@@ -575,7 +575,7 @@ selects another target and does not raise attack events for the ignored pair. Th
 | `game.start_wave()` | starts the wave in one second, like `-start` but without awarding mythium. Does nothing outside the build phase. With manual waves, it is the only way a wave starts |
 | `game.waves.manual = True` | each build phase waits until `game.start_wave()`. The players' Ready and `-start` start nothing, and the top bar's timer stands still. A cleared wave comes again unless the `next_wave` policy names another |
 | `game.clear_wave(lane)` | removes the lane's wave units and their summons without awarding bounty, as `-skip` does for every lane. Does nothing when the lane has no wave units |
-| `game.end(won=True)` | ends the game immediately in victory or defeat for the players |
+| `game.end(won=True)` | ends the game immediately in victory or defeat for the players. To add a line under the end screen title, tell the players and call [`ui.end_line`][proleak.ui.end_line] in the client scope |
 | `game.pause()` | pauses the game. The player's pause key or button resumes it. Mode handlers and timers do not run while paused |
 | `game.speed` | game seconds per real second. Set it above 0 and up to 8 to slow down or speed up the game, overriding its battle speed increases. Set it to None to restore the game's speed. A mode keeps its wave 1 battle speed until the end of the fight (the official game doubles it after 65 s). Timers use game time: with `game.speed = 0.25`, `game.after(1000, ...)` waits 4 s |
 | `game.spawn(type, owner, x, z)` | spawns a unit that stays in place until ordered and attacks enemies in range |

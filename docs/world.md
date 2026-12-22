@@ -206,12 +206,12 @@ def my_fighters(ev):
 |---|---|
 | `UnitInfo` | `id`, `name`, `icon`, `legion`, `tier`, `role`, `unit_class`, `gold_cost`, `mythium_cost`, `food_cost`, `value`, `income`, `attack_type`, `armor_type`, `abilities`, `evolves_to`, `evolves_from` |
 | `LegionInfo` | `id`, `name`, `playable`, `fighters()` |
-| `WaveInfo` | `number`, `name`, `unit` (a `UnitInfo`), `count`, `recommended_value` |
-| `SpellInfo` | `id`, `name`, `description`, `category`, `targets_fighter` |
+| `WaveInfo` | `number`, `name`, `unit` (a `UnitInfo`), `count`, `recommended_value`, `bounty`, `leak_opponent_share`, `leak_leaker_share` |
+| `SpellInfo` | `id`, `name`, `description`, `category`, `targets_fighter`, `income`, `offer_recommended_value`, `recommended_value_12`, `recommended_value_13`, `recommended_value_from_12` |
 | `AbilityInfo` | `id`, `name`, `icon`, `cooldown`, `mana_cost`, `tooltip`, `area` (its radius, or each bounce's reach), `cast_range` |
 | `BuffInfo` | `id`, `name`, `icon`, `tooltip`, `negative` |
 | `MastermindInfo` | `id`, `name`, `description` |
-| `KingUpgradeInfo` | `id`, `research`, `name` |
+| `KingUpgradeInfo` | `id`, `research`, `name`, `mythium_cost`, `income` |
 
 `unit_class` is `fighter`, `mercenary`, `wave`, `worker`, `king` or `other`. A spell with
 `targets_fighter` set applies to a single fighter. Other spells apply to the player.

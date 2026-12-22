@@ -200,7 +200,8 @@ of labels. `ui.waves_bar()` restores the original bar, as does leaving the game.
 ## Additions to the game's HUD
 
 ```python
-ui.king_bar("west", 0.6)
+ui.king_bar("west", 0.6, tooltip="540 / 900")
+ui.end_line("12:34 held")
 ui.top_buttons([("Start", start), ("Reset", reset)])
 ui.hide_hud("ready_button", "fighter_buttons")
 ui.screen_button("weekly_challenge", "Play the reverse", play)
@@ -211,12 +212,15 @@ ui.ready_button(start, text="Press Ready to start the wave.")
 These controls match the game's HUD style and remain until the plugin changes them or unloads.
 Leaving the game removes king bars, top bar buttons, objectives and Ready button overrides, and
 restores hidden HUD parts. Opening a menu during the game does not reset them. Screen buttons
-remain.
+remain, and end screen lines remain until the next game loads.
 
 - `ui.king_bar(side, value)` draws a thin bar below a king's health bar (`"west"` or `"east"`).
   Values range from 0 to 1, and the bar empties toward the middle like the king's health bar.
   Each plugin can add one bar per side. `value=None` removes it. `image=` selects a HUD image
-  for its fill (gold by default).
+  for its fill (gold by default). `tooltip=` sets text shown below the bar on hover, in the
+  game's tooltip style, such as the exact health the bar represents.
+- `ui.end_line(text)` adds a line under the end screen's title (Victory, Defeat), styled like
+  the game's subtitle there. Each plugin has one line. `ui.end_line(None)` removes it.
 - `ui.top_buttons([(label, on_click), ...])` adds buttons below the top bar's pause button,
   styled like the replay wave controls. Pass an empty list to remove them.
 - `ui.hide_hud(*parts)` hides `"ready_button"`, `"fighter_buttons"` (only the bottom bar's

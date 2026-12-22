@@ -172,6 +172,12 @@ class WaveInfo:
         """How many units it sends a lane."""
         self.recommended_value: int = _int(raw.get("recommendedvalue"))
         """The value the game recommends a player hold for it."""
+        self.bounty: int = _int(raw.get("totalreward"))
+        """The gold its units are worth to a lane that kills them all."""
+        self.leak_opponent_share: float = _float(raw.get("goldbountyleakhgpercent"))
+        """The share of a leaked unit's bounty that goes to the other team, 0 to 1."""
+        self.leak_leaker_share: float = _float(raw.get("goldbountyleakleakerpercent"))
+        """The share of a leaked unit's bounty that the leaking player keeps, 0 to 1."""
 
     def __repr__(self):
         return f"WaveInfo({self.number}, {self.name!r})"
@@ -193,6 +199,17 @@ class SpellInfo:
         """The ability it puts on a fighter; empty for a spell put on none."""
         self.targets_fighter: bool = bool(self.ability)
         """Whether it is put on one fighter."""
+        self.income: int = _int(raw.get("powerupincome"))
+        """The income it adds when chosen, negative when it takes some."""
+        self.offer_recommended_value: int = _int(raw.get("available_eps"))
+        """The recommended value the game adds to wave 11 when this spell is on offer. The highest
+        of the offered spells applies."""
+        self.recommended_value_12: int = _int(raw.get("powerup_rec_value_12"))
+        """The recommended value it adds to wave 12 for the player its owner attacks."""
+        self.recommended_value_13: int = _int(raw.get("powerup_rec_value_13"))
+        """The same for wave 13."""
+        self.recommended_value_from_12: int = _int(raw.get("powerup_rec_value_12_and_up"))
+        """The same for every wave from 12 on."""
 
     def __repr__(self):
         return f"SpellInfo({self.id!r}, {self.name!r})"
@@ -287,6 +304,10 @@ class KingUpgradeInfo:
         """The game's research id for it."""
         self.name: str = raw.get("name", short_id)
         """Its name in the game."""
+        self.mythium_cost: int = _int(raw.get("mythiumcost"))
+        """What a level costs."""
+        self.income: int = _int(raw.get("incomebonus"))
+        """The income a level adds for the player who buys it."""
 
     def __repr__(self):
         return f"KingUpgradeInfo({self.id!r})"

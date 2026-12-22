@@ -63,6 +63,19 @@ def test_legions_spells_masterminds_kings(bridge):
     assert [k.id for k in data.king_upgrades()] == ["attack", "regen", "spell"]
 
 
+def test_economy_fields_of_waves_spells_and_king_upgrades(bridge):
+    bridge.tables = TABLES
+    crab, wale = data.waves()
+    assert (crab.bounty, crab.leak_opponent_share, crab.leak_leaker_share) == (72, 0.2, 0.75)
+    assert (wale.bounty, wale.leak_opponent_share, wale.leak_leaker_share) == (0, 0.0, 0.0)
+    loan = data.spell("Loan")
+    assert (loan.income, loan.offer_recommended_value) == (-30, 100)
+    assert (loan.recommended_value_12, loan.recommended_value_13, loan.recommended_value_from_12) == (120, 160, 95)
+    assert data.spell("Allowance").offer_recommended_value == 0
+    attack = data.king_upgrades()[0]
+    assert (attack.mythium_cost, attack.income) == (20, 6)
+
+
 def test_filters_on_data_units(bridge):
     bridge.tables = TABLES
     assert sorted(u.name for u in data.units(legion="element")) == ["Peewee", "Veteran"]

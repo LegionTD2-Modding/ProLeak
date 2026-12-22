@@ -539,6 +539,7 @@
     'hud.ready': function (m) { if (Hud) { Hud.ready(m); } },
     'hud.cooldowns': function (m) { if (Hud && m.id === 'core/cooldowns') { Hud.cooldowns(m); } },
     'hud.left': function () { if (Hud) { Hud.left(); } },
+    'hud.end_line': function (m) { if (Hud) { Hud.endLine(m); } },
     'menu.go': function (m) { if (Navigate) { Navigate.go(m); } },
     'tooltip.extend': function (m) { if (Tooltips) { Tooltips.extend(m); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
@@ -620,6 +621,7 @@
     P.view = v;
     if (Playbar) { Playbar.view(v); }
     if (GameMenu) { GameMenu.view(v); }
+    if (Hud) { Hud.view(v); }
     if (v === 'training' && was !== 'training') { send({ op: 'modes.want', id: 'core/modes' }); }
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }

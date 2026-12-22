@@ -36,6 +36,7 @@ function page() {
     addEventListener: (name, fn) => { listeners[name] = fn; },
     createElement: (tag) => node(tag),
     getElementById: (id) => all(body).concat(all(head)).find((n) => n.id === id) || null,
+    querySelector: (sel) => (sel === '.postgame-main .gameresult' ? all(body).find((n) => n.className === 'gameresult') || null : null),
   };
   return { doc, body, head, masthead };
 }
@@ -67,6 +68,60 @@ test('a king bar sits under its king and fills from its own side', () => {
   assert.ok(outer.parentNode);
   t.h.kingBar({ id: 'a.b/kingbar/west', side: 'west', value: null });
   assert.strictEqual(outer.parentNode, null);
+});
+
+test('king bar hover shows tooltip', () => {
+  const t = hud();
+  t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: '430 / 900' });
+  const outer = all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
+  assert.strictEqual(outer.className, 'simple-tooltip tab-tooltip-below');
+  assert.strictEqual(outer.style.pointerEvents, 'auto');
+  const tip = outer.children[1];
+  assert.strictEqual(tip.className, 'tooltiptext');
+  assert.strictEqual(tip.textContent, '430 / 900');
+  t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.4, tooltip: '360 / 900' });
+  assert.strictEqual(outer.children.length, 2);
+  assert.strictEqual(outer.children[1].textContent, '360 / 900');
+});
+
+test('tooltip None removes it', () => {
+  const t = hud();
+  t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: '430 / 900' });
+  t.h.kingBar({ id: 'a.b/kingbar/east', side: 'east', value: 0.5, tooltip: null });
+  const outer = all(t.body).find((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0);
+  assert.strictEqual(outer.children.length, 1);
+  assert.strictEqual(outer.className, '');
+  assert.strictEqual(outer.style.pointerEvents, 'none');
+});
+
+// The game's end screen: its result block with the title and the subtitle.
+function endScreen(t) {
+  const main = t.body.appendChild(node('div'));
+  main.className = 'postgame-main';
+  const result = main.appendChild(node('div'));
+  result.className = 'gameresult';
+  return result;
+}
+
+test('End_LineShown', () => {
+  const t = hud();
+  t.h.endLine({ id: 'b.p/endline', text: 'Second' });
+  t.h.endLine({ id: 'a.p/endline', text: '12:34 held' });
+  // The game left: the end screen comes after, and draws with the lines.
+  t.h.left();
+  const result = endScreen(t);
+  t.followed.find((f) => f.names[0] === 'PostGameOverview').fn();
+  const shown = t.doc.getElementById('proleak-end-line');
+  assert.strictEqual(shown.parentNode, result);
+  assert.strictEqual(shown.className, 'subtitle');
+  assert.deepStrictEqual(shown.children.map((c) => c.textContent), ['12:34 held', 'Second']);
+  t.h.endLine({ id: 'b.p/endline', text: null });
+  assert.deepStrictEqual(shown.children.map((c) => c.textContent), ['12:34 held']);
+  // The next game loads: the line goes.
+  t.h.view('launcher');
+  assert.ok(t.doc.getElementById('proleak-end-line'));
+  t.h.view('loading');
+  assert.strictEqual(t.doc.getElementById('proleak-end-line'), null);
 });
 
 test('buttons stand in the top bar and a click goes back to its plugin', () => {

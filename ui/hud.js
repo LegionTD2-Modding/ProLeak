@@ -28,6 +28,7 @@ var ProLeakHud = (function () {
   // its wave locked.
   var SandboxButtons = ['start', 'clear', 'pause', 'lock', 'help'];
   var SandboxButtonsId = 'proleak-sandbox-buttons';
+  var EndLineId = 'proleak-end-line';
   // Every look of the debug tiles (proleak.css), each with its hover look: loaded out of sight
   // as the page opens, so the first game draws them at once.
   var SandboxLooks = ['start', 'clear', 'pause', 'pause-on', 'unlock', 'lock', 'help'];
@@ -60,7 +61,8 @@ var ProLeakHud = (function () {
     function log(line) {
       if (win.console && win.console.log) { win.console.log(line); }
     }
-    var bars = {};      // id -> { side, value, image, outer, fill }
+    var bars = {};      // id -> { side, value, image, tipText, outer, fill, tip }
+    var endLines = {};  // id -> the plugin's line under the end screen's title
     var buttons = {};   // id -> [{ key, label }]
     var hidden = {};    // id -> [part]
     var screens = {};   // id -> { screen, label }
@@ -95,11 +97,28 @@ var ProLeakHud = (function () {
     function makeBar(b) {
       b.outer = doc.createElement('div');
       b.outer.style.cssText = 'position: absolute; height: 6px; background: rgba(0, 0, 0, 0.6); border-radius: 2px;'
-        + ' pointer-events: none; overflow: hidden;';
+        + ' pointer-events: none;';
       b.fill = doc.createElement('div');
-      b.fill.style.cssText = 'position: absolute; top: 0; bottom: 0; background-size: 100% 100%;'
+      b.fill.style.cssText = 'position: absolute; top: 0; bottom: 0; background-size: 100% 100%; border-radius: 2px;'
         + (b.side === 'west' ? ' right: 0;' : ' left: 0;');
       b.outer.appendChild(b.fill);
+    }
+
+    // The bar's tooltip, in the game's own look, shown below it on hover.
+    function tipBar(b) {
+      if (b.tipText) {
+        if (!b.tip) {
+          b.tip = doc.createElement('span');
+          b.tip.className = 'tooltiptext';
+          b.outer.appendChild(b.tip);
+        }
+        b.tip.textContent = b.tipText;
+      } else if (!b.tipText && b.tip) {
+        b.outer.removeChild(b.tip);
+        b.tip = null;
+      }
+      b.outer.className = b.tip ? 'simple-tooltip tab-tooltip-below' : '';
+      b.outer.style.pointerEvents = b.tip ? 'auto' : 'none';
     }
 
     // Like the kings' bars, the west one empties from the left and the east one from the right;
@@ -124,6 +143,7 @@ var ProLeakHud = (function () {
         b.outer.style.width = at.width + 'px';
         b.fill.style.backgroundImage = 'url("' + b.image + '")';
         b.fill.style.width = (100 * Math.max(0, Math.min(1, b.value))) + '%';
+        tipBar(b);
         below[b.side] += 1;
       });
     }
@@ -467,6 +487,7 @@ var ProLeakHud = (function () {
       redraw.after(['Masthead', 'Kings', 'Wave'], look);
       redraw.after(['Objectives'], lookObjectives);
       redraw.after(['ReadyButton'], lookReady);
+      redraw.after(['PostGameOverview'], drawEndLine);
     }
     hookObjectives();
 
@@ -480,6 +501,7 @@ var ProLeakHud = (function () {
         if (old && old !== b && old.outer && old.outer.parentNode) { old.outer.parentNode.removeChild(old.outer); }
         b.value = m.value;
         b.image = typeof m.image === 'string' && m.image ? m.image : Gold;
+        b.tipText = typeof m.tooltip === 'string' && m.tooltip ? m.tooltip : null;
         bars[m.id] = b;
       }
       placeBars();
@@ -634,6 +656,44 @@ var ProLeakHud = (function () {
       }
     }
 
+    // The plugins' lines under the end screen's title, one each in plugin order, in the look of
+    // the game's own subtitle there. They outlast the game (its end screen comes after it) until
+    // the next game loads.
+    function drawEndLine() {
+      var result = doc.querySelector ? doc.querySelector('.postgame-main .gameresult') : null;
+      var shown = doc.getElementById(EndLineId);
+      var ids = Object.keys(endLines).sort();
+      if (shown && (ids.length === 0 || shown.parentNode !== result)) {
+        shown.parentNode.removeChild(shown);
+        shown = null;
+      }
+      if (!result || ids.length === 0) { return; }
+      if (!shown) {
+        shown = doc.createElement('div');
+        shown.id = EndLineId;
+        shown.className = 'subtitle';
+        result.appendChild(shown);
+      }
+      while (shown.children.length > 0) { shown.removeChild(shown.children[0]); }
+      ids.forEach(function (id) {
+        var line = doc.createElement('div');
+        line.textContent = endLines[id];
+        shown.appendChild(line);
+      });
+    }
+
+    function endLineSet(m) {
+      if (typeof m.text === 'string' && m.text) { endLines[m.id] = m.text; } else { delete endLines[m.id]; }
+      drawEndLine();
+    }
+
+    // The game's view changed: a game loading leaves the last end screen's lines behind.
+    function viewSet(view) {
+      if (view !== 'loading' || Object.keys(endLines).length === 0) { return; }
+      endLines = {};
+      drawEndLine();
+    }
+
     function left() {
       if (cooldownLines.length > 0) {
         cooldownLines = [];
@@ -678,7 +738,7 @@ var ProLeakHud = (function () {
     }
 
     return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
-      debug: debugSet, cooldowns: cooldownsSet, look: look, left: left };
+      debug: debugSet, cooldowns: cooldownsSet, look: look, left: left, endLine: endLineSet, view: viewSet };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };
