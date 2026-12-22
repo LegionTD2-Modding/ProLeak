@@ -648,7 +648,10 @@ function ringing(t) {
   t.doc.createElement = (tag) => {
     const n = create(tag);
     if (tag === 'canvas') {
-      const ctx = { clearRect() {}, beginPath() {}, fill() {}, stroke() {}, arc(x, y, r, from, to) { n.share = (to - from) / (2 * Math.PI); } };
+      const ctx = {
+        clearRect() {}, beginPath() {}, fill() {}, stroke() { n.lineWidth = ctx.lineWidth; },
+        arc(x, y, r, from, to) { n.arc = { x, y, r, from, to }; n.share = (to - from) / (2 * Math.PI); },
+      };
       n.getContext = () => ctx;
     }
     return n;
@@ -674,6 +677,31 @@ test('a cooling button is grayed with the seconds left in a ring that loses its 
   win.tick(2600);
   assert.strictEqual(overlay(warrior).children[1].textContent, '5');
   assert.strictEqual(overlay(warrior).children[0].share.toFixed(2), '0.49');
+});
+
+test('the ring is a canvas of the size it shows at, whole and centered on the icon', () => {
+  const win = clocked();
+  const t = hud(win);
+  cooling(t);
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  ringing(t);
+  const warrior = action(t, 'Icons/BoneWarrior.png', bar);
+  const img = warrior.children[0];
+  Object.assign(img, { offsetLeft: 2, offsetTop: 3, offsetWidth: 60, offsetHeight: 60 });
+  t.h.cooldowns(told([{ line: 'bone_warrior_unit_id', icons: ['Icons/BoneWarrior.png'], left: 10000, length: 10000, upgrade: true }]));
+  const ring = overlay(warrior).children[0];
+  assert.strictEqual(ring.width, 48);
+  assert.strictEqual(ring.height, 48);
+  assert.deepStrictEqual([ring.style.width, ring.style.height, ring.style.left, ring.style.top], ['48px', '48px', '6px', '6px']);
+  // Whole inside the canvas, around its middle, ending at the top.
+  assert.deepStrictEqual([ring.arc.x, ring.arc.y], [24, 24]);
+  assert.ok(ring.arc.r + ring.lineWidth / 2 <= 24);
+  assert.strictEqual(ring.arc.to, 1.5 * Math.PI);
+  // A change of the HUD's size resizes it.
+  Object.assign(img, { offsetWidth: 90, offsetHeight: 90 });
+  win.tick(100);
+  assert.strictEqual(ring.width, 72);
+  assert.strictEqual(ring.arc.x, 36);
 });
 
 test('the ring and the gray go at zero', () => {

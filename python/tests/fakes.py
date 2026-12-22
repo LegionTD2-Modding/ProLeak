@@ -245,7 +245,9 @@ class FakeServerLane:
         self.game.lanes[self.Slot] = "Open"
         self.game.heals[self.Slot] = king_heal
         self.game.flexible_open = getattr(self.game, "flexible_open", set()) | ({self.Slot} if flexible else set())
-    def Idle(self): self.game.lanes[self.Slot] = "Idle"
+    def Idle(self, held_by=0):
+        self.game.lanes[self.Slot] = "Idle"
+        self.game.held = dict(getattr(self.game, "held", {}), **{str(self.Slot): held_by})
     def Closed(self): self.game.lanes[self.Slot] = "Closed"
     def BuildIn(self, area, pull, leash=None, shared=None):
         self.game.areas[self.Slot] = [(list(area), pull, leash, None if shared is None else list(shared))]

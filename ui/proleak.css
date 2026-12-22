@@ -200,7 +200,7 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 li.Action.proleak-cooling .action-gold-cost-inner { color: gray !important; }
 li.Action.proleak-cooling .action-gold-cost-inner img { -webkit-filter: grayscale(1) brightness(0.5); }
 .proleak-cooldown { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: hidden; }
-.proleak-cooldown-ring { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; transform: translate(-50%, -50%); }
+.proleak-cooldown-ring { position: absolute; left: 0; top: 0; }
 .proleak-cooldown-seconds { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); text-align: center;
   font-size: 1.3rem; line-height: 1.3rem; font-weight: bold; color: #fff;
   text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000,

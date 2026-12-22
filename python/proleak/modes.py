@@ -744,12 +744,31 @@ class Lane:
         with mapped():
             self._raw.Bot(ai.king_heal, ai.kind == "flexible")
 
-    def idle(self) -> None:
+    def idle(self, held_by: int | None = None) -> None:
         """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for
         its timer (continuous play does not wait for idle lanes). In a mode with a `seat` function,
-        `setup` can make a lane the function left empty idle."""
+        `setup` can make a lane the function left empty idle.
+
+        Args:
+            held_by: The slot of a player or bot on the same side who defends the lane beside their
+                own. The game then shows no player on it, wave 1 does not wait for it, and its gold
+                and leaks count for the holder. Open the lane to them with
+                [build_areas][proleak.modes.Lane.build_areas] and `shared_with`.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("both", title="Both lanes", subtitle="Hold two lanes alone.")
+            def setup(game):
+                game.lanes[1].human()
+                game.lanes[2].idle(held_by=1)
+                lane = modes.Area(game.region("Lane2"), shared_with=(1,))
+                game.lanes[2].build_areas([lane])
+        """
+        if held_by is not None and (isinstance(held_by, bool) or not isinstance(held_by, int)):
+            raise TypeError("held_by is a slot, 1 to 8")
         with mapped():
-            self._raw.Idle()
+            self._raw.Idle(0 if held_by is None else held_by)
 
     def closed(self) -> None:
         """The lane is shut: its waves never come."""

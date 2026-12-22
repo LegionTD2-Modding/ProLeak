@@ -627,7 +627,8 @@ var ProLeakHud = (function () {
     var cooldownTimer = null;
     var CooldownClass = 'proleak-cooldown';
     var CoolingClass = 'proleak-cooling';
-    var RingSize = 96;  // the ring's own pixels, drawn smaller (proleak.css)
+    var RingShare = 0.8;  // the ring's part of the icon's shorter side
+    var RingFallback = 48;
 
     function clock() {
       return win.performance && typeof win.performance.now === 'function' ? win.performance.now() : Date.now();
@@ -670,25 +671,32 @@ var ProLeakHud = (function () {
       return src.length > icon.length && src.slice(-icon.length) === icon && src.charAt(src.length - icon.length - 1) === '/';
     }
 
-    // The ring, whole at a share of 1, losing its arc clockwise from the top.
-    function drawRing(canvas, share) {
+    // The ring, whole at a share of 1, losing its arc clockwise from the top. The game draws a canvas
+    // at its own size whatever its CSS says, so the canvas is as large as the ring shows.
+    function drawRing(canvas, share, size) {
       var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
       if (!ctx) { return; }
-      var middle = RingSize / 2;
+      if (canvas.width !== size) {
+        canvas.width = canvas.height = size;
+        canvas.style.width = canvas.style.height = size + 'px';
+      }
+      var middle = size / 2;
+      var line = size * 0.1;
+      var radius = middle - line;
       var top = -Math.PI / 2;
       function arc(radius, from) {
         ctx.beginPath();
         ctx.arc(middle, middle, radius, from, top + 2 * Math.PI, false);
       }
-      ctx.clearRect(0, 0, RingSize, RingSize);
-      arc(middle - 2, top);
+      ctx.clearRect(0, 0, size, size);
+      arc(middle, top);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
       ctx.fill();
-      ctx.lineWidth = 9;
-      arc(middle - 8, top);
+      ctx.lineWidth = line;
+      arc(radius, top);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
       ctx.stroke();
-      arc(middle - 8, top + 2 * Math.PI * (1 - share));
+      arc(radius, top + 2 * Math.PI * (1 - share));
       ctx.strokeStyle = '#ffcc00';
       ctx.stroke();
     }
@@ -707,7 +715,6 @@ var ProLeakHud = (function () {
         shown.className = CooldownClass;
         var ring = doc.createElement('canvas');
         ring.className = 'proleak-cooldown-ring';
-        ring.width = ring.height = RingSize;
         shown.appendChild(ring);
         var seconds = doc.createElement('div');
         seconds.className = 'proleak-cooldown-seconds';
@@ -715,14 +722,18 @@ var ProLeakHud = (function () {
         li.appendChild(shown);
       }
       var img = cooldown.img;
+      var size = RingFallback;
       if (img && img.offsetWidth > 0) {
         shown.style.left = img.offsetLeft + 'px';
         shown.style.top = img.offsetTop + 'px';
         shown.style.width = img.offsetWidth + 'px';
         shown.style.height = img.offsetHeight + 'px';
+        size = Math.round(Math.min(img.offsetWidth, img.offsetHeight) * RingShare);
+        shown.children[0].style.left = Math.round((img.offsetWidth - size) / 2) + 'px';
+        shown.children[0].style.top = Math.round((img.offsetHeight - size) / 2) + 'px';
       }
       var share = Math.min(1, cooldown.left / cooldown.line.length);
-      drawRing(shown.children[0], share);
+      drawRing(shown.children[0], share, size);
       shown.children[1].textContent = String(Math.ceil(cooldown.left / 1000));
     }
 

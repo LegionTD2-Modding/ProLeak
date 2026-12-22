@@ -154,6 +154,7 @@ with 1 to 4 on the west team) using one of these methods:
 | `open(modes.bots.basic())` | a seat a player can take. The bot plays it when no player does. If no lane is `human()`, a player alone takes the first `open()` lane |
 | `bot(modes.bots.basic())` | ProLeak's bot (see below) |
 | `idle()` | has waves but no builder. The idle player never readies, so wave 1 waits for the timer |
+| `idle(held_by=1)` | a lane that the player or bot in slot 1 defends beside their own. The game shows no player on it, its gold and leaks count for the holder, and wave 1 does not wait for it. Open it to the holder with [build areas](#build-areas) |
 | `closed()` | removes the lane |
 
 Lanes not configured in `setup` are closed. `local_teams` applies only to standard local games.

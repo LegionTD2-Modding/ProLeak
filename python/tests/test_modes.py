@@ -67,6 +67,16 @@ def test_the_setup_seats_bots_idle_and_closed_lanes(bridge):
     assert game.lanes[2].kind == "bot"
 
 
+def test_an_idle_lane_can_be_held_by_another_player(bridge):
+    game = modes.Game(bridge.server_game)
+    game.lanes[2].idle(held_by=1)
+    game.lanes[3].idle()
+    assert bridge.server_game.lanes == {2: "Idle", 3: "Idle"}
+    assert bridge.server_game.held == {"2": 1, "3": 0}
+    with pytest.raises(TypeError):
+        game.lanes[4].idle(held_by="1")
+
+
 def test_an_open_lane_is_a_seat_its_bot_plays_when_nobody_takes_it(bridge):
     game = modes.Game(bridge.server_game)
     game.lanes[2].open()
