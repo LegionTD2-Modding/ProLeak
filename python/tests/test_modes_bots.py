@@ -41,3 +41,17 @@ def test_bot_areas(bridge):
     assert game.bot(2).areas == [(0, 0.5), (1, 0.5)]
     with pytest.raises(ValueError):
         game.bot(1).areas = [(0, 1.0)]
+
+
+def test_the_workers_policy_and_a_unit_spell_reach_the_server(bridge):
+    game = modes.Game(bridge.server_game)
+    game.economy.workers = lambda player, default: default * 3 if player.slot == 1 else default
+    game.unit_spell("free", lambda player, unit: None, title="Free", text="Free.", image="icons/Stimpack.png", gold=0)
+    game.unit_spell("never", lambda player, unit: False, title="Never", text="Never.", image="icons/Booster.png", gold=5,
+                    ready=lambda player, unit: None)
+    assert bridge.policies["workers"](1, 1) == 3
+    assert bridge.unit_spells["free"][3] == 0 and bridge.unit_spells["free"][5] is None
+    # A cast that answers nothing counts as cast, and only False cancels it. A `ready` that answers nothing is not ready.
+    assert bridge.unit_spells["free"][4](1, 7) is True
+    assert bridge.unit_spells["never"][4](1, 7) is False
+    assert bridge.unit_spells["never"][5](1, 7) is False

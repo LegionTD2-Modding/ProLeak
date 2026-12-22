@@ -869,6 +869,10 @@ public sealed partial class Bridge
     // A picture in the plugin's own folder, handed to the game's UI; refused with the reason otherwise.
     private string ShareModeImage(string owner, string image) => _s.Game.ShareModeImage(owner, PluginPicture(owner, image, "a mode's image")) ?? "";
 
+    /// <summary>A picture of the calling plugin for the HUD: its address from the UI's root, or null while the game's UI cannot load it.</summary>
+    public string? HudPicture(string what, string file) =>
+        Plugin(what) is var owner && ShareModeImage(owner, file) is { Length: > 0 } shared ? shared.Replace("../../", "") : null;
+
     // The full path of a PNG or JPG of at most 2 MB inside the plugin's folder; refused with the reason otherwise.
     private string PluginPicture(string owner, string image, string what)
     {
@@ -1137,6 +1141,7 @@ public sealed partial class Bridge
     {
         RequireMain("modes.tell");
         if (name.Length == 0 || name.Length > 64) { throw new ArgumentException("modes.tell: a message's name is 1 to 64 characters"); }
+        if (name.StartsWith("core/", StringComparison.Ordinal)) { throw new ArgumentException("modes.tell: names starting with core/ are ProLeak's own"); }
         if (data.Length > 16384) { throw new ArgumentException("modes.tell: a message's data is at most 16 KB"); }
         // At a friend's computer the mode runs on the host's: the message goes there over Steam.
         if (GameModes.Running == null)
@@ -1152,6 +1157,8 @@ public sealed partial class Bridge
     public void ModeSwitchCommand(string name, bool on) => GameModes.SwitchCommand(name, on);
     public string ModeCommandsJson() => Json.Write(ProLeak.Core.Modes.ModeCommands.Names.ToList());
     public long ModeAfter(long ms, PyObject fn, bool repeat) => GameModes.After(ms, fn, repeat);
+    public void ModeAddUnitSpell(string key, string title, string text, string image, int gold, PyObject cast, PyObject? ready) =>
+        GameModes.AddUnitSpell(key, title, text, image, gold, cast, ready);
     public void ModeCancel(long timer) => GameModes.Cancel(timer);
 
     /// <summary>

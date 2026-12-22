@@ -12,7 +12,10 @@
 // back to its plugin as hud.click. Each time the game draws its top bar or its Objectives panel
 // again, the bars, buttons and objectives are put back where they belong. Leaving the game takes
 // the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay. A
-// mode's cooldowns on unit lines show on the build bar's and upgrade buttons as they count down.
+// mode's cooldowns on unit lines show on the build bar's and upgrade buttons as they count down. In
+// continuous play the build bar keeps its build phase look during the fight. A plugin's announcement
+// shows in the game's own announcer. A mode's unit spells stand over the bottom bar while a unit that
+// takes them is selected. A plugin's end banner takes the place of Victory and Defeat.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -21,7 +24,19 @@ var ProLeakHud = (function () {
   var Parts = {
     ready_button: '#ReadyButton { visibility: hidden !important; pointer-events: none !important; }',
     fighter_buttons: '#DashboardWindow ul { visibility: hidden !important; }',
+    announcements: '',   // the game's calls to its announcer are skipped (hookAnnouncer)
   };
+  // The game grays the build bar's and the upgrade buttons out during a fight (.inactive). In
+  // continuous play they keep their build phase look: what cannot be paid for stays gray.
+  var ContinuousStyle = ['#DashboardWindow', '#LeftboxWindow'].map(function (panel) {
+    var icon = panel + '.inactive img.icon';
+    return icon + ':not(.grayed-out) { -webkit-filter: none; border-color: #a79b85 #615b4a #615b4a #a79b85 !important; }\n'
+      + icon + '.recommended:not(.grayed-out) { border-color: #8ff110 !important; }\n'
+      + icon + ':hover { outline: 4px solid #ffcc00; }\n'
+      + icon + ':active { outline: 4px solid #fff1ba; }';
+  }).join('\n');
+  // The announcer's looks: the game's pictures over and under the text.
+  var AnnouncerLooks = ['battle', 'defend'];
   // The game screens a plugin may add a button to, by the game's view class.
   var Screens = { weekly_challenge: 'WeeklyChallengeView' };
   // The debug tiles, left to right: Pause and Lock show toggled while the game is paused or
@@ -29,6 +44,7 @@ var ProLeakHud = (function () {
   var SandboxButtons = ['start', 'clear', 'pause', 'lock', 'help'];
   var SandboxButtonsId = 'proleak-sandbox-buttons';
   var EndLineId = 'proleak-end-line';
+  var UnitSpellsId = 'proleak-unit-spells';
   // Every look of the debug tiles (proleak.css), each with its hover look: loaded out of sight
   // as the page opens, so the first game draws them at once.
   var SandboxLooks = ['start', 'clear', 'pause', 'pause-on', 'unlock', 'lock', 'help'];
@@ -73,6 +89,10 @@ var ProLeakHud = (function () {
     var gameObjectives = [];  // the game's own list, as it last sent it
     var objectivesHooked = false;
     var ready = {};           // id -> the text over the Ready button
+    var continuous = false;   // waves come on a timer: players build during the fight
+    var announcer = null;     // the game's own announcer functions, once its HUD is drawn
+    var announced = null;     // the id of the plugin's announcement now shown
+    var announceTimer = null;
     var sandboxShown = false; // the debug tiles stand on the pause button
     // The game's debug mode, as ProLeak last told it, and whether ProLeak's debug controls stand in
     // for the game's own (the debug_controls setting).
@@ -336,13 +356,17 @@ var ProLeakHud = (function () {
       placeButtons();
     }
 
+    function hides(part) {
+      return Object.keys(hidden).some(function (id) { return hidden[id].indexOf(part) >= 0; });
+    }
+
     function drawHidden() {
       var css = debug.controls ? [LinksStyle] : [];
       Object.keys(Parts).forEach(function (part) {
-        var on = Object.keys(hidden).some(function (id) { return hidden[id].indexOf(part) >= 0; });
-        if (on) { css.push(Parts[part]); }
+        if (hides(part) && Parts[part]) { css.push(Parts[part]); }
       });
       if (debug.sandbox) { css.push(SandboxStyle); }
+      if (continuous) { css.push(ContinuousStyle); }
       if (!rule) {
         rule = doc.createElement('style');
         (doc.head || doc.body).appendChild(rule);
@@ -487,7 +511,13 @@ var ProLeakHud = (function () {
       redraw.after(['Masthead', 'Kings', 'Wave'], look);
       redraw.after(['Objectives'], lookObjectives);
       redraw.after(['ReadyButton'], lookReady);
-      redraw.after(['PostGameOverview'], drawEndLine);
+      redraw.after(['PostGameOverview'], function () {
+        drawEndLine();
+        drawEndBanner();
+      });
+      redraw.after(['PopupView'], drawEndBanner);
+      redraw.after(['Dashboard'], drawUnitSpells);
+      redraw.after(['Announcement'], hookAnnouncer);
     }
     hookObjectives();
 
@@ -515,7 +545,10 @@ var ProLeakHud = (function () {
 
     function hideSet(m) {
       var parts = Array.isArray(m.parts) ? m.parts.filter(function (p) { return Object.prototype.hasOwnProperty.call(Parts, p); }) : [];
+      var shown = !hides('announcements');
       if (parts.length === 0) { delete hidden[m.id]; } else { hidden[m.id] = parts; }
+      // The game's announcement now on screen goes too: its own end is skipped from here on.
+      if (shown && hides('announcements') && announced === null && announcer) { announcer.enabled(false); }
       drawHidden();
     }
 
@@ -656,6 +689,55 @@ var ProLeakHud = (function () {
       }
     }
 
+    // The game's calls to its announcer pass through here. They are skipped while a plugin hides
+    // the announcements or one of a plugin's is shown. The announcer sets its functions again each
+    // time it comes into the HUD.
+    function hookAnnouncer() {
+      var b = win.bindings;
+      if (!b || typeof b.refreshAnnouncement !== 'function' || typeof b.refreshAnnouncementEnabled !== 'function'
+        || b.refreshAnnouncement.proleak) {
+        return;
+      }
+      var text = b.refreshAnnouncement;
+      var enabled = b.refreshAnnouncementEnabled;
+      announcer = { text: text, enabled: enabled };
+      function passed(fn) {
+        return function () {
+          return announced !== null || hides('announcements') ? undefined : fn.apply(this, arguments);
+        };
+      }
+      b.refreshAnnouncement = passed(text);
+      b.refreshAnnouncement.proleak = true;
+      b.refreshAnnouncementEnabled = passed(enabled);
+    }
+
+    function endAnnouncement() {
+      if (announceTimer !== null) { (win.clearTimeout || clearTimeout)(announceTimer); }
+      announceTimer = null;
+      if (announced !== null && announcer) { announcer.enabled(false); }
+      announced = null;
+    }
+
+    // A plugin's announcement: the newest one replaces the one shown.
+    function announceSet(m) {
+      hookAnnouncer();
+      if (typeof m.text !== 'string' || !m.text) {
+        if (announced === m.id) { endAnnouncement(); }
+        return;
+      }
+      if (!announcer) { return; }
+      endAnnouncement();
+      announced = m.id;
+      announcer.text(escapeHtml(m.text), AnnouncerLooks.indexOf(m.look) >= 0 ? m.look : AnnouncerLooks[0]);
+      announcer.enabled(true);
+      announceTimer = (win.setTimeout || setTimeout)(endAnnouncement, (typeof m.seconds === 'number' && m.seconds > 0 ? m.seconds : 3) * 1000);
+    }
+
+    function continuousSet() {
+      continuous = true;
+      drawHidden();
+    }
+
     // The plugins' lines under the end screen's title, one each in plugin order, in the look of
     // the game's own subtitle there. They outlast the game (its end screen comes after it) until
     // the next game loads.
@@ -687,11 +769,104 @@ var ProLeakHud = (function () {
       drawEndLine();
     }
 
-    // The game's view changed: a game loading leaves the last end screen's lines behind.
+    // The plugins' banners in place of Victory and Defeat, by plugin: the first one shows. The game
+    // draws its own again whenever its popup does, and each is dressed again then. A banner taken
+    // back leaves the game's as the game next draws it.
+    var endBanners = {};
+
+    function headerOf(title) {
+      for (var n = title.parentNode, up = 0; n && up < 4; n = n.parentNode, up++) {
+        if ((' ' + (n.className || '') + ' ').indexOf(' header ') >= 0) { return n; }
+      }
+      return null;
+    }
+
+    function faded(color, alpha) {
+      return 'rgba(' + [1, 3, 5].map(function (i) { return parseInt(color.substr(i, 2), 16); }).join(', ') + ', ' + alpha + ')';
+    }
+
+    function drawEndBanner() {
+      var ids = Object.keys(endBanners).sort();
+      if (ids.length === 0 || !doc.querySelectorAll) { return; }
+      var b = endBanners[ids[0]];
+      var titles = doc.querySelectorAll('div.victory, div.defeat');
+      for (var i = 0; i < titles.length; i++) {
+        var header = headerOf(titles[i]);
+        if (!header || !header.style) { continue; }
+        // The game's places for its emblem and the glow under it.
+        header.style.background = (b.image ? 'url("' + b.image + '") no-repeat, ' : '')
+          + 'radial-gradient(ellipse 50% 50% at 50% 50%, ' + faded(b.color, 0.7) + ' 0%, ' + faded(b.color, 0) + ' 100%) no-repeat';
+        header.style.backgroundPosition = (b.image ? 'center, ' : '') + 'center 30vh';
+        header.style.backgroundSize = (b.image ? '39.0625vw 13.02vw, ' : '') + '39.0625vw 12vh';
+        header.style.textShadow = '0 0 20px ' + b.color;
+        if (titles[i].textContent !== b.text) { titles[i].textContent = b.text; }
+      }
+      var title = doc.querySelector('.postgame-main .gameresult .header');
+      if (title && title.textContent !== b.text) { title.textContent = b.text; }
+    }
+
+    function endBannerSet(m) {
+      if (typeof m.text === 'string' && m.text) {
+        endBanners[m.id] = { text: m.text, image: typeof m.image === 'string' && m.image ? m.image : null,
+          color: /^#[0-9a-fA-F]{6}$/.test(m.color) ? m.color : '#8a4fff' };
+      } else {
+        delete endBanners[m.id];
+      }
+      drawEndBanner();
+    }
+
+    // The game's view changed: a game loading leaves the last end screen's lines and banner behind.
     function viewSet(view) {
-      if (view !== 'loading' || Object.keys(endLines).length === 0) { return; }
+      if (view !== 'loading') { return; }
+      endBanners = {};
+      if (Object.keys(endLines).length === 0) { return; }
       endLines = {};
       drawEndLine();
+    }
+
+    // A mode's unit spells (core/unit_spells): the selected unit's, over the bottom bar, in the look
+    // of the game's action buttons with the price on top. The server says which can be cast.
+    var unitSpells = { unit: -1, spells: [] };
+    // What the row on the page was drawn from.
+    var spellsLook = '';
+
+    function unitSpellsSet(m) {
+      var data = null;
+      try { data = typeof m.data === 'string' ? JSON.parse(m.data) : null; } catch (e) { data = null; }
+      unitSpells = data && typeof data.unit === 'number' && Array.isArray(data.spells) ? data : { unit: -1, spells: [] };
+      drawUnitSpells();
+    }
+
+    function spellButton(spell, unit) {
+      var gray = spell.ready ? '' : ' grayed-out';
+      var item = doc.createElement('div');
+      item.className = 'proleak-unit-spell';
+      item.setAttribute('data-key', spell.key);
+      item.innerHTML = '<img class="big icon' + gray + '" src="hud/img/' + escapeHtml(spell.image) + '">'
+        + '<div class="proleak-unit-spell-price' + gray + '">' + escapeHtml(spell.gold) + '<img src="hud/img/icons/Gold.png"></div>'
+        + '<div class="tooltip above left"><div class="content"><div class="header">' + escapeHtml(spell.title) + '</div>'
+        + '<div class="subheader"><img src="hud/img/icons/Gold.png"> ' + escapeHtml(spell.gold) + '</div>'
+        + '<div class="text">' + escapeHtml(spell.text) + '</div></div></div>';
+      item.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        if (e && e.button) { return; }
+        if (spell.ready) { send({ op: 'hud.spell', id: 'core/unit_spells', key: spell.key, unit: unit }); }
+      });
+      return item;
+    }
+
+    function drawUnitSpells() {
+      var shown = doc.getElementById(UnitSpellsId);
+      var bar = doc.getElementById('DashboardWindow');
+      var look = JSON.stringify(unitSpells);
+      if (shown && bar && shown.parentNode === bar && spellsLook === look) { return; }
+      if (shown && shown.parentNode) { shown.parentNode.removeChild(shown); }
+      if (!bar || unitSpells.spells.length === 0) { return; }
+      var row = doc.createElement('div');
+      row.id = UnitSpellsId;
+      spellsLook = look;
+      unitSpells.spells.forEach(function (s) { row.appendChild(spellButton(s, unitSpells.unit)); });
+      bar.appendChild(row);
     }
 
     function left() {
@@ -699,6 +874,8 @@ var ProLeakHud = (function () {
         cooldownLines = [];
         drawCooldowns();
       }
+      unitSpells = { unit: -1, spells: [] };
+      drawUnitSpells();
       var hadObjectives = Object.keys(objectives).length > 0;
       objectives = {};
       if (hadObjectives) { showObjectives(); }
@@ -709,6 +886,8 @@ var ProLeakHud = (function () {
       bars = {};
       buttons = {};
       hidden = {};
+      continuous = false;
+      endAnnouncement();
       sandboxShown = false;
       debug = { locked: false, rate: 1, rates: [], sandbox: false, controls: true };
       sandboxButtons = drop(sandboxButtons);
@@ -738,7 +917,8 @@ var ProLeakHud = (function () {
     }
 
     return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
-      debug: debugSet, cooldowns: cooldownsSet, look: look, left: left, endLine: endLineSet, view: viewSet };
+      debug: debugSet, cooldowns: cooldownsSet, look: look, left: left, announce: announceSet, continuous: continuousSet, endLine: endLineSet, view: viewSet,
+      endBanner: endBannerSet, unitSpells: unitSpellsSet };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

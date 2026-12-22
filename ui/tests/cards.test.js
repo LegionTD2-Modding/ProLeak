@@ -216,9 +216,9 @@ function item(t, text) { return controls(t, 'dropdown-item').find((n) => n.child
 test('the players, the cheats and each mode are picked in the window, and Play sends them', () => {
   const t = setupWindow(SETUP);
   t.byText('2v2').props.onMouseDown();
-  controls(t, 'toggle-button')[0].props.onMouseDown();   // the cheats
+  controls(t, 'proleak-setup-switch')[0].props.onMouseDown();   // the cheats
   assert.strictEqual(t.w.state.cheats, true);
-  controls(t, 'toggle-button')[1].props.onMouseDown();   // the game modes
+  controls(t, 'proleak-setup-switch')[1].props.onMouseDown();   // the game modes
   controls(t, 'dropdown-button')[0].props.onMouseDown(); // opens the special modes' list
   assert.strictEqual(t.w.state.open, 'special');
   item(t, 'Leak 2 Win').props.onMouseDown();
@@ -283,12 +283,18 @@ test('the arcade modes tick in and out of a dropdown that stays open, in the ord
 test('Gold Rush turns on whatever the players, the 2v2 map included', () => {
   for (const teams of [null, 1, 2, 4]) {
     const t = setupWindow(Object.assign({}, SETUP, { teams, income_and_chill: true }));
-    const rush = controls(t, 'toggle-button')[2];
-    assert.ok(!/disabled/.test(rush.props.className));
+    const rush = controls(t, 'proleak-setup-switch')[2];
     rush.props.onMouseDown();
     t.byText('Play').props.onMouseDown();
     assert.strictEqual(t.played[0][0].gold_rush, true);
   }
+});
+
+test('Reset puts the ProLeak Local window back to a plain solo game', () => {
+  const t = setupWindow(Object.assign({}, SETUP, { teams: 4, cheats: true, special_mode: 'giga_mercs', arcade_modes: ['fog'], gold_rush: true }));
+  t.byText('Reset').props.onMouseDown();
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(t.played[0][0], { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false });
 });
 
 test('the window\'s Play and Back are the game\'s own buttons when it has them', () => {
@@ -320,9 +326,9 @@ function optionsWindow(rows) {
 
 const ROWS = [
   { key: 'game', type: 'choice', label: 'Game', subtitle: '', help: 'Who plays.', min: null, max: null, choices: ['survival', 'versus'],
-    active_if: {}, value: 'versus' },
+    choice_labels: { survival: 'Survival', versus: 'Versus' }, group: 'Rules', active_if: {}, value: 'versus', default: 'versus' },
   { key: 'wave_seconds', type: 'int', label: 'Wave every', subtitle: 'In seconds', help: '', min: 5, max: 300, choices: [],
-    active_if: {}, value: 30 },
+    unit: 's', step: 5, active_if: {}, value: 30, default: 60 },
   { key: 'share', type: 'float', label: 'Share', subtitle: '', help: '', min: 0, max: 1, choices: [], active_if: { game: 'versus' }, value: 0.2 },
   { key: 'fast', type: 'bool', label: 'Fast', subtitle: '', help: '', min: null, max: null, choices: [], active_if: {}, value: false },
 ];
@@ -331,8 +337,10 @@ test('a mode\'s options window shows each declared row with its value', () => {
   const t = optionsWindow(ROWS);
   assert.ok(t.byText('Swarm'));
   assert.deepStrictEqual(['Game', 'Wave every', 'Share', 'Fast'].map((l) => !!t.rowOf(l)), [true, true, true, true]);
-  assert.ok(t.byText('survival') && t.byText('versus'));
-  assert.ok(/picked/.test(t.byText('versus').props.className));
+  assert.ok(t.byText('Survival') && t.byText('Versus') && t.byText('Rules'));
+  assert.ok(/picked/.test(t.byText('Versus').props.className));
+  assert.ok(!/picked/.test(t.byText('Survival').props.className));
+  assert.deepStrictEqual(controls(t, 'proleak-setup-unit').map((n) => n.children[0]), ['s']);
   assert.ok(t.byText('In seconds'));
   assert.strictEqual(controls(t, 'proleak-setup-number')[0].props.value, '30');
   // A row with help has the game's "?"; one without has none.
@@ -340,20 +348,72 @@ test('a mode\'s options window shows each declared row with its value', () => {
   assert.strictEqual(t.rowOf('Fast').children[0].children.filter((c) => c && c.props && /proleak-help/.test(c.props.className || '')).length, 0);
 });
 
-test('a row whose active_if fails is greyed and its controls change nothing', () => {
+test('a row whose active_if fails is left out and keeps its value', () => {
   const t = optionsWindow(ROWS);
-  assert.ok(!/disabled/.test(t.rowOf('Share').props.className));
-  t.byText('survival').props.onMouseDown();
+  assert.ok(t.rowOf('Share'));
+  t.byText('Survival').props.onMouseDown();
   assert.strictEqual(t.w.state.values.game, 'survival');
-  assert.ok(/disabled/.test(t.rowOf('Share').props.className));
-  const share = controls(t, 'proleak-setup-number')[1];
-  share.props.onChange({ target: { value: '0.9' } });
+  assert.strictEqual(t.rowOf('Share'), undefined);
   assert.strictEqual(t.w.state.values.share, 0.2);
+  t.byText('Versus').props.onMouseDown();
+  assert.ok(t.rowOf('Share'));
+});
+
+test('a heading shows with the first row of its group that applies', () => {
+  const row = (key, group, active_if) => ({ key, type: 'bool', label: key, group, active_if, value: false, default: false });
+  const t = optionsWindow([row('on', '', {}), row('x', 'Extra', { on: true }), row('y', '', {}), row('z', 'Last', { on: true })]);
+  const shown = () => controls(t, 'proleak-setup-heading').map((n) => n.children[0]);
+  assert.deepStrictEqual(shown(), ['Extra']);
+  controls(t, 'proleak-setup-switch')[0].props.onMouseDown();
+  assert.deepStrictEqual(shown(), ['Extra', 'Last']);
+});
+
+test('the minus and plus step a number and stop at its ends', () => {
+  const t = optionsWindow(ROWS);
+  const step = (i) => controls(t, 'proleak-setup-step')[i];
+  step(1).props.onMouseDown();
+  assert.strictEqual(t.w.state.values.wave_seconds, 35);
+  for (let i = 0; i < 20; i += 1) { step(0).props.onMouseDown(); }
+  assert.strictEqual(t.w.state.values.wave_seconds, 5);
+  assert.ok(/ended/.test(step(0).props.className) && !/ended/.test(step(1).props.className));
+  // From what is typed, not from the value before it.
+  controls(t, 'proleak-setup-number')[0].props.onChange({ target: { value: '100' } });
+  step(1).props.onMouseDown();
+  assert.strictEqual(t.w.state.values.wave_seconds, 105);
+});
+
+const LIMITED = [
+  { key: 'map', type: 'choice', label: 'Map', choices: ['2v2', '4v4'], active_if: {}, value: '4v4', default: '2v2' },
+  { key: 'lanes', type: 'int', label: 'Lanes', min: 1, max: 4, max_if: { map: { '2v2': 2 } }, active_if: {}, value: 4, default: 1 },
+];
+
+test('a number never passes what another option allows', () => {
+  const t = optionsWindow(LIMITED);
+  assert.strictEqual(t.w.state.values.lanes, 4);
+  t.byText('2v2').props.onMouseDown();
+  assert.strictEqual(t.w.state.values.lanes, 2);
+  assert.ok(/ended/.test(controls(t, 'proleak-setup-step')[1].props.className));
+  controls(t, 'proleak-setup-step')[1].props.onMouseDown();
+  assert.strictEqual(t.w.state.values.lanes, 2);
+  controls(t, 'proleak-setup-number')[0].props.onChange({ target: { value: '4' } });
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(t.played[0][0], { map: '2v2', lanes: 2 });
+  // The larger map takes them again.
+  const u = optionsWindow(LIMITED);
+  u.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(u.played[0][0], { map: '4v4', lanes: 4 });
+});
+
+test('Reset puts every option back to its default', () => {
+  const t = optionsWindow(LIMITED);
+  t.byText('Reset').props.onMouseDown();
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(t.played[0][0], { map: '2v2', lanes: 1 });
 });
 
 test('Play sends the values, numbers as numbers within their range', () => {
   const t = optionsWindow(ROWS);
-  controls(t, 'toggle-button')[0].props.onMouseDown();
+  controls(t, 'proleak-setup-switch')[0].props.onMouseDown();
   controls(t, 'proleak-setup-number')[0].props.onChange({ target: { value: '900' } });
   t.byText('Play').props.onMouseDown();
   assert.deepStrictEqual(t.played, [[{ game: 'versus', wave_seconds: 300, share: 0.2, fast: true }, 'p.x:swarm']]);

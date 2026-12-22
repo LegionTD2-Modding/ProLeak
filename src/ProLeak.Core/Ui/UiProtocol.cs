@@ -73,6 +73,7 @@ public static class UiProtocol
         ["cameras.tune"] = new[] { "id" },
         ["gamemenu.through"] = new[] { "id" },
         ["hud.click"] = new[] { "id" },
+        ["hud.spell"] = new[] { "id" },
         ["core.restart"] = new[] { "id" },
     };
 
@@ -121,7 +122,11 @@ public static class UiProtocol
         ["hud.hide"] = new[] { "id" },
         ["hud.screen"] = new[] { "id" },
         ["hud.ready"] = new[] { "id" },
-        ["hud.cooldowns"] = new[] { "id", "data" },
+        ["hud.cooldowns"] = new[] { "id" },
+        ["hud.unit_spells"] = new[] { "id" },
+        ["hud.end_banner"] = new[] { "id" },
+        ["hud.continuous"] = new[] { "id" },
+        ["hud.announce"] = new[] { "id" },
         ["hud.left"] = new[] { "id" },
         ["menu.go"] = new[] { "id" },
         ["tooltip.extend"] = new[] { "id" },

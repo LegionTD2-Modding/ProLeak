@@ -827,7 +827,15 @@ def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
     assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
         "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")
     # Only what the card shows goes to the page.
-    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card"}
+    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card", "options"}
+
+
+def test_a_card_carries_its_modes_options_for_the_options_window(bridge):
+    rows = [{"key": "lanes", "kind": "int", "label": "Lanes", "value": 1}]
+    bridge.modes_json.append(dict(REVERSE, options=rows))
+    cards = _open_modes(bridge)["cards"]
+    assert cards[1]["options"] == rows
+    assert cards[0]["options"] is None
 
 
 def test_the_cards_follow_the_lobby_as_it_changes(bridge):
@@ -928,7 +936,7 @@ def test_the_legion_td_2_card_opens_on_the_last_choice_and_plays_the_new_one(bri
     assert bridge.classic_plays == [choice]
     bridge.classic_answer = "special_mode: expected one of giga_mercs, or null"
     _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "proleak:classic", "setup": choice}))
-    assert [m["text"] for _, m in bridge.ui if m["op"] == "toast"] == ["Special_mode: expected one of giga_mercs, or null"]
+    assert [m["text"] for m in sent(bridge, "popup")] == ["Special_mode: expected one of giga_mercs, or null"]
     # A plugin's card plays its mode, whatever setup a message carries.
     _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev", "setup": choice}))
     assert bridge.mode_plays == ["kidev.rev:rev"] and len(bridge.classic_plays) == 2
@@ -958,7 +966,9 @@ def test_a_mode_that_cannot_start_says_why(bridge):
     bridge.mode_answer = "the mode kidev.rev:rev could not be set up: no lanes"
     _open_modes(bridge)
     _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev"}))
-    assert any(m["op"] == "toast" and "could not be set up" in m["text"] for _, m in bridge.ui)
+    # A popup, which waits for the player: a toast shows only once the menu is back.
+    assert ["could not be set up" in m["text"] for m in sent(bridge, "popup")] == [True]
+    assert sent(bridge, "toast") == []
 
 
 def test_only_the_core_plays_a_card(bridge):

@@ -3815,6 +3815,18 @@
     IL_0001:  throw
   } // end of method SendGameChatMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.SendGameChatMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.SendLaneSkinMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public string modId
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SendLaneSkinMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.SendLaneSkinMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.SendRefreshLoadingProgressMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -4154,6 +4166,7 @@
   .field public string controller
   .field public string name
   .field public bool muted
+  .field public class [mscorlib]System.Collections.Generic.List`1<uint16> customizationIds
   .method public hidebysig specialname rtspecialname
           instance void  .ctor() cil managed
   {
@@ -4424,6 +4437,19 @@
     IL_0001:  throw
   } // end of method UpdatePlayerIncomeTimelineMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.UpdatePlayerIncomeTimelineMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.UpdatePlayerLaneSkinMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public uint16 player
+  .field public string modId
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method UpdatePlayerLaneSkinMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.UpdatePlayerLaneSkinMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.UpdatePlayerLeakedPercentOnWaveMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -5296,6 +5322,22 @@
     IL_0001:  throw
   } // end of method CosmeticInfo::GetCosmeticInfo
 } // end of class aag.Natives.Lib.Misc.CosmeticInfo
+.class public abstract auto ansi sealed aag.Natives.Lib.Misc.LoadPlayerMapOverrides
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static bool  IsCustomization(string itemType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LoadPlayerMapOverrides::IsCustomization
+  .method public hidebysig static bool  IsEquipped(class [mscorlib]System.Collections.Generic.Dictionary`2<string,string> itemInstanceCustomData) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LoadPlayerMapOverrides::IsEquipped
+} // end of class aag.Natives.Lib.Misc.LoadPlayerMapOverrides
 .class public auto ansi aag.Natives.Lib.Misc.Localization
        extends [mscorlib]System.Object
 {
@@ -5835,6 +5877,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::DeserializeResearchType
+  .method public hidebysig static uint16
+          SerializeItemType(string deserializedType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::SerializeItemType
   .method public hidebysig static void  SetPlayerOverrideInt(uint16 player,
                                                              string module,
                                                              string entity,

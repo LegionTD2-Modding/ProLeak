@@ -188,6 +188,7 @@ class FakeServerPlayer:
 
     def __init__(self, slot):
         self.Slot, self.Gold, self.Mythium, self.Income, self.Workers, self.Value = slot, 250, 0, 0, 2, 0
+        self.SupplyCap = 15
         self.locked = {}
         self.cooling = {}
 
@@ -390,6 +391,7 @@ class FakeBridge:
         self.mode_options_values = {}
         self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "ProLeak Local", "map": "", "players": 0}]
         self.systems, self.policies, self.timers, self.cancelled = {}, {}, [], []
+        self.unit_spells = {}
         self.mode_refused = False
         self.server_game = FakeServerGame()
         self.tables = {}
@@ -650,6 +652,13 @@ class FakeBridge:
     def ModeGame(self):
         if self.mode_refused: raise NotAllowedHereException("server.modify is not allowed on a menu server")
         return self.server_game
+    def HudPicture(self, what, file):
+        from proleak import _runtime
+        return f"proleak/modes/{_runtime.owner_of()}/{file}"
+
+    def ModeAddUnitSpell(self, key, title, text, image, gold, cast, ready):
+        self.unit_spells[key] = (title, text, image, gold, cast, ready)
+
     def ModeAfter(self, ms, fn, repeat):
         self.timers.append((ms, fn, repeat))
         return len(self.timers)

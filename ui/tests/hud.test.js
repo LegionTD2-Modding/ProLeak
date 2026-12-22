@@ -653,3 +653,158 @@ test('a paused cooldown stands still and an upgrade button cools only when upgra
   t.h.cooldowns(told([]));
   assert.strictEqual(overlay(warrior), null);
 });
+
+// The game's announcer: what it was told, by its own two functions.
+function announcing() {
+  const win = clocked();
+  const told = [];
+  const timers = [];
+  win.setTimeout = (fn, ms) => timers.push({ fn, ms });
+  win.clearTimeout = (id) => { if (timers[id - 1]) { timers[id - 1].fn = null; } };
+  win.bindings = {
+    refreshAnnouncement: (text, preset) => told.push([text, preset]),
+    refreshAnnouncementEnabled: (enabled) => told.push(enabled),
+  };
+  const t = hud(win);
+  t.redraw();
+  return Object.assign(t, { win, told, timers });
+}
+
+test('an announcement shows in the game\'s announcer, over the game\'s own', () => {
+  const t = announcing();
+  t.h.announce({ id: 'a.b/announce', text: 'WAVE <3>', look: 'battle', seconds: 2 });
+  assert.deepStrictEqual(t.told, [['WAVE &lt;3&gt;', 'battle'], true]);
+  t.win.bindings.refreshAnnouncement('FIGHT', 'battle');
+  t.win.bindings.refreshAnnouncementEnabled(false);
+  assert.strictEqual(t.told.length, 2);
+  assert.strictEqual(t.timers[0].ms, 2000);
+  t.timers[0].fn();
+  assert.strictEqual(t.told[2], false);
+  // Afterwards the game's own show again.
+  t.win.bindings.refreshAnnouncement('BUILD', 'defend');
+  assert.deepStrictEqual(t.told[3], ['BUILD', 'defend']);
+});
+
+test('hidden announcements silence the game and keep a plugin\'s', () => {
+  const t = announcing();
+  t.win.bindings.refreshAnnouncementEnabled(true);
+  t.h.hide({ id: 'a.b/hide', parts: ['announcements'] });
+  assert.deepStrictEqual(t.told, [true, false]);
+  t.win.bindings.refreshAnnouncement('FIGHT', 'battle');
+  t.win.bindings.refreshAnnouncementEnabled(true);
+  assert.strictEqual(t.told.length, 2);
+  t.h.announce({ id: 'a.b/announce', text: 'GET READY', look: 'defend' });
+  assert.deepStrictEqual(t.told.slice(2), [['GET READY', 'defend'], true]);
+  t.h.announce({ id: 'c.d/announce', text: null });
+  assert.strictEqual(t.told.length, 4);
+  t.h.left();
+  assert.strictEqual(t.told[4], false);
+  t.win.bindings.refreshAnnouncement('FIGHT', 'battle');
+  assert.deepStrictEqual(t.told[5], ['FIGHT', 'battle']);
+});
+
+test('an announcer the game draws again is followed', () => {
+  const t = announcing();
+  const again = [];
+  t.win.bindings.refreshAnnouncement = (text) => again.push(text);
+  t.win.bindings.refreshAnnouncementEnabled = (enabled) => again.push(enabled);
+  t.redraw();
+  t.h.hide({ id: 'a.b/hide', parts: ['announcements'] });
+  again.length = 0;
+  t.win.bindings.refreshAnnouncement('FIGHT', 'battle');
+  assert.deepStrictEqual(again, []);
+  t.h.announce({ id: 'a.b/announce', text: 'NOW' });
+  assert.deepStrictEqual(again, ['NOW', true]);
+});
+
+test('continuous play keeps the build bar\'s build phase look until the game is left', () => {
+  const t = hud();
+  const rule = t.head.children[0];
+  assert.ok(rule.textContent.indexOf('.inactive') < 0);
+  t.h.continuous();
+  assert.ok(rule.textContent.indexOf('#DashboardWindow.inactive img.icon:not(.grayed-out) { -webkit-filter: none;') >= 0);
+  assert.ok(rule.textContent.indexOf('#LeftboxWindow.inactive img.icon') >= 0);
+  t.h.left();
+  assert.ok(rule.textContent.indexOf('.inactive') < 0);
+});
+
+// The selected unit's spells as the server tells them.
+const spells = (unit, list) => ({ id: 'core/unit_spells', data: JSON.stringify({ unit, spells: list }) });
+const HEAL = { key: 'health', title: 'Full <health>', text: 'Restores all health.', image: 'icons/Stimpack.png', gold: 50, ready: true };
+const MANA = { key: 'mana', title: 'Full mana', text: 'Restores all mana.', image: 'icons/Booster.png', gold: 25, ready: false };
+
+test('the selected unit\'s spells stand over the bottom bar with their price and tooltip', () => {
+  const t = hud();
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  t.h.unitSpells(spells(7, [HEAL, MANA]));
+  const row = t.doc.getElementById('proleak-unit-spells');
+  assert.strictEqual(row.parentNode, bar);
+  const [heal, mana] = row.children;
+  assert.match(heal.innerHTML, /hud\/img\/icons\/Stimpack\.png/);
+  assert.match(heal.innerHTML, /proleak-unit-spell-price">50<img src="hud\/img\/icons\/Gold\.png">/);
+  assert.match(heal.innerHTML, /<div class="header">Full &lt;health&gt;<\/div>/);
+  assert.ok(heal.innerHTML.indexOf('grayed-out') < 0 && mana.innerHTML.indexOf('grayed-out') >= 0);
+});
+
+test('a click casts a ready spell on the unit it was shown for, and a gray one casts nothing', () => {
+  const t = hud();
+  t.body.appendChild(node('div', 'DashboardWindow'));
+  t.h.unitSpells(spells(7, [HEAL, MANA]));
+  const [heal, mana] = t.doc.getElementById('proleak-unit-spells').children;
+  const before = t.sent.length;
+  mana.listeners.mousedown({});
+  assert.strictEqual(t.sent.length, before);
+  heal.listeners.mousedown({ button: 2 });
+  assert.strictEqual(t.sent.length, before);
+  heal.listeners.mousedown({ button: 0 });
+  assert.deepStrictEqual(t.sent.slice(before), [{ op: 'hud.spell', id: 'core/unit_spells', key: 'health', unit: 7 }]);
+});
+
+test('the spells come back when the game redraws its bar, and go with the selection and the game', () => {
+  const t = hud();
+  const bar = t.body.appendChild(node('div', 'DashboardWindow'));
+  t.h.unitSpells(spells(7, [HEAL]));
+  bar.removeChild(t.doc.getElementById('proleak-unit-spells'));
+  t.redraw();
+  assert.ok(t.doc.getElementById('proleak-unit-spells'));
+  t.h.unitSpells(spells(-1, []));
+  assert.strictEqual(t.doc.getElementById('proleak-unit-spells'), null);
+  t.h.unitSpells(spells(7, [HEAL]));
+  t.h.left();
+  t.redraw();
+  assert.strictEqual(t.doc.getElementById('proleak-unit-spells'), null);
+});
+
+// The game's popup at the end of a game: its header holds the title.
+function victory(t) {
+  const header = t.body.appendChild(node('div'));
+  header.className = 'header';
+  const title = header.appendChild(node('h1')).appendChild(node('div'));
+  title.className = 'victory';
+  title.textContent = 'Victory!';
+  t.doc.querySelectorAll = () => [title];
+  return { header, title };
+}
+
+test('an end banner takes the place of Victory and of its emblem until the next game loads', () => {
+  const t = hud();
+  t.h.endBanner({ id: 'a.b/endbanner', text: '12:34', image: 'proleak/modes/a.b/time.png', color: '#ff0000' });
+  t.h.left();
+  const { header, title } = victory(t);
+  t.redraw();
+  assert.strictEqual(title.textContent, '12:34');
+  assert.match(header.style.background, /^url\("proleak\/modes\/a\.b\/time\.png"\) no-repeat, radial-gradient\(.*rgba\(255, 0, 0, 0\.7\)/);
+  t.h.view('loading');
+  title.textContent = 'Victory!';
+  t.redraw();
+  assert.strictEqual(title.textContent, 'Victory!');
+});
+
+test('without a banner the game keeps its own', () => {
+  const t = hud();
+  const { header, title } = victory(t);
+  t.redraw();
+  assert.deepStrictEqual([title.textContent, header.style.background], ['Victory!', undefined]);
+  t.h.endBanner({ id: 'a.b/endbanner', text: null });
+  assert.strictEqual(title.textContent, 'Victory!');
+});

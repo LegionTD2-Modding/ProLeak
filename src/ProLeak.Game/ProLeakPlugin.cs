@@ -291,7 +291,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var runtime = Runtime;
         _local.Failed += problem => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
-            ["op"] = "toast", ["header"] = "Local game", ["seconds"] = 8,
+            // The game's popup: a notification shows on the main menu only, and the player is on the screen they started from.
+            ["op"] = "popup", ["id"] = LogHub.CoreSource + "/local-game", ["title"] = "The game did not start", ["buttons"] = new List<object?> { "OK" },
             ["text"] = problem.Substring(0, 1).ToUpperInvariant() + problem.Substring(1) + ".",
         }));
         _local.Loading += loading => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
@@ -1001,15 +1002,23 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var runtime = Runtime;
         // The mode's server told this player: their plugins hear it as mode.told, at the host as at a friend's.
         // ProLeak's own messages (core/, such as the player's cooldowns) go to the game's page instead.
+        void ToHud(string op, string id, string data)
+        {
+            var refused = runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["op"] = op, ["id"] = id, ["data"] = data }));
+            if (refused != null) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "HUD message refused: " + refused); }
+        }
         void Told(string message, string data)
         {
             if (message.StartsWith("core/", StringComparison.Ordinal))
             {
-                if (message == "core/cooldowns")
-                {
-                    runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["op"] = "hud.cooldowns", ["id"] = message, ["data"] = data }));
-                }
+                if (message == "core/cooldowns") { ToHud("hud.cooldowns", message, data); }
+                else if (message == "core/unit_spells") { ToHud("hud.unit_spells", message, data); }
                 else if (message == "core/sell_price") { Ui.SellPrices.Told(data); }
+                else if (message == "core/continuous")
+                {
+                    Ui.ContinuousPlay.Told();
+                    ToHud("hud.continuous", message, data);
+                }
                 return;
             }
             if (runtime.Bus.HasHandlers("mode.told", ProLeak.Core.Events.Phase.Post))
@@ -1018,6 +1027,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
         }
         _local.ModeTold += Told;
+        if (UiHost != null) { UiHost.SpellClicked += data => _local.TellServer("core/unit_spell", data); }
         _local.Stopped += runtime.Bridge.LocalGameEnded;
         _local.Stopped += Ui.SellPrices.Forget;
         try
@@ -1063,6 +1073,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             LocalServer.BotLookPatch.Guest = slot => lobby.Relay.InLeadersGame
                 ? LocalServer.GuestBots.NameOf(aag.Natives.Snapshot.PlayerProperties[slot].Controller.Get(), aag.Natives.Snapshot.PlayerProperties[slot].Name.Get())
                 : null;
+            LocalServer.FriendsGameGuard.OwnSkins = account => lobby.Relay.InLeadersGame && account == ConfigApi.PlayFabId
+                ? LocalServer.Cosmetics.PassSkins().Select(aag.Natives.Api.MapApi.SerializeItemType).ToList()
+                : new List<ushort>();
             LocalServer.FriendsGameGuard.Refused = host => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "lobby: kept the game from leaving for " + host);
             local.Lobby = lobby;
             _lobby = lobby;

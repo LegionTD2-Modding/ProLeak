@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -14,7 +15,8 @@ namespace ProLeak.Game.LocalServer;
 /// game's messages. The client never leaves a server of this computer for one elsewhere (except
 /// to sign in again), so no message can send it with its session ticket to another host. Player
 /// names read from the server keep only what draws as text, because some of the HUD draws them as
-/// HTML.
+/// HTML. The leader's computer cannot read which skins this player equipped through the Legion
+/// Pass, so this client adds them to its own player.
 /// </summary>
 internal static class FriendsGameGuard
 {
@@ -24,6 +26,12 @@ internal static class FriendsGameGuard
 
     /// <summary>A hop the guard refused, by the host it aimed at.</summary>
     internal static Action<string>? Refused { get; set; }
+
+    /// <summary>
+    /// In a leader's game, the skins this player equipped through the pass (serialized item types)
+    /// when the account named is this player's; empty anywhere else.
+    /// </summary>
+    internal static Func<string, IReadOnlyList<ushort>>? OwnSkins { get; set; }
 
     /// <summary>Once per process: null when both are in place, else why the game cannot join.</summary>
     public static string? Install(Harmony harmony)
@@ -64,7 +72,15 @@ internal static class FriendsGameGuard
     }
 
     [PatchBody(Total = true)]
-    private static void Synced(SyncPlayerControllerMessage __instance) => __instance.name = PlayerNames.Clean(__instance.name);
+    private static void Synced(SyncPlayerControllerMessage __instance)
+    {
+        __instance.name = PlayerNames.Clean(__instance.name);
+        try
+        {
+            if (OwnSkins?.Invoke(__instance.controller) is { Count: > 0 } skins) { __instance.customizationIds = __instance.customizationIds.Union(skins).ToList(); }
+        }
+        catch (Exception) { /* the player keeps the skins the leader sent */ }
+    }
 
     [PatchBody(Total = true)]
     private static void ForceSynced(ForceSyncPlayerMessage __instance) => __instance.name = PlayerNames.Clean(__instance.name);

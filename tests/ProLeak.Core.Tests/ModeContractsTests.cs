@@ -48,7 +48,7 @@ public class ModeContractsTests
         var listed = ModePolicies.BySystem.SelectMany(kv => kv.Value).OrderBy(n => n).ToList();
         Assert.Equal(policies, listed);
         Assert.All(ModePolicies.BySystem.Keys, k => Assert.Contains(k, ModeSystems.Names));
-        Assert.Equal(new[] { "income", "bounty", "mythium_rate" }, ModePolicies.BySystem["economy"]);
+        Assert.Equal(new[] { "income", "bounty", "mythium_rate", "workers" }, ModePolicies.BySystem["economy"]);
     }
 
     [Fact]

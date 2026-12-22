@@ -166,7 +166,8 @@ calls the function with a `modes.Lobby` each time the lobby changes, and once mo
 starts. It returns a dict of lane (1 to 8) to player or bot, or `modes.refuse(reason)`. A refused
 mode has a greyed card, with the reason in its tooltip. Lanes left out are closed, and each player
 must have exactly one lane. ProLeak sets these lanes before `setup` runs. `setup` can read them
-with `game.lanes[slot].kind` but cannot change them.
+with `game.lanes[slot].kind`. The only change it can make is `idle()` on a lane that was left out:
+that lane's waves come and nobody builds in it.
 
 | `modes.Lobby` | Contains |
 |---|---|
@@ -326,8 +327,16 @@ def map_of(o):
     options=[
         modes.option("map", "2v2", choices=["2v2", "4v4"], label="Map"),
         modes.option(
-            "wave_seconds", 30, min=5, max=300,
-            label="Wave every", subtitle="In seconds",
+            "economy", "1", choices={"1": "x1", "2": "x2"},
+            label="Economy", help="Multiplies the gold per kill.",
+        ),
+        modes.option(
+            "wave_seconds", 30, min=5, max=300, step=5, unit="s",
+            group="Waves", label="Time between waves",
+        ),
+        modes.option(
+            "lanes_each", 1, min=1, max=4, label="Lanes per player",
+            max_if={"map": {"2v2": 2}},
         ),
         modes.option(
             "barrier", 500, min=1, label="Barrier health",
@@ -342,8 +351,26 @@ def setup(game):
 `modes.option(key, default, ...)` accepts the same `type`, `label`, `subtitle`, `help`, `min`,
 `max` and `choices` as [`settings.add`](plugin-settings.md#declaring-a-setting), and options use the
 same checks. Options are `bool`, `int`, `float` or `"choice"`. A choice of up to four values shows
-as buttons, and a longer one as a drop-down. `active_if` lists values of other options that must
-all hold for the row to be enabled. A disabled row is greyed out and keeps its value.
+as buttons, and a longer one as a drop-down. A number shows between minus and plus buttons, and the
+player can also type it. **Reset** restores every default.
+
+These arguments control how a row looks:
+
+- `choices` also accepts a dictionary that maps each value to the text on its button. Without a
+  text, the window shows the value with a capital letter and spaces for underscores. A `label` left
+  out is built from the key in the same way.
+- `unit` is shown after a number, such as `"s"` or `"%"`.
+- `step` is how much the minus and plus buttons change a number (1 by default).
+- `group` adds a heading above the row. The rows after it belong to the same group until the next
+  heading.
+
+Two arguments keep incompatible values out of the window, so every choice a player can make starts
+a game:
+
+- `active_if` lists values of other options that must all hold for the row to be shown. A hidden
+  row keeps its value.
+- `max_if` lowers the maximum of a number for some values of another option. In the example, the 2v2
+  map allows 2 lanes per player. Selecting that map lowers a larger number to 2.
 
 The values reach the mode as a dictionary keyed by option: `lobby.options` in the seat function
 and `game.options` in `setup` and server-scope handlers. `map` can be a function that accepts these
@@ -452,9 +479,39 @@ when the player rejoins.
 ```python
 @modes.on("fighter.placed")
 def cool_down(ev):
-    tier = ev.game.unit(ev.unit).tier
+    tier = ev.unit.tier
     ev.game.player(ev.player).cooldown(ev.type, 10000 * tier)
 ```
+
+## Unit spells
+
+`game.unit_spell(key, cast, title=..., text=..., image=..., gold=...)` sells a spell on
+fighters. When a player selects a living fighter of their side, the spell appears over the bottom bar
+with its price on the icon and a tooltip in the game's style. A click casts it on the selected
+fighter. Other units, such as kings and mercenaries, have no unit spells. A mode has at most 6.
+
+```python
+def heal(player, unit):
+    unit.life = unit.max_life
+
+
+def hurt(player, unit):
+    return unit.life < unit.max_life
+
+
+@modes.mode("medic", title="Medic", subtitle="Buy health for fighters.")
+def setup(game):
+    game.lanes[1].human()
+    game.unit_spell(
+        "heal", heal, title="Full health",
+        text="Restores all health.",
+        image="icons/Stimpack.png", gold=50, ready=hurt,
+    )
+```
+
+The icon is grayed out while the player cannot pay or while `ready` returns False, and the server
+rejects the cast in the same cases. The player pays once `cast` returns. Return False from `cast` to
+cancel it, which then costs nothing.
 
 ## Policies
 
@@ -468,6 +525,7 @@ player arguments are `Player` objects.
 | economy | `income` | player, default income | gold paid when the wave is cleared |
 | economy | `bounty` | dead unit, killer, default bounty | gold awarded for the kill |
 | economy | `mythium_rate` | player, default gathering rate | worker gathering rate (1 is the default) |
+| economy | `workers` | player, default number of workers | how many workers one trained worker counts as |
 | building | `can_build` | player, unit type, x, z | whether the unit can be placed there (`True` bypasses lane and grid restrictions) |
 | building | `cost` | player, unit type, default gold cost | placement cost |
 | building | `sell_value` | player, unit sold, default gold | gold the sale pays, taken with the unit's life at the time of sale. The Sell tooltip shows this price for the selected fighter |
@@ -481,6 +539,8 @@ player arguments are `Player` objects.
 | mercenaries | `stock` | player, mercenary type, its stock | how many can be hired now |
 | mercenaries | `delivery` | player, default destination lane | destination lane for the mercenary, or `modes.NO_DELIVERY` to send it nowhere (the hire still pays its income) |
 | spells | `offer` | player, default legion spell choices | replacement spell choices |
+| notices | `leaks` | lane | whether players see the lane's leak notice and its ping (default: yes). The leak itself still counts |
+| notices | `clears` | lane | whether players see the lane's clear notice and its ping (default: yes) |
 | gates | `holds` | unit | whether the gate waits for the unit and releases it when opening (default: all wave units not controlled or routed by the mode) |
 | gates | `opens` | side (`west`, `east`), units held by the gate | whether the gate opens now (default: once all those units pass the top of the corridor) |
 | bots | `target_value` | flexible bot's player, wave, default target value | the fighter value it builds toward |
@@ -502,16 +562,23 @@ def setup(game):
     game.waves.interval = 30000
 ```
 
-- Wave 1 spawns when every human player is ready, or when the first interval ends.
+- Wave 1 spawns when every human player is ready, or when the first interval ends. An idle lane
+  is not waited for.
 - The top bar counts down to the next spawn.
+- The building grid and the build bar stay as in a build phase during the fight.
+- Every worker gathers in full. Leaks never slow them down, and the game's bonus for a side with
+  fewer players does not apply.
 - Income is paid at each spawn, through the `income` policy and the `player.income` event, and
   the kings level up as they do after each wave.
 - Past the map's last wave, the sudden death period begins and its waves keep coming.
 - `wave.started` fires at each spawn. `wave.ended` fires when the last unit of that wave is gone,
   so waves can end in any order.
-- A placed fighter fights at once, from where it was placed. A fighter that dies does not return:
-  its tower is removed, and its value and food are subtracted from the player's. Hired
-  mercenaries are sent at the next tick.
+- A placed fighter fights at once, from where it was placed, and its tower is never shown. A
+  fighter that dies does not return: its tower is removed, and its value and food are subtracted
+  from the player's. Hired mercenaries are sent at the next tick.
+- A lane leaks when a wave's last unit has left it and at least one of them went past its end.
+  While one is still on the lane, a new fighter can hold it back. After a leak, the lane's next
+  leak counts once a fighter has been placed on the lane again.
 - Players can sell a fighter at any time. A sale pays the fighter's whole value, or what the
   `sell_value` policy answers. An upgrade cannot be undone.
 - The `build_seconds` and `next_wave` policies apply only to the official cycle.
@@ -538,12 +605,12 @@ filter matching events just like [`@on`](events-guide.md#only-some-dispatches):
 | `unit.damaged` | `unit`, `source`, `damage` (editable) | yes, cancellable |
 | `unit.attacking` | `unit`, `target`: a unit is about to attack a new target | yes, cancellable |
 | `player.income` | `player`, `amount` (editable) | yes |
-| `lane.leaked` | `lane`, `wave`, `percent`: once per wave, when all the lane's fighters die | |
+| `lane.leaked` | `lane`, `wave`, `percent`: once per wave, when all the lane's fighters die (in [continuous play](#continuous-play), when the wave has left the lane) | |
 | `wave.leaked` | `lane`, `wave`, `unit`, `percent`: once per wave, when the first wave unit passes the lane's end, even if fighters are still alive | |
 | `lane.cleared` | `lane`, `wave`: once per wave, when the lane's fighters kill its last wave unit without leaking | |
 | `wave.spawned` | `lane`, `wave`, `units` (the unit IDs in spawn order): once per wave and lane, when the lane's last wave unit has spawned | |
 | `lane.reset` | `lane`: after a wave ends, when the lane's fighters stand at their towers again | |
-| `fighter.placed` | `unit`, `tower`, `player`, `type`, `area` (the index in the lane's build areas, or -1 for the lane itself): when a player places a fighter. In continuous play `unit` is the live fighter, otherwise the tower | |
+| `fighter.placed` | `unit`, `tower`, `player`, `type`, `area` (the index in the lane's build areas, or -1 for the lane itself): when a player places a fighter. In continuous play `unit` is the live fighter, otherwise the tower. Its fields can be read immediately. A live fighter accepts changes and orders once it joins the field 200 ms later (`unit.spawned`) | |
 | `fighter.upgraded` | `unit`, `tower`, `player`, `type`, `from_type`: when a player upgrades a fighter | |
 | `mode.message` | `message`, `data` (decoded), `sender` (the sending player): a message sent by the mode's client code using `modes.tell(name, data)`, delivered on the next tick. `modes.heard(name)` handles messages with a specific name | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
@@ -565,7 +632,7 @@ selects another target and does not raise attack events for the ignored pair. Th
 | Member | |
 |---|---|
 | `game.lanes[slot]` | the lanes, set in `setup`. Build areas and leak regions can also change while the game runs |
-| `game.players` | the player in each lane: `slot`, `gold`, `mythium`, `income`, `workers` (settable and immediately visible), `value` |
+| `game.players` | the player in each lane: `slot`, `gold`, `mythium`, `income`, `workers`, `supply_cap` (settable and immediately visible), `value` |
 | `game.player(slot)` | the player in that slot, or None |
 | `game.units(owner=, lane=, type=)` | living units matching the filters |
 | `game.unit(id)` | the unit with that id while it lives, else None |
@@ -647,7 +714,7 @@ these members:
 Set `game.combat.zones = True` to bind fights to areas. The map is split into zones:
 
 - each lane (`lane:1` to `lane:8`)
-- on the 2v2 map, each corridor from its king up to its gate (`corridor:west`, `corridor:east`)
+- on the 2v2 map, each corridor from its king up to the corridor top (`corridor:west`, `corridor:east`)
 - on the classic map, each middle shared by two lanes (`middle:1` for lanes 1 and 2)
 - each build area outside those (`area:1:0` for lane 1's first area)
 - the rest of the map (`open`)
@@ -655,9 +722,11 @@ Set `game.combat.zones = True` to bind fights to areas. The map is split into zo
 A fighter belongs to the zone of the spot where it was placed. The waves' units belong to the zone
 they stand in. Units fight only units of their own zone, so a wave that has left a lane and a
 fighter placed there later ignore each other. A fighter placed while the wave is in its zone is
-fought. When no enemy is left in its zone, a fighter walks back to its spot. Kings, gates, units
-the mode controls and units with `unit.zoned = False` fight in any zone. The setting applies
-immediately.
+fought, and in continuous play every unit in sight of it looks for a target again at once. A unit
+gives up a target that leaves its zone, unless the target is still in attack range or attacks it.
+When no enemy is left in its zone, a fighter walks back to its spot. The map's own moves (antistuck
+and the catch area by the king) leave these fighters where they stand. Kings, gates, units the mode
+controls and units with `unit.zoned = False` fight in any zone. The setting applies immediately.
 
 - `game.zone_of(x, z)` returns the zone at a map point.
 - `game.enemies_in(zone, side)` counts the waves' units attacking the `west` or `east` side that

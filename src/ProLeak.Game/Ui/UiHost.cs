@@ -39,6 +39,9 @@ internal sealed class UiHost
     /// <summary>The player pressed the game's button for the last end screen.</summary>
     public event Action? EndScreenAsked;
 
+    /// <summary>The player clicked one of a mode's unit spells: its key and the unit's id, as JSON.</summary>
+    public event Action<string>? SpellClicked;
+
     /// <summary>The player pressed the restart button on the card of an installed ProLeak update.</summary>
     public event Action? RestartAsked;
 
@@ -356,6 +359,16 @@ internal sealed class UiHost
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> chat)
                 {
                     SpectatorChat.Muted = ProLeak.Core.Text.JsonTree.Str(chat, "muted") == "true";
+                }
+                return;
+            }
+            if (m.Op == "hud.spell")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> spell
+                    && ProLeak.Core.Text.JsonTree.Str(spell, "key") is { } key && short.TryParse(ProLeak.Core.Text.JsonTree.Str(spell, "unit"),
+                        System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var unit))
+                {
+                    SpellClicked?.Invoke(ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["key"] = key, ["unit"] = unit }));
                 }
                 return;
             }

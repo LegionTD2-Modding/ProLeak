@@ -202,6 +202,21 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   font-size: 1.6rem; line-height: 1.6rem; font-weight: bold; color: #fff;
   text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000,
   2px 0 0 #000, 0 0 3px #000; }
+/* A mode's unit spells, over the bottom bar. */
+#proleak-unit-spells { position: absolute; left: 0.9rem; bottom: 100%; margin-bottom: 0.4rem; display: flex; z-index: 3; }
+.proleak-unit-spell { position: relative; width: 4rem; height: 4rem; margin-right: 0.45rem; cursor: pointer; }
+/* The game grays the bar's icons for the whole fight: a spell is gray only when it cannot be cast. */
+#proleak-unit-spells .proleak-unit-spell > img.icon { width: 4rem; height: 4rem; margin: 0; box-sizing: border-box;
+  border: 0.13rem solid #7e91a2 !important; -webkit-filter: none; }
+#proleak-unit-spells .proleak-unit-spell:hover > img.icon { border-color: white !important; }
+#proleak-unit-spells .proleak-unit-spell > img.icon.grayed-out { border-color: #202020 !important; -webkit-filter: grayscale(1) brightness(0.5); }
+.proleak-unit-spell-price { position: absolute; left: 0; top: 0; width: 100%; box-sizing: border-box; padding: 0.1rem 0; pointer-events: none;
+  background: rgba(0, 0, 0, 0.6); text-align: center; font-size: 0.95rem; line-height: 1.1rem; font-weight: bold; color: white; }
+.proleak-unit-spell-price.grayed-out { color: gray; }
+.proleak-unit-spell-price img { width: 0.95rem; height: 0.95rem; margin-left: 0.15rem; vertical-align: middle; }
+.proleak-unit-spell .tooltip { display: none; left: 0; bottom: 100%; margin-bottom: 0.6rem; }
+.proleak-unit-spell:hover .tooltip { display: block; }
+.proleak-unit-spell .tooltip .subheader img { width: 1rem; height: 1rem; vertical-align: middle; }
 /* The speed slider: a notch for each rate, the knob on one of them. */
 /* The Sandbox's buttons in place of the top bar's pause button (hud.js sets the row's top), at its
    size: each tile lights up while the mouse is on it, and Pause and Lock show toggled. */
@@ -658,27 +673,44 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   transform: translateY(-50%); line-height: 0; }
 
 /* The ProLeak Local card's setup window, in the look of the game's options. */
-.proleak-setup { width: 900px; margin: auto; padding: 24px 32px; text-align: left; color: #ddd;
-  background: rgba(14, 22, 27, 0.95); border: 1px solid rgba(255, 255, 255, 0.5); }
-.proleak-setup-title { font-size: 3vh; line-height: 6vh; text-align: center; color: white; margin-bottom: 12px; }
-.proleak-setup-row { display: flex; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
-.proleak-setup-label { width: 300px; flex: none; font-size: 2vh; color: white; }
-.proleak-setup-controls { flex: 1; display: flex; flex-wrap: wrap; }
-.proleak-setup-pick { margin: 3px; padding: 6px 14px; min-width: 70px; text-align: center; background: rgba(64, 64, 64, 0.8); }
-.proleak-setup-pick.picked { background: rgba(54, 89, 102, 1); outline: 1px solid #f3d36b; color: white; }
+.proleak-setup { width: 88vh; margin: auto; padding: 1.6vh 3.6vh 2.2vh; text-align: left; color: #ddd;
+  background: linear-gradient(180deg, rgba(14, 22, 27, 0.97) 0%, rgba(14, 22, 27, 0.97) 78%, rgba(28, 46, 53, 0.97) 100%);
+  border: 1px solid rgba(181, 246, 241, 0.35); }
+.proleak-setup-title { font-size: 3vh; line-height: 4vh; text-align: center; color: white; margin-bottom: 0.8vh; }
+.proleak-setup-rows.long { max-height: 64vh; overflow-y: auto; padding-right: 1.4vh; }
+.proleak-setup-heading { margin-top: 1.2vh; padding-bottom: 0.3vh; font-size: 1.6vh; line-height: 2.2vh; color: #f3d36b;
+  border-bottom: 1px solid rgba(243, 211, 107, 0.35); }
+.proleak-setup-row { display: flex; align-items: center; min-height: 4.8vh; padding: 0.4vh 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.proleak-setup-heading + .proleak-setup-row, .proleak-setup-row:first-child { border-top: none; }
+.proleak-setup-label { flex: 1; padding-right: 2vh; font-size: 1.9vh; line-height: 2.5vh; color: white; }
+.proleak-setup-subtitle { font-size: 1.45vh; line-height: 2vh; color: #999; }
+/* Every control fills the same column, so the rows line up. */
+.proleak-setup-controls { width: 38vh; flex: none; }
+.proleak-setup .proleak-setup-controls .button { box-sizing: border-box; margin: 0; padding: 0 1vh; height: 3.5vh; line-height: 3.4vh;
+  font-size: 1.7vh; text-align: center; white-space: nowrap; background: rgba(38, 52, 60, 0.9); border: 1px solid rgba(181, 246, 241, 0.25);
+  color: #b8c4c6; }
+.proleak-setup .proleak-setup-controls .button:hover { color: white; border-color: rgba(181, 246, 241, 0.84); }
+.proleak-setup-segments { display: flex; }
+.proleak-setup .proleak-setup-segments .button { flex: 1; margin-left: -1px; }
+.proleak-setup .proleak-setup-segments .button.picked { position: relative; background: rgba(72, 122, 118, 0.95); border-color: #f3d36b; color: white; }
+.proleak-setup-stepper { display: flex; }
+.proleak-setup .proleak-setup-stepper .proleak-setup-step { width: 5vh; flex: none; font-size: 2.4vh; }
+.proleak-setup .proleak-setup-stepper .proleak-setup-step.ended { opacity: 0.35; pointer-events: none; }
+.proleak-setup-value { display: flex; flex: 1; justify-content: center; align-items: center; height: 3.5vh; box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45); border-top: 1px solid rgba(181, 246, 241, 0.25); border-bottom: 1px solid rgba(181, 246, 241, 0.25); }
+.proleak-setup-number { width: 9vh; margin: 0; padding: 0; font-size: 1.9vh; line-height: 3.2vh; text-align: right; color: white; background: none;
+  border: none; outline: none; }
+.proleak-setup-unit { width: 9vh; padding-left: 0.7vh; font-size: 1.6vh; color: #999; }
+.proleak-setup-number:only-child { text-align: center; }
 .proleak-setup-dropdown { position: relative; }
-.proleak-setup-dropdown .dropdown-panel { position: absolute; z-index: 20; max-height: 40vh; overflow-y: auto; }
+.proleak-setup-dropdown .dropdown-panel { position: absolute; z-index: 20; width: 100%; box-sizing: border-box; max-height: 40vh; overflow-y: auto; }
 /* A long list of ticked modes ends in dots; the arrow stays at the right. */
-.proleak-setup-dropdown .dropdown-button { position: relative; padding-right: 1.6em; white-space: nowrap; overflow: hidden;
+.proleak-setup .proleak-setup-dropdown .dropdown-button { position: relative; width: 100%; padding-right: 1.6em; overflow: hidden;
   text-overflow: ellipsis; }
 .proleak-setup-dropdown .dropdown-button .proleak-dropdown-arrow { position: absolute; right: 0.6em; top: 50%; width: auto; float: none;
   transform: translateY(-50%); line-height: 0; }
-.proleak-setup-buttons { display: flex; justify-content: center; margin-top: 20px; }
-.proleak-setup-buttons .button { margin: 0 12px; }
-.proleak-setup-subtitle { font-size: 1.5vh; color: #999; }
-.proleak-setup-row.disabled { opacity: 0.4; }
-.proleak-setup-number { width: 120px; padding: 6px 10px; font-size: 2vh; color: white; background: rgba(64, 64, 64, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.3); }
+.proleak-setup-buttons { display: flex; justify-content: center; margin-top: 1.8vh; }
+.proleak-setup .proleak-setup-buttons .button { margin: 0 1.2vh; padding: 0.9vh 3vh; font-size: 2.2vh; line-height: 2.8vh; }
 /* The Ready button centred under a text wider than it (a plugin's ui.ready_button text). */
 #ReadyButton { text-align: center; }
 #ReadyButton .button { margin-left: auto; margin-right: auto; }

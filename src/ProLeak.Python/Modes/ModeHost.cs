@@ -342,6 +342,7 @@ public sealed class ModeHost
         {
             case "income": p.Income = clear ? null : (slot, d) => Ask<int>(slot, d); break;
             case "bounty": p.Bounty = clear ? null : (unit, killer, d) => Ask<int>(unit, killer, d); break;
+            case "workers": p.Workers = clear ? null : (slot, d) => Ask<float>(slot, d); break;
             case "mythium_rate": p.MythiumRate = clear ? null : (slot, d) => Ask<float>(slot, d); break;
             case "can_build": p.CanBuild = clear ? null : (slot, type, x, z) => Ask<bool>(slot, type, x, z); break;
             case "cost": p.Cost = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;
@@ -351,6 +352,8 @@ public sealed class ModeHost
             case "next_wave": p.NextWave = clear ? null : (wave, d) => Ask<int>(wave, d); break;
             case "route": p.Route = clear ? null : unit => Points(owner, fn!, unit); break;
             case "warps": p.Warps = clear ? null : lane => Ask<bool>(lane); break;
+            case "leaks": p.LeakNotice = clear ? null : lane => Ask<bool>(lane); break;
+            case "clears": p.ClearNotice = clear ? null : lane => Ask<bool>(lane); break;
             case "damage": p.Damage = clear ? null : (a, t, d) => Ask<float>(a, t, d); break;
             case "target": p.Target = clear ? null : (unit, candidates) => Ask<short>(unit, candidates.Select(c => Convert.ToInt32(c)).ToList()); break;
             case "stock": p.Stock = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;
@@ -479,6 +482,29 @@ public sealed class ModeHost
             using (Py.GIL()) { Call(owner, InGameMs, fn).Dispose(); }
         }
         return repeat ? game.Every(ms, Run) : game.After(ms, Run);
+    }
+
+    /// <summary>
+    /// The running mode sells a spell on the units of a player's side. <paramref name="cast"/> and
+    /// <paramref name="ready"/> (or None) are asked with the player's slot and the unit's id.
+    /// </summary>
+    public void AddUnitSpell(string key, string title, string text, string image, int gold, PyObject cast, PyObject? ready)
+    {
+        Guard();
+        var owner = _runningOwner!;
+        Func<int, short, bool?> Asked(PyObject fn) => (slot, unit) =>
+        {
+            using (Py.GIL())
+            {
+                using var result = Call(owner, InGameMs, fn, slot, unit);
+                return result.IsTrue();
+            }
+        };
+        _running!.Game!.AddUnitSpell(new UnitSpell
+        {
+            Key = key, Title = title, Text = text, Image = image, Gold = gold, Cast = Asked(cast),
+            Ready = ready == null || ready.IsNone() ? null : Asked(ready),
+        });
     }
 
     public void Cancel(long timer)

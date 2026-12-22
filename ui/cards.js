@@ -13,6 +13,8 @@ var ProLeakCards = (function () {
   var StyleId = 'proleak-card-hues';
   // The cards one row holds at the game's size: each is 13vw wide with 1vw of margin either side.
   var RowCards = 6;
+  // The most rows a settings window shows without scrolling.
+  var MostRows = 14;
   // A smaller card in rows: 14vh wide with 1vw of margin either side (proleak.css).
   var RowCard = [0.14, 0.02];
 
@@ -214,9 +216,6 @@ var ProLeakCards = (function () {
     };
   }
 
-  // The setup window's class. `game()` gives the game's EmphasizedMenuButton and
-  // StandardMenuButton (none: plain buttons in their look); play(choice, mode) starts the game
-  // and close() closes the window. Its props: the card's setup and mode.
   // The controls the setup and options windows draw as the game's options do. `game()` gives the
   // game's EmphasizedMenuButton and StandardMenuButton (none: plain buttons in their look).
   function widgets(React, game) {
@@ -224,10 +223,30 @@ var ProLeakCards = (function () {
     // The Mods pages' tooltip placement, when loaded: a tooltip the screen's top would cut opens below.
     var placeTip = typeof ProLeakRender !== 'undefined' && ProLeakRender.placeTip ? ProLeakRender.placeTip : null;
 
-    // The game's options toggle: lit when on, grey and outlined when off.
+    // Buttons side by side, the picked one lit: `items` are [key, text, on], and pick(key) answers a click.
+    function segments(items, pick) {
+      return h('div', { className: 'proleak-setup-segments' }, items.map(function (item) {
+        return h('div', { key: String(item[0]), className: 'button proleak-setup-pick' + (item[2] ? ' picked' : ''),
+          onMouseDown: function () { pick(item[0]); } }, item[1]);
+      }));
+    }
+
     function toggle(on, act) {
-      var style = on ? {} : { background: '#909090', outline: '1px solid white' };
-      return h('div', { className: 'toggle-button button', style: style, onMouseDown: act }, on ? 'On' : 'Off');
+      return h('div', { className: 'proleak-setup-segments proleak-setup-switch', onMouseDown: act },
+        h('div', { className: 'button proleak-setup-half' + (on ? '' : ' picked') }, 'Off'),
+        h('div', { className: 'button proleak-setup-half' + (on ? ' picked' : '') }, 'On'));
+    }
+
+    // A number between its minus and plus, typed or stepped, with its unit after it. `low` and
+    // `high` say it stands at its least or most.
+    function stepper(text, unit, low, high, type, leave, by) {
+      return h('div', { className: 'proleak-setup-stepper' },
+        h('div', { className: 'button proleak-setup-step' + (low ? ' ended' : ''), onMouseDown: function () { by(-1); } }, '-'),
+        h('div', { className: 'proleak-setup-value' },
+          h('input', { type: 'text', className: 'proleak-setup-number', value: text,
+            onChange: function (e) { type(e.target.value); }, onBlur: leave }),
+          unit ? h('span', { className: 'proleak-setup-unit' }, unit) : null),
+        h('div', { className: 'button proleak-setup-step' + (high ? ' ended' : ''), onMouseDown: function () { by(1); } }, '+'));
     }
 
     function button(kind, label, act) {
@@ -237,8 +256,8 @@ var ProLeakCards = (function () {
     }
 
     // A row as the game's options lay one out: the label with the game's "?" beside it when there
-    // is help, its text the tooltip, a subtitle under the label, and the controls.
-    function row(label, help, controls, subtitle, disabled) {
+    // is help, its text the tooltip, a subtitle under the label, and the control.
+    function row(label, help, controls, subtitle) {
       var parts = [label];
       if (help) {
         parts.push(h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
@@ -246,7 +265,7 @@ var ProLeakCards = (function () {
           h('span', { className: 'tooltiptext' }, help)));
       }
       if (subtitle) { parts.push(h('div', { className: 'proleak-setup-subtitle' }, subtitle)); }
-      return h('div', { className: 'proleak-setup-row' + (disabled ? ' disabled' : '') },
+      return h('div', { className: 'proleak-setup-row' },
         h('div', { className: 'proleak-setup-label' }, parts),
         h('div', { className: 'proleak-setup-controls' }, controls));
     }
@@ -267,14 +286,28 @@ var ProLeakCards = (function () {
         })));
     }
 
-    return { toggle: toggle, button: button, row: row, dropdown: dropdown };
+    function heading(text) { return h('div', { key: 'heading ' + text, className: 'proleak-setup-heading' }, text); }
+
+    // The whole window: its title, its rows and its buttons. A long list of rows scrolls.
+    function frame(id, title, rows, back, reset, start) {
+      return h('div', { id: id, className: 'proleak-setup' },
+        h('div', { className: 'proleak-setup-title' }, title),
+        h('div', { className: 'proleak-setup-rows' + (rows.length > MostRows ? ' long' : '') }, rows),
+        h('div', { className: 'proleak-setup-buttons' },
+          button('StandardMenuButton', 'Back', back),
+          button('StandardMenuButton', 'Reset', reset),
+          button('EmphasizedMenuButton', 'Play', start)));
+    }
+
+    return { toggle: toggle, segments: segments, stepper: stepper, row: row, dropdown: dropdown, heading: heading, frame: frame };
   }
 
+  // The ProLeak Local window's class: play(choice, mode) starts the game and close() closes the
+  // window. Its props: the card's setup and mode.
   function setupClass(React, game, play, close) {
     var h = React.createElement;
     var ui = widgets(React, game);
     var toggle = ui.toggle;
-    var button = ui.button;
     function row(label, help, controls) { return ui.row(label, help, controls); }
 
     return React.createClass({
@@ -292,7 +325,6 @@ var ProLeakCards = (function () {
         var self = this;
         var s = this.state;
         var c = this.props.setup || {};
-        var set = function (change) { return function () { self.setState(change); }; };
         var flip = function (key) { return function () { var change = {}; change[key] = !self.state[key]; self.setState(change); }; };
 
         function dropdown(name, label, items, pick, ticks) {
@@ -300,10 +332,8 @@ var ProLeakCards = (function () {
         }
 
         var rows = [
-          row('Players', Help.players, Teams.map(function (t) {
-            return h('div', { key: String(t[1]), className: 'button proleak-setup-pick' + (s.teams === t[0] ? ' picked' : ''),
-              onMouseDown: set({ teams: t[0] }) }, t[1]);
-          })),
+          row('Players', Help.players, ui.segments(Teams.map(function (t) { return [t[0], t[1], s.teams === t[0]]; }),
+            function (teams) { self.setState({ teams: teams }); })),
           row('Cheats', Help.cheats, toggle(s.cheats, flip('cheats'))),
           row('Game modes', Help.modes, toggle(s.modes, flip('modes'))),
         ];
@@ -324,12 +354,9 @@ var ProLeakCards = (function () {
           rows.push(row('Gold Rush', Help.goldRush, toggle(s.goldRush, flip('goldRush'))));
           rows.push(row('Income and Chill', Help.incomeAndChill, toggle(s.incomeAndChill, flip('incomeAndChill'))));
         }
-        return h('div', { id: 'ProLeakLocalSetup', className: 'proleak-setup' },
-          h('div', { className: 'proleak-setup-title' }, 'ProLeak Local'),
-          h('div', { className: 'proleak-setup-rows' }, rows),
-          h('div', { className: 'proleak-setup-buttons' },
-            button('StandardMenuButton', 'Back', close),
-            button('EmphasizedMenuButton', 'Play', function () { play(choiceOf(self.state), self.props.mode); })));
+        return ui.frame('ProLeakLocalSetup', 'ProLeak Local', rows, close, function () {
+          self.setState({ teams: null, cheats: false, special: null, arcade: [], goldRush: false, incomeAndChill: false, modes: false, open: null });
+        }, function () { play(choiceOf(self.state), self.props.mode); });
       },
     });
   }
@@ -340,82 +367,109 @@ var ProLeakCards = (function () {
     return Object.keys(when).every(function (k) { return String(values[k]) === String(when[k]); });
   }
 
+  // The most a number may be for the other options' values: its own, or a lower one its max_if gives.
+  function mostOf(row, values) {
+    var most = row.max === null || row.max === undefined ? Infinity : Number(row.max);
+    var when = row.max_if || {};
+    Object.keys(when).forEach(function (k) {
+      var limit = when[k][String(values[k])];
+      if (limit !== undefined && Number(limit) < most) { most = Number(limit); }
+    });
+    return most;
+  }
+
   // A number box's text as the option's value: a number within its range, or the value kept.
-  function numberOf(row, text, kept) {
+  function numberOf(row, text, kept, most) {
     var n = row.type === 'int' ? parseInt(text, 10) : parseFloat(text);
-    if (isNaN(n)) { return kept; }
-    if (row.min !== null && row.min !== undefined && n < row.min) { n = row.min; }
-    if (row.max !== null && row.max !== undefined && n > row.max) { n = row.max; }
+    if (isNaN(n)) { n = kept; }
+    if (n > most) { n = most; }
+    if (row.min !== null && row.min !== undefined && n < Number(row.min)) { n = Number(row.min); }
     return n;
   }
 
+  function isNumber(row) { return row.type === 'int' || row.type === 'float'; }
+
   // A mode's options window, the setup window's look. Its props: the mode's title, its rows (each
   // option's declaration and value) and its id; play(values, mode) starts the game and close()
-  // closes the window.
+  // closes the window. A row whose active_if fails is left out, and a number stays within what the
+  // other options allow, so every choice the window can show is one the mode declared playable.
   function optionsClass(React, game, play, close) {
-    var h = React.createElement;
     var ui = widgets(React, game);
     var Most = 4;
 
+    function valuesOf(rows, field) {
+      var values = {};
+      rows.forEach(function (r) {
+        var v = r[field] === undefined ? r.value : r[field];
+        values[r.key] = isNumber(r) ? Number(v) : r.type === 'bool' ? v === true || v === 'true' : v;
+      });
+      return within(rows, values);
+    }
+
+    // The values with each number brought within its range for the others.
+    function within(rows, values) {
+      var out = {};
+      rows.forEach(function (r) { out[r.key] = values[r.key]; });
+      rows.filter(isNumber).forEach(function (r) { out[r.key] = numberOf(r, out[r.key], out[r.key], mostOf(r, out)); });
+      return out;
+    }
+
     return React.createClass({
-      getInitialState: function () {
-        var values = {};
-        var texts = {};
-        (this.props.rows || []).forEach(function (r) {
-          values[r.key] = r.type === 'int' || r.type === 'float' ? Number(r.value) : r.type === 'bool' ? !!r.value : r.value;
-          texts[r.key] = String(values[r.key]);
-        });
-        return { values: values, texts: texts, open: null };
-      },
+      // `texts` holds what is being typed in a number box, until the player leaves it.
+      getInitialState: function () { return { values: valuesOf(this.props.rows || [], 'value'), texts: {}, open: null }; },
       render: function () {
         var self = this;
         var s = this.state;
-        function set(key, value) {
+        var declared = this.props.rows || [];
+
+        // The values shown: the picked ones, each number as typed.
+        function typed() {
           var values = {};
-          Object.keys(s.values).forEach(function (k) { values[k] = s.values[k]; });
-          values[key] = value;
-          self.setState({ values: values });
-        }
-        function setText(key, text) {
-          var texts = {};
-          Object.keys(s.texts).forEach(function (k) { texts[k] = s.texts[k]; });
-          texts[key] = text;
-          self.setState({ texts: texts });
-        }
-        var rows = (this.props.rows || []).map(function (r) {
-          var on = active(r, s.values);
-          var v = s.values[r.key];
-          var controls;
-          if (r.type === 'bool') {
-            controls = ui.toggle(v, function () { if (on) { set(r.key, !v); } });
-          } else if (r.type === 'choice' && r.choices.length <= Most) {
-            controls = r.choices.map(function (c) {
-              return h('div', { key: c, className: 'button proleak-setup-pick' + (v === c ? ' picked' : ''),
-                onMouseDown: function () { if (on) { set(r.key, c); } } }, c);
-            });
-          } else if (r.type === 'choice') {
-            controls = ui.dropdown(s.open === r.key, function (open) { self.setState({ open: open && on ? r.key : null }); }, String(v),
-              r.choices.map(function (c) { return [c, c, c === v]; }), function (c) { set(r.key, c); self.setState({ open: null }); }, false);
-          } else {
-            controls = h('input', { type: 'text', className: 'proleak-setup-number', value: s.texts[r.key], disabled: !on,
-              onChange: function (e) { if (on) { setText(r.key, e.target.value); } } });
-          }
-          return ui.row(r.label, r.help, controls, r.subtitle, !on);
-        });
-        // Numbers as typed, read when Play is pressed: within their range, or the value they had.
-        function values() {
-          var out = {};
-          (self.props.rows || []).forEach(function (r) {
-            out[r.key] = r.type === 'int' || r.type === 'float' ? numberOf(r, s.texts[r.key], s.values[r.key]) : s.values[r.key];
+          declared.forEach(function (r) {
+            values[r.key] = isNumber(r) && s.texts[r.key] !== undefined ? numberOf(r, s.texts[r.key], s.values[r.key], mostOf(r, s.values)) : s.values[r.key];
           });
-          return out;
+          return within(declared, values);
         }
-        return h('div', { id: 'ProLeakModeOptions', className: 'proleak-setup' },
-          h('div', { className: 'proleak-setup-title' }, this.props.title),
-          h('div', { className: 'proleak-setup-rows' }, rows),
-          h('div', { className: 'proleak-setup-buttons' },
-            ui.button('StandardMenuButton', 'Back', close),
-            ui.button('EmphasizedMenuButton', 'Play', function () { play(values(), self.props.mode); })));
+        function set(key, value) {
+          var values = typed();
+          values[key] = value;
+          self.setState({ values: within(declared, values), texts: {}, open: null });
+        }
+        function control(r) {
+          var v = s.values[r.key];
+          if (r.type === 'bool') { return ui.toggle(v, function () { set(r.key, !v); }); }
+          if (r.type === 'choice') {
+            var items = r.choices.map(function (c) { return [c, (r.choice_labels || {})[c] || c, c === v]; });
+            var pick = function (c) { set(r.key, c); };
+            if (items.length <= Most) { return ui.segments(items, pick); }
+            var shown = items.filter(function (i) { return i[2]; });
+            return ui.dropdown(s.open === r.key, function (open) { self.setState({ open: open ? r.key : null }); }, shown.length ? shown[0][1] : '', items, pick, false);
+          }
+          var now = typed()[r.key];
+          var least = r.min === null || r.min === undefined ? -Infinity : Number(r.min);
+          var most = mostOf(r, s.values);
+          return ui.stepper(s.texts[r.key] === undefined ? String(v) : s.texts[r.key], r.unit, now <= least, now >= most, function (text) {
+            var texts = {};
+            Object.keys(s.texts).forEach(function (k) { texts[k] = s.texts[k]; });
+            texts[r.key] = text;
+            self.setState({ texts: texts });
+          }, function () { self.setState({ values: typed(), texts: {} }); }, function (way) {
+            // Rounded, so ten steps of 0.1 make 1.
+            set(r.key, Number((now + way * (Number(r.step) || 1)).toFixed(6)));
+          });
+        }
+
+        var rows = [];
+        var group = '';
+        declared.forEach(function (r) {
+          if (r.group) { group = r.group; }
+          if (!active(r, s.values)) { return; }
+          if (group) { rows.push(ui.heading(group)); group = ''; }
+          rows.push(ui.row(r.label, r.help, control(r), r.subtitle));
+        });
+        return ui.frame('ProLeakModeOptions', this.props.title, rows, close,
+          function () { self.setState({ values: valuesOf(declared, 'default'), texts: {}, open: null }); },
+          function () { play(typed(), self.props.mode); });
       },
     });
   }

@@ -40,6 +40,7 @@
     <Compile Include="../../src/ProLeak.Game/LocalServer/KeyframeRoutes.cs" Link="KeyframeRoutes.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/GuestBots.cs" Link="GuestBots.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/FriendsGameGuard.cs" Link="FriendsGameGuard.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/InventoryItems.cs" Link="InventoryItems.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

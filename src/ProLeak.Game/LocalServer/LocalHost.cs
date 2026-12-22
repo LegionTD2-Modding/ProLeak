@@ -138,6 +138,13 @@ internal sealed partial class LocalHost
     /// <summary>Main thread. A friend's mode client told the mode's server.</summary>
     public void TellFromFriend(int slot, string message, string data) => _match?.TellFromClient(slot, message, data);
 
+    /// <summary>Main thread. One of ProLeak's own messages (core/) from this computer's player to the mode's server, here or at the lobby's leader.</summary>
+    public void TellServer(string message, string data)
+    {
+        if (_match != null) { _match.TellFromClient(_match.HostSlot, message, data); }
+        else { Lobby?.Relay.TellLeaderCore(message, data); }
+    }
+
     /// <summary>Main thread. A friend's seat signs in: their connection, relayed, and their account.</summary>
     public void SignIn(ushort connection, string playFabId) => Apply(_match?.Authenticate(connection, playFabId, false));
 
@@ -612,7 +619,11 @@ internal sealed partial class LocalHost
             m.sessionTicket = null;                       // a PlayFab credential: never kept or logged
             var playFabId = m.playFabId ?? "";
             var spectate = m.isSpectate;
-            _main.Enqueue(() => Apply(_match?.Authenticate(sender, playFabId, spectate)));
+            _main.Enqueue(() =>
+            {
+                Apply(_match?.Authenticate(sender, playFabId, spectate));
+                AskCosmetics(playFabId);
+            });
         }
         else if (tag == HandshakeTag && subject == RequestWelcome)
         {
@@ -757,6 +768,13 @@ internal sealed partial class LocalHost
             var (index, animation, x, z) = (m.emoteIndex, m.animationType ?? "", m.point.x, m.point.z);
             _main.Enqueue(() => Apply(_match?.Emote(sender, index, animation, x, z)));
         }
+        else if (Is(tag, subject, LaneSkinRequest))
+        {
+            var m = new SendLaneSkinMessage();
+            m.DeserializePayload(ref reader);
+            var modId = m.modId ?? "";
+            _main.Enqueue(() => Apply(_match?.LaneSkin(sender, modId)));
+        }
         else if (Is(tag, subject, AutosendRequest))
         {
             var m = new RefreshAutosendEnabledMessage();
@@ -802,6 +820,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage SyncRequest = new RequestSyncUnitMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
+    private static readonly GenericMessage LaneSkinRequest = new SendLaneSkinMessage();
     private static readonly GenericMessage SelectRequest = new SelectMessage();
     private static readonly GenericMessage SpellRequest = new ChoosePowerupMessage();
     private static readonly GenericMessage AutosendRequest = new RefreshAutosendEnabledMessage();
@@ -877,7 +896,11 @@ internal sealed partial class LocalHost
                     Send(new SyncPlayerControllerMessage
                     {
                         tick = c.Tick, player = Convert.ToUInt16(c.Slot), controller = c.PlayFabId, name = c.Name, muted = false,
+                        customizationIds = Cosmetics.Skins(c.PlayFabId).Select(MapApi.SerializeItemType).ToList(),
                     }, c.Connection);
+                    break;
+                case LaneSkinOut skin:
+                    Send(new UpdatePlayerLaneSkinMessage { player = Convert.ToUInt16(skin.Slot), modId = skin.ModId }, skin.Connection);
                     break;
                 case PlayerStateOut ps:
                     Send(PlayerState(ps), ps.Connection);
@@ -1690,7 +1713,7 @@ internal sealed partial class LocalHost
             w.Write(0);
             w.Write(NoUnit);                              // attack target
             w.Write(Array.Empty<short>());                // targeted by
-            w.Write(WithUnnamed(Created(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray())), false, u.Uncontrollable));
+            w.Write(WithUnnamed(Created(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray())), u.Hidden, u.Uncontrollable));
             w.Write(u.Abilities.Select(MapApi.SerializeAbilityType).ToArray());   // extra abilities: a fighter's card
             w.Write(CountedStacks.Synced(u.Buffs).Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar
@@ -1729,12 +1752,24 @@ internal sealed partial class LocalHost
     // The map the client loads, in the install the game runs from.
     private static string MapPath(string map) => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", map + ".zip");
 
-    // The player's equipped cards come from the inventory the client already holds.
+    // A player joined: the game's client reads their inventory, as it does for the loading screen.
+    // Skins and monuments already sent without it go out again once it is in.
+    private void AskCosmetics(string playFabId)
+    {
+        var match = _match;
+        if (match == null || playFabId.Length == 0) { return; }
+        Cosmetics.WhenKnown(playFabId, () => _main.Enqueue(() =>
+        {
+            if (_match == match) { Apply(match.CosmeticsKnown(playFabId)); }
+        }));
+    }
+
+    // Each player's equipped cards come from their inventory, as the client holds it.
     private RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo)
     {
         // The inventory names cards; the client shows each card's unit, from the map's units.
         var slots = new Dictionary<string, IReadOnlyList<int>>();
-        foreach (var card in mo.Human ? Client.MonumentSlots() : new Dictionary<string, IReadOnlyList<int>>())
+        foreach (var card in Cosmetics.MonumentSlots(mo.PlayFabId))
         {
             if (_map != null && _map.Cards.TryGetValue(card.Key, out var unit)) { slots[unit] = card.Value; }
         }
@@ -1859,35 +1894,6 @@ internal sealed partial class LocalHost
 
         public static readonly Action<string, ushort>? Connect = MakeConnect();
         public static readonly Action? CloseServer = MakeClose();
-
-        /// <summary>
-        /// Each card the player owns (inventory items of class <c>card</c>) with the monument slots
-        /// it fills, from the client's cached inventory (PlayFab types stay behind reflection);
-        /// empty when the client has none.
-        /// </summary>
-        public static IReadOnlyDictionary<string, IReadOnlyList<int>> MonumentSlots()
-        {
-            var result = new Dictionary<string, IReadOnlyList<int>>();
-            var cache = GameSurface.Field("local-server.playfab.items-cache")?.GetValue(null);
-            var lastValue = cache == null ? null : Surface.Method(cache.GetType(), "local-server.items-cache.last-value");
-            if (lastValue?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" }) is not System.Collections.IEnumerable inventory)
-            {
-                return result;
-            }
-            var slotsOf = GameSurface.Method("local-server.playfab.monument-slots");
-            if (slotsOf == null) { return result; }
-            foreach (var item in inventory)
-            {
-                var type = item.GetType();
-                var itemClass = Surface.Field(type, "local-server.item.class")?.GetValue(item);
-                var itemId = Surface.Field(type, "local-server.item.id")?.GetValue(item);
-                if (!string.Equals(itemClass as string, CardClass, StringComparison.OrdinalIgnoreCase) || itemId is not string card) { continue; }
-                if (slotsOf.Invoke(null, new[] { item, false }) is IEnumerable<int> slots && slots.Any()) { result[card] = slots.ToList(); }
-            }
-            return result;
-        }
-
-        private const string CardClass = "card";
 
         /// <summary>The host the client's game connection last aimed at.</summary>
         public static string? LastHostname()

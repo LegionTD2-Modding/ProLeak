@@ -421,6 +421,31 @@ def test_an_end_line_is_set_and_taken_away_on_unload(bridge):
     assert sent(bridge, "hud.end_line")[-1] == {"op": "hud.end_line", "id": "p.el/endline", "text": None}
 
 
+def test_an_end_banner_is_set_and_taken_away_on_unload(bridge):
+    as_plugin("p.eb", lambda: ui.end_banner("12:34", file="time.png", color="#ff0000"))
+    assert sent(bridge, "hud.end_banner")[-1] == {"op": "hud.end_banner", "id": "p.eb/endbanner", "text": "12:34",
+                                                  "image": "proleak/modes/p.eb/time.png", "color": "#ff0000"}
+    as_plugin("p.eb", lambda: ui.end_banner("12:34"))
+    assert sent(bridge, "hud.end_banner")[-1]["image"] is None
+    with pytest.raises(ValueError, match="#rrggbb"):
+        as_plugin("p.eb", lambda: ui.end_banner("12:34", color="red"))
+    bridge.release_owner("p.eb")
+    assert sent(bridge, "hud.end_banner")[-1] == {"op": "hud.end_banner", "id": "p.eb/endbanner", "text": None}
+
+
+def test_an_announcement_is_sent_and_taken_away_on_unload(bridge):
+    as_plugin("p.an", lambda: ui.announce("WAVE 3 INCOMING"))
+    assert sent(bridge, "hud.announce")[-1] == {"op": "hud.announce", "id": "p.an/announce", "text": "WAVE 3 INCOMING", "look": "battle", "seconds": 3.0}
+    as_plugin("p.an", lambda: ui.announce("GET READY", look="defend", seconds=5))
+    assert (sent(bridge, "hud.announce")[-1]["look"], sent(bridge, "hud.announce")[-1]["seconds"]) == ("defend", 5.0)
+    with pytest.raises(ValueError, match="no look"):
+        as_plugin("p.an", lambda: ui.announce("X", look="attack"))
+    with pytest.raises(ValueError, match="0.5 to 30"):
+        as_plugin("p.an", lambda: ui.announce("X", seconds=0))
+    bridge.release_owner("p.an")
+    assert sent(bridge, "hud.announce")[-1] == {"op": "hud.announce", "id": "p.an/announce", "text": None}
+
+
 def test_a_top_button_click_calls_its_plugin_only(bridge):
     pressed = []
     as_plugin("p.tb", lambda: ui.top_buttons([("Start", lambda: pressed.append("start")), ("Reset", lambda: pressed.append("reset"))]))

@@ -29,14 +29,14 @@ NO_DELIVERY = 0
 and the mercenary leaves the holding area when it would be sent."""
 
 _SYSTEMS = {
-    "economy": ("income", "bounty", "mythium_rate"),
+    "economy": ("income", "bounty", "mythium_rate", "workers"),
     "building": ("can_build", "cost", "sell_value"),
     "waves": ("units", "build_seconds", "next_wave"),
     "movement": ("route", "warps"),
     "combat": ("damage", "target"),
     "mercenaries": ("stock", "delivery"),
     "spells": ("offer",),
-    "notices": (),
+    "notices": ("leaks", "clears"),
     "bots": ("target_value", "king_upgrade", "sends", "plan"),
     "gates": ("holds", "opens"),
 }
@@ -50,7 +50,7 @@ class Option:
 
     def spec(self) -> dict:
         """The option as ProLeak stores it: key, type, default, label, subtitle, help, min, max,
-        choices and active_if."""
+        choices, choice_labels, unit, step, group, active_if and max_if."""
         return dict(self._spec)
 
     def __repr__(self):
@@ -62,7 +62,8 @@ _OPTION_TYPES = ("bool", "int", "float", "choice")
 
 def option(key: str, default: bool | int | float | str, *, type: str | None = None, label: str | None = None, # noqa: A002
            subtitle: str | None = None, help: str | None = None, min: float | None = None, max: float | None = None, # noqa: A002
-           choices: list[str] | None = None, active_if: dict[str, object] | None = None) -> Option:
+           choices: list[str] | dict[str, str] | None = None, active_if: dict[str, object] | None = None, unit: str | None = None,
+           step: float | None = None, group: str | None = None, max_if: dict[str, dict[object, float]] | None = None) -> Option:
     """Declares an option of a mode, for [mode][proleak.modes.mode]'s `options`.
 
     The player sets the mode's options in its settings window before the game. ProLeak saves the
@@ -75,14 +76,22 @@ def option(key: str, default: bool | int | float | str, *, type: str | None = No
         key: The option's key: lowercase letters, digits and `_`, starting with a letter.
         default: The value until the player changes it.
         type: `"bool"`, `"int"`, `"float"` or `"choice"`. None: from `default` and `choices`.
-        label: The name the window shows. None: the key.
+        label: The name the window shows. None: the key, capitalized and with spaces.
         subtitle: A short line under the label.
         help: Longer text in the "?" box beside the label.
         min: The lowest number allowed. None: no bound.
         max: The highest number allowed. None: no bound.
-        choices: The values a `"choice"` option offers, in the order the window shows them.
+        choices: The values a `"choice"` option offers, in the order the window shows them. A
+            dictionary gives the text shown for each value. With a list, the window shows each
+            value capitalized.
         active_if: Values of other options of the mode, by key, that must all hold for the row to
-            be enabled. A disabled row keeps its value but is greyed out.
+            be shown. A hidden row keeps its value.
+        unit: What a number counts, shown after it, such as `"s"` or `"%"`.
+        step: How much the row's minus and plus buttons change a number, 1 by default.
+        group: A heading for this row and the rows after it, until another option names one.
+        max_if: Highest numbers that depend on another option: its key, then the number for each of
+            its values, such as `{"map": {"2v2": 2, "4v4": 4}}`. The value is lowered when the
+            other option changes.
 
     Example:
         from proleak import modes
@@ -93,7 +102,10 @@ def option(key: str, default: bool | int | float | str, *, type: str | None = No
                 modes.option(
                     "game", "versus", choices=["survival", "versus"]
                 ),
-                modes.option("wave_seconds", 30, min=5, max=300),
+                modes.option(
+                    "wave_seconds", 30, min=5, max=300, step=5,
+                    unit="s", label="Wave every",
+                ),
             ],
         )
         def setup(game):
@@ -107,7 +119,14 @@ def option(key: str, default: bool | int | float | str, *, type: str | None = No
         raise ValueError(f"{key}: a choice option needs choices")
     return Option({"key": str(key), "type": kind, "default": default, "choices": [str(c) for c in choices or ()],
                    "label": str(label or ""), "subtitle": str(subtitle or ""), "help": str(help or ""),
-                   "min": min, "max": max, "active_if": dict(active_if or {})})
+                   "choice_labels": {str(c): str(text) for c, text in choices.items()} if isinstance(choices, dict) else {},
+                   "min": min, "max": max, "active_if": dict(active_if or {}), "unit": str(unit or ""),
+                   "step": 1 if step is None else step, "group": str(group or ""),
+                   "max_if": {str(k): {_text_of(v): most for v, most in by.items()} for k, by in (max_if or {}).items()}})
+
+
+def _text_of(value):
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
@@ -726,7 +745,9 @@ class Lane:
             self._raw.Bot(ai.king_heal, ai.kind == "flexible")
 
     def idle(self) -> None:
-        """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for its timer."""
+        """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for
+        its timer (continuous play does not wait for idle lanes). In a mode with a `seat` function,
+        `setup` can make a lane the function left empty idle."""
         with mapped():
             self._raw.Idle()
 
@@ -790,7 +811,7 @@ class Lane:
                         map="legiontd2_2v2")
             def setup(game):
                 lane = modes.Area(game.region("Lane1"))
-                corridor = modes.Area((17, 45.5, 28, 56.5), shared_with=(2,))
+                corridor = modes.Area((18, 51.5, 27, 62.5), shared_with=(2,))
                 game.lanes[1].build_areas([lane, corridor])
         """
         if areas is None:
@@ -868,6 +889,8 @@ class Player:
     """Gold it earns each wave."""
     workers: int = property(lambda self: self._get("Workers"), lambda self, v: self._set("Workers", v))
     """Workers it has."""
+    supply_cap: int = property(lambda self: self._get("SupplyCap"), lambda self, v: self._set("SupplyCap", v))
+    """The supply its fighters may use."""
     value: int = property(lambda self: self._get("Value"))
     """The value of its fighters."""
 
@@ -959,7 +982,7 @@ class Player:
 
             @modes.on("fighter.placed")
             def cool_down(ev):
-                tier = ev.game.unit(ev.unit).tier
+                tier = ev.unit.tier
                 ev.game.player(ev.player).cooldown(ev.type, 10000 * tier,
                                                    upgrade=False)
         """
@@ -1521,7 +1544,7 @@ class Unit:
 def _adapt(game, name, fn):
     unit = game._handle
     player = game.player
-    if name in ("income", "mythium_rate", "delivery"):
+    if name in ("income", "mythium_rate", "workers", "delivery"):
         return lambda slot, default: fn(player(slot), default)
     if name == "bounty":
         return lambda dead, killer, default: fn(unit(dead), unit(killer), default)
@@ -1535,7 +1558,7 @@ def _adapt(game, name, fn):
         return fn
     if name == "route":
         return lambda u: fn(unit(u))
-    if name == "warps":
+    if name in ("warps", "leaks", "clears"):
         return lambda lane: fn(lane)
     if name == "damage":
         return lambda attacker, target, base: fn(unit(attacker), unit(target), base)
@@ -1627,7 +1650,8 @@ class Waves(System):
         choose continuous play. While the game runs, only the interval can change: the next wave
         spawns that long after the last one. Wave 1 spawns when every human is ready, or when the
         first interval ends. Income is paid at each spawn, and `wave.ended` fires once the last unit
-        of that wave is gone."""
+        of that wave is gone. A lane leaks once a wave's last unit has left it (see
+        [Continuous play](../modes.md#continuous-play))."""
         with mapped():
             value = self._game._raw.WaveInterval
         return None if value is None else int(value)
@@ -1672,13 +1696,16 @@ class Combat(System):
 
     @property
     def zones(self) -> bool:
-        """Area-bound fights. The map splits into zones: each lane, each 2v2 corridor from its
-        king up to its gate, each classic middle, each build area outside those, and the open rest
-        of the map. A fighter belongs to the zone of the spot it was placed on, and the waves'
-        units to the zone they stand in. Units fight only units of their own zone, so a wave that
-        has left a lane and a fighter placed there later ignore each other. When no enemy is left
-        in its zone, a fighter walks back to its spot. Kings, gates, units the mode controls and
-        units with [zoned][proleak.modes.Unit.zoned] False fight anywhere. Applies at once."""
+        """Area-bound fights. The map splits into zones: each lane, each 2v2 corridor from its king up to
+        the corridor top, each classic middle, each build area outside those, and the open rest of
+        the map. A fighter belongs to the zone of the spot it was placed on, and the waves' units
+        to the zone they stand in. Units fight only units of their own zone, so a wave that has
+        left a lane and a fighter placed there later ignore each other. A unit gives up a target
+        that leaves its zone, unless the target is still in attack range or attacks it. When no
+        enemy is left in its zone, a fighter walks back to its spot. The map's own moves (antistuck
+        and the catch area by the king) leave these fighters where they stand. Kings, gates, units
+        the mode controls and units with [zoned][proleak.modes.Unit.zoned] False fight anywhere.
+        Applies at once."""
         with mapped():
             return bool(self._game._raw.Zones)
 
@@ -1938,7 +1965,8 @@ class Game:
 
     @property
     def economy(self) -> System:
-        """Income, kill bounty and mythium. Policies: `income`, `bounty`, `mythium_rate`."""
+        """Income, kill bounty and mythium. Policies: `income`, `bounty`, `mythium_rate`,
+        `workers`."""
         return System(self, "economy")
 
     @property
@@ -1975,7 +2003,8 @@ class Game:
 
     @property
     def notices(self) -> System:
-        """The messages and sounds that tell players what happens. It has no policies."""
+        """The messages and sounds that tell players what happens. Policies: `leaks` (a lane leaked)
+        and `clears` (a lane cleared its wave): return False to skip the notice and its ping."""
         return System(self, "notices")
 
     def bot(self, slot: int) -> BotControl:
@@ -2309,6 +2338,55 @@ class Game:
         """
         with mapped():
             return int(_runtime.bridge().ModeAfter(int(ms), fn, True))
+
+    def unit_spell(self, key: str, cast: Callable[[Player, Unit], bool | None], *, title: str, text: str, image: str, gold: int,
+                   ready: Callable[[Player, Unit], bool] | None = None) -> None:
+        """Sells a spell on fighters. When a player selects a living fighter of their side, the
+        spell appears over the bottom bar with its price on the icon and a tooltip. A click casts
+        it on that fighter. The icon is grayed out while the player cannot pay or while
+        `ready` returns False, and the server rejects the cast in the same cases. Set it in `setup`
+        or at any time in the game.
+
+        Args:
+            key: The spell's name in the mode. A spell set again under the same key replaces it.
+            cast: Called as `cast(player, unit)` to do what the spell does. The player pays
+                afterwards. Return False to cancel the cast, which then costs nothing.
+            title: The tooltip's title.
+            text: The tooltip's text.
+            image: One of the game's HUD images, such as `"icons/Stimpack.png"`.
+            gold: The price, 0 or more.
+            ready: Called as `ready(player, unit)` on each server step while the fighter is
+                selected. None, the spell can be cast on every fighter.
+
+        Example:
+            from proleak import modes
+
+            def heal(player, unit):
+                unit.life = unit.max_life
+
+            def hurt(player, unit):
+                return unit.life < unit.max_life
+
+            @modes.mode("medic", title="Medic", subtitle="Buy health for fighters.")
+            def setup(game):
+                game.lanes[1].human()
+                game.unit_spell(
+                    "heal", heal, title="Full health",
+                    text="Restores all health.",
+                    image="icons/Stimpack.png", gold=50, ready=hurt,
+                )
+        """
+        if isinstance(gold, bool) or not isinstance(gold, int):
+            raise TypeError("a unit spell costs a whole number of gold")
+
+        def on(fn, untold):
+            def call(slot, unit):
+                answer = fn(self.player(slot), self._handle(unit))
+                return untold if answer is None else bool(answer)
+            return call
+        with mapped():
+            _runtime.bridge().ModeAddUnitSpell(str(key), str(title), str(text), str(image), gold, on(cast, True),
+                                               None if ready is None else on(ready, False))
 
     def cancel(self, timer: int) -> None:
         """Stops a timer from `after` or `every`.

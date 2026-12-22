@@ -82,6 +82,15 @@ public class UiProtocolTests
             Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
             Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
         }
+        // What the server tells for the HUD goes on as text in `data`, which is no id.
+        foreach (var op in new[] { "hud.cooldowns", "hud.unit_spells" })
+        {
+            Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/x\",\"data\":\"{\\\"lines\\\":[],\\\"rate\\\":1}\"}"));
+            Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"core/x\",\"data\":\"{}\"}"));
+        }
+        Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.end_banner\",\"id\":\"a.b/endbanner\",\"text\":\"12:34\",\"image\":\"proleak/modes/a.b/time.png\"}"));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.end_banner\",\"id\":\"c.d/endbanner\",\"text\":\"12:34\"}"));
+        Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"hud.spell\",\"id\":\"core/unit_spells\",\"key\":\"health\",\"unit\":7}")!.Owner);
         foreach (var op in new[] { "board.set", "board.remove", "waves.set", "hud.king_bar", "hud.buttons", "hud.objectives", "hud.hide", "hud.screen", "hud.ready" })
         {
             Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"a.b/x\"}"));

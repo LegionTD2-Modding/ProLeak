@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -2161,6 +2162,37 @@ def king_bar(side: str, value: float | None, *, image: str | None = None, toolti
     _hud_set(owner, msg, {"op": "hud.king_bar", "side": side, "value": None})
 
 
+ANNOUNCEMENT_LOOKS = ("battle", "defend")
+"""The looks of [announce][proleak.ui.announce]."""
+
+
+def announce(text: str | None, *, look: str = "battle", seconds: float = 3.0) -> None:
+    """Shows a text in the game's announcer, where the game shows Fight and Build. The newest
+    announcement replaces the one shown. The game's own announcements are skipped while it is
+    shown. Hide them for the whole game with `ui.hide_hud("announcements")`.
+
+    Args:
+        text: The text. None or empty removes the plugin's announcement.
+        look: The pictures around the text: `"battle"` (the game's Fight) or `"defend"` (its Build).
+        seconds: How long it is shown, from 0.5 to 30.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.started")
+        def incoming(ev):
+            ui.announce(f"Wave {ev.wave}")
+    """
+    _runtime.require_main("ui.announce")
+    if look not in ANNOUNCEMENT_LOOKS:
+        raise ValueError(f"ui.announce: no look {look!r} (the looks are {', '.join(ANNOUNCEMENT_LOOKS)})")
+    if not 0.5 <= seconds <= 30:
+        raise ValueError(f"ui.announce: seconds is from 0.5 to 30, got {seconds!r}")
+    owner = _runtime.owner_of()
+    msg = {"op": "hud.announce", "id": f"{owner}/announce", "text": str(text) if text else None, "look": look, "seconds": float(seconds)}
+    _hud_set(owner, msg, {"op": "hud.announce", "text": None})
+
+
 def end_line(text: str | None) -> None:
     """A line under the title of the end screen (Victory, Defeat), in the look of the game's own
     subtitle there. Each plugin has one line, and lines from several plugins appear in plugin
@@ -2180,6 +2212,37 @@ def end_line(text: str | None) -> None:
     owner = _runtime.owner_of()
     msg = {"op": "hud.end_line", "id": f"{owner}/endline", "text": str(text) if text else None}
     _hud_set(owner, msg, {"op": "hud.end_line", "text": None})
+
+
+def end_banner(text: str | None, *, file: str | None = None, color: str = "#8a4fff") -> None:
+    """Replaces Victory and Defeat at the end of a game with a text, and their emblem with a picture
+    of the plugin. The end screen's title shows the text too. The banner stays until the next game
+    loads. When several plugins set one, the first in plugin order shows.
+
+    Args:
+        text: The text. None or empty brings the game's banner back.
+        file: A PNG or JPG in the plugin's folder, at most 2 MB, drawn at the size of the game's
+            emblem (750 by 250 pixels). None shows no emblem.
+        color: The color of the glow behind the text, such as `"#ff4040"`.
+
+    Example:
+        from proleak import modes, ui
+
+        @modes.told("held")
+        def held(ev):
+            ui.end_banner(ev.data, file="time.png")
+    """
+    _runtime.require_main("ui.end_banner")
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(color)):
+        raise ValueError(f"ui.end_banner: a color is #rrggbb, got {color!r}")
+    owner = _runtime.owner_of()
+    picture = None
+    if text and file is not None:
+        with mapped():
+            picture = _runtime.bridge().HudPicture("ui.end_banner", str(file))
+    msg = {"op": "hud.end_banner", "id": f"{owner}/endbanner", "text": str(text) if text else None,
+           "image": None if picture is None else str(picture), "color": str(color)}
+    _hud_set(owner, msg, {"op": "hud.end_banner", "text": None})
 
 
 def top_buttons(buttons: list[tuple[str, Callable[[], None]]]) -> None:
@@ -2262,16 +2325,16 @@ def ready_button(on_press: Callable[[], None] | None, *, text: str = "") -> None
              {"op": "hud.ready", "text": None})
 
 
-HUD_PARTS = ("ready_button", "fighter_buttons", "lane_mercenaries")
+HUD_PARTS = ("ready_button", "fighter_buttons", "lane_mercenaries", "announcements")
 """The HUD parts [hide_hud][proleak.ui.hide_hud] hides."""
 
 
 def hide_hud(*parts: str) -> None:
     """Hides parts of the game's HUD while the plugin asks, however often the game draws them:
-    `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons,
-    the bar itself staying), `"lane_mercenaries"` (the mercenaries a lane received, shown over its
-    cave). A call replaces the plugin's hidden parts, and `hide_hud()` shows them
-    all again.
+    `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons, the
+    bar itself staying), `"lane_mercenaries"` (the mercenaries a lane received, shown over its
+    cave), `"announcements"` (the game's Fight and Build texts at the bottom of the screen). A call
+    replaces the plugin's hidden parts, and `hide_hud()` shows them all again.
     A part stays hidden while any plugin hides it.
 
     Args:

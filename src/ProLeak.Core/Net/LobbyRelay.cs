@@ -257,6 +257,14 @@ public sealed class LobbyRelay : IDisposable
         return null;
     }
 
+    /// <summary>At a member: one of ProLeak's own messages (core/) for the leader's mode server. False when no mode of a leader plays here.</summary>
+    public bool TellLeaderCore(string message, string data)
+    {
+        if (_proxy == null || Mode.Length == 0) { return false; }
+        Send(_proxy.Host, ControlKind, RelayMessage.TellHost(message, data).ToBytes());
+        return true;
+    }
+
     private void MemberControl(Proxy proxy, RelayMessage? m)
     {
         if (m == null) { return; }

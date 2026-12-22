@@ -68,6 +68,57 @@ public class ModeOptionsTests
         Assert.Contains(warnings, w => w.StartsWith("gone", StringComparison.Ordinal));
     }
 
+    private const string Limited = "["
+        + "{\"key\": \"map\", \"type\": \"choice\", \"default\": \"2v2\", \"choices\": [\"2v2\", \"4v4\"]},"
+        + "{\"key\": \"lanes_each\", \"type\": \"int\", \"default\": 1, \"min\": 1, \"max\": 4, \"max_if\": {\"map\": {\"2v2\": 2}}}"
+        + "]";
+
+    [Theory]
+    [InlineData("2v2", 4, 2L)]
+    [InlineData("2v2", 2, 2L)]
+    [InlineData("4v4", 4, 4L)]
+    public void ANumberIsLoweredToWhatAnotherOptionAllows(string map, int lanes, long kept)
+    {
+        var (values, warnings) = ModeOptions.Parse(Limited).Resolve(Saved(("map", map), ("lanes_each", lanes)));
+        Assert.Equal(kept, values["lanes_each"]);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void ASavedNumberIsLoweredToWhatAnotherOptionAllows()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "proleak-mode-options-" + Guid.NewGuid().ToString("N") + ".yml");
+        try
+        {
+            File.WriteAllText(path, "map: 2v2\nlanes_each: 4\n");
+            Assert.Equal(2L, ModeOptions.Parse(Limited).Load(path).Values["lanes_each"]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("{\"nope\": {\"2v2\": 2}}")]
+    [InlineData("{\"map\": {\"8v8\": 2}}")]
+    [InlineData("{\"map\": {\"2v2\": 0}}")]
+    [InlineData("{\"map\": 2}")]
+    public void ParseRefusesAWrongMaxIf(string limits) =>
+        Assert.Throws<ArgumentException>(() => ModeOptions.Parse(Limited.Replace("{\"map\": {\"2v2\": 2}}", limits)));
+
+    [Fact]
+    public void ARowSaysHowItLooksWithReadableNamesByDefault()
+    {
+        var o = ModeOptions.Parse("[{\"key\": \"kill_gold\", \"type\": \"choice\", \"default\": \"1\", \"choices\": [\"1\", \"very_high\"], \"choice_labels\": {\"1\": \"x1\"}},"
+            + "{\"key\": \"pace\", \"type\": \"int\", \"default\": 30, \"unit\": \"s\", \"step\": 5, \"group\": \"Pace\"}]");
+        var rows = o.Rows(o.Resolve(Saved()).Values);
+        Assert.Equal("Kill gold", rows[0]["label"]);
+        var labels = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string>>(rows[0]["choice_labels"]);
+        Assert.Equal(new[] { "x1", "Very high" }, new[] { labels["1"], labels["very_high"] });
+        Assert.Equal(new object?[] { "s", 5.0, "Pace", 30L }, new[] { rows[1]["unit"], rows[1]["step"], rows[1]["group"], rows[1]["default"] });
+    }
+
     [Fact]
     public void LoadAndSaveKeepValuesBetweenSessions()
     {

@@ -40,7 +40,7 @@ _joined_early = [False]
 _asked_early = [False]
 
 
-_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card")
+_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card", "options")
 
 
 def _send_cards():
@@ -60,7 +60,7 @@ def _play_card(mode_id, setup=None, options=None):
     if setup is not None and mode["owner"] == "proleak":
         problem = _runtime.bridge().PlayClassic(json.dumps(setup))
         if problem is not None:
-            ui.toast(ui._sentence(problem), header="Game modes")
+            _not_started("ProLeak Local", problem)
         return
     _play_mode(mode, options)
 
@@ -102,7 +102,12 @@ def _play_mode(mode, options=None):
     else:
         problem = bridge.ModePlay(mode["id"])
     if problem is not None:
-        ui.toast(ui._sentence(problem), header="Game modes")
+        _not_started(mode["title"] if mode else "ProLeak Local", problem)
+
+
+def _not_started(title, problem):
+    """Why a mode did not start, in the game's popup: a notification shows on the main menu only."""
+    ui.popup(title, ui._sentence(problem))
 
 
 def _build(p):

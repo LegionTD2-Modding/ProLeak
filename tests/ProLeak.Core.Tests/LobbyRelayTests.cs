@@ -388,6 +388,20 @@ public sealed class LobbyRelayTests : IDisposable
 
     // One message taken now and then does not keep a growing queue alive.
     [Fact]
+    public void AMemberTellsTheLeadersServerProLeaksOwnMessagesWhileAModePlays()
+    {
+        var heard = new List<(int, string, string)>();
+        _leader.Heard += (slot, message, data) => heard.Add((slot, message, data));
+        Assert.False(_member.TellLeaderCore("core/unit_spell", "{}"));
+        StartGame();
+        Play();
+        Tick(2);
+        Assert.True(_member.TellLeaderCore("core/unit_spell", "{}"));
+        Tick(2);
+        Assert.Equal((2, "core/unit_spell", "{}"), Assert.Single(heard));
+    }
+
+    [Fact]
     public void AMemberWhoFallsEverFurtherBehindIsDropped()
     {
         StartGame();

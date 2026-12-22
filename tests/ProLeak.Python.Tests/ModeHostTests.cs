@@ -54,7 +54,7 @@ public class ModeHostTests
     });
 
     // Plays the mode and runs the prepare step the game would, then the match to its start and a few ticks.
-    private (MatchOptions Options, LocalMatch Match) Play(string mode)
+    private (MatchOptions Options, LocalMatch Match) Play(string mode, Action<MatchOptions>? tune = null)
     {
         var before = Seen().Length == 0 ? 0 : Seen().Split(',').Length;
         Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay(mode)));
@@ -67,6 +67,7 @@ public class ModeHostTests
             PlayFabId = "ABCDEF0123456789", DisplayName = "Kidev", GameId = "abc123", RandomSeed = 1,
             LaneMinX = 8f, LaneMinZ = 77.5f, LaneMaxX = 17f, LaneMaxZ = 91.5f,
         };
+        tune?.Invoke(o);
         Assert.Null(_f.Main.Run(() => prepare(o)));
         var m = _f.Main.Run(() => new LocalMatch(o));
         _f.Main.Run(() =>
@@ -412,6 +413,30 @@ def client(ev):
         Assert.False(o.Mode!.Systems.Waves);
         Assert.Equal(77, o.Mode.Policies.Income!(1, 0));
         Assert.Null(o.Mode.Fault);
+    }
+
+    [Fact]
+    public void AModeDividesAFlexibleBotsAreasAsTheGameStarts()
+    {
+        var a = Plugin("modebotareas", """
+            from proleak import modes
+            @modes.mode("split", title="Split", subtitle="Test mode.")
+            def setup(game):
+                game.lanes[1].human()
+                game.lanes[2].bot(modes.bots.flexible())
+                game.lanes[2].build_areas([modes.Area((28, 77.5, 37, 91.5))])
+            @modes.on("game.started")
+            def started(ev):
+                bot = ev.game.bot(2)
+                bot.areas = [(0, 0.75)]
+                seen.append("areas:%s" % bot.areas)
+                bot.areas = []
+                seen.append("own:%s" % bot.areas)
+            """);
+        ProLeak.Server.Data.RegionInfo Region(float left) => new("Lane", left, 77.5f, left + 9f, 91.5f);
+        var (o, _) = Play($"{a}:split", o => o.Lanes = new[] { 8f, 28f }.Select((x, i) => new LaneOption(i + 1, Region(x), Region(x), Region(x), null)).ToList());
+        Assert.Null(o.Mode!.Fault);
+        Assert.Equal("areas:[(0, 0.75)],own:[]", Seen());
     }
 
     [Fact]

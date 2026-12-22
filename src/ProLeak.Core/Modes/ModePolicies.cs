@@ -13,6 +13,8 @@ public sealed class ModePolicies
     public Func<int, int, int?>? Income;
     /// <summary>(unit, killer, the bounty it would pay): the gold a kill pays.</summary>
     public Func<short, short, int, int?>? Bounty;
+    /// <summary>(slot, how many workers it would count for): the workers one trained worker adds.</summary>
+    public Func<int, float, float?>? Workers;
     /// <summary>(slot, its gather rate): the workers' mythium rate, 1 as the game.</summary>
     public Func<int, float, float?>? MythiumRate;
     /// <summary>(slot, unit type, x, z): whether the player may place the unit there.</summary>
@@ -31,6 +33,10 @@ public sealed class ModePolicies
     public Func<short, IReadOnlyList<(float X, float Z)>?>? Route;
     /// <summary>(the lane that cleared its wave): whether its fighters warp to their side's catch area.</summary>
     public Func<int, bool?>? Warps;
+    /// <summary>(the lane that leaked): whether the players see its leak notice.</summary>
+    public Func<int, bool?>? LeakNotice;
+    /// <summary>(the lane that cleared its wave): whether the players see its clear notice.</summary>
+    public Func<int, bool?>? ClearNotice;
     /// <summary>(attacker, target, the damage it would deal): the damage dealt.</summary>
     public Func<short, short, float, float?>? Damage;
     /// <summary>(unit, the units it could attack): the one it attacks.</summary>
@@ -56,13 +62,13 @@ public sealed class ModePolicies
 
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
-        [nameof(Income)] = "income", [nameof(Bounty)] = "bounty", [nameof(MythiumRate)] = "mythium_rate",
+        [nameof(Income)] = "income", [nameof(Bounty)] = "bounty", [nameof(MythiumRate)] = "mythium_rate", [nameof(Workers)] = "workers",
         [nameof(CanBuild)] = "can_build", [nameof(Cost)] = "cost", [nameof(SellValue)] = "sell_value",
         [nameof(WaveUnits)] = "units", [nameof(BuildSeconds)] = "build_seconds", [nameof(NextWave)] = "next_wave",
         [nameof(Route)] = "route", [nameof(Warps)] = "warps",
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
-        [nameof(SpellOffer)] = "offer",
+        [nameof(SpellOffer)] = "offer", [nameof(LeakNotice)] = "leaks", [nameof(ClearNotice)] = "clears",
         [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens",
         [nameof(BotTargetValue)] = "target_value", [nameof(BotKingUpgrade)] = "king_upgrade", [nameof(BotSends)] = "sends", [nameof(BotPlan)] = "plan",
     };
@@ -74,13 +80,14 @@ public sealed class ModePolicies
     /// <summary>Each system's policies, by their Python names.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> BySystem = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["economy"] = new[] { "income", "bounty", "mythium_rate" },
+        ["economy"] = new[] { "income", "bounty", "mythium_rate", "workers" },
         ["building"] = new[] { "can_build", "cost", "sell_value" },
         ["waves"] = new[] { "units", "build_seconds", "next_wave" },
         ["movement"] = new[] { "route", "warps" },
         ["combat"] = new[] { "damage", "target" },
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },
+        ["notices"] = new[] { "leaks", "clears" },
         ["gates"] = new[] { "holds", "opens" },
         ["bots"] = new[] { "target_value", "king_upgrade", "sends", "plan" },
     };

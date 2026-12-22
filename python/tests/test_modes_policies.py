@@ -18,6 +18,19 @@ def test_sell_value_clears(bridge):
     assert bridge.policies["sell_value"] is None
 
 
+def test_clear_notices_can_be_skipped(bridge):
+    game = modes.Game(bridge.server_game)
+    game.notices.clears = lambda lane: False
+    assert bridge.policies["clears"](1) is False
+
+
+def test_leak_notices_can_be_skipped(bridge):
+    game = modes.Game(bridge.server_game)
+    game.notices.leaks = lambda lane: lane != 2
+    assert bridge.policies["leaks"](1) is True
+    assert bridge.policies["leaks"](2) is False
+
+
 def test_delivery_can_send_nowhere(bridge):
     game = modes.Game(bridge.server_game)
     game.mercenaries.delivery = lambda player, lane: modes.NO_DELIVERY

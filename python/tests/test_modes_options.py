@@ -40,9 +40,17 @@ def test_a_mode_sends_its_options_with_their_rows(bridge):
     declared = _declared(bridge, "swarm")
     assert [o["key"] for o in declared] == ["game", "wave_seconds", "share"]
     assert declared[0] == {"key": "game", "type": "choice", "default": "versus", "choices": ["survival", "versus"], "label": "Game",
-                           "subtitle": "", "help": "Who plays.", "min": None, "max": None, "active_if": {}}
+                           "subtitle": "", "help": "Who plays.", "min": None, "max": None, "active_if": {},
+                           "choice_labels": {}, "unit": "", "step": 1, "group": "", "max_if": {}}
     assert declared[1]["min"] == 5 and declared[1]["max"] == 300 and declared[1]["subtitle"] == "In seconds"
     assert declared[2]["active_if"] == {"game": "versus"}
+
+
+def test_an_option_says_how_its_row_looks_and_what_limits_it():
+    lanes = modes.option("lanes", 1, min=1, max=4, max_if={"map": {"2v2": 2}}, unit="lanes", step=1, group="Lanes").spec()
+    assert (lanes["max_if"], lanes["unit"], lanes["group"]) == ({"map": {"2v2": 2}}, "lanes", "Lanes")
+    named = modes.option("economy", "1", choices={"1": "x1", "2": "x2"}).spec()
+    assert (named["choices"], named["choice_labels"]) == (["1", "2"], {"1": "x1", "2": "x2"})
 
 
 def test_active_if_names_another_option_of_the_mode(bridge):

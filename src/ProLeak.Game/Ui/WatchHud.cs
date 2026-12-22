@@ -213,6 +213,7 @@ internal static class WatchHud
         Guard(() => GroundMarks.Tick(gameGoesOn));
         Guard(GroundLines.Tick);
         Guard(SendIcons.TickHidden);
+        Guard(ContinuousPlay.Tick);
         if (gameGoesOn != _gameGoesOn)
         {
             _gameGoesOn = gameGoesOn;
@@ -223,6 +224,7 @@ internal static class WatchHud
                 // again on the next frame.
                 _debugSent = false;
                 SendIcons.Hidden.Clear();
+                ContinuousPlay.Forget();
             }
         }
         if (inGame) { Guard(Waves); }
