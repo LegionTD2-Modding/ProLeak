@@ -360,6 +360,7 @@ public sealed class ModeHost
             case "delivery": p.Delivery = clear ? null : (slot, d) => Ask<int>(slot, d); break;
             case "holds": p.GateHolds = clear ? null : unit => Ask<bool>(unit); break;
             case "opens": p.GateOpens = clear ? null : (west, units) => Ask<bool>(west, units.Select(u => Convert.ToInt32(u)).ToList()); break;
+            case "damage_share": p.GateDamageShare = clear ? null : wave => Ask<float>(wave); break;
             case "target_value": p.BotTargetValue = clear ? null : (slot, wave, d) => Ask<int>(slot, wave, d); break;
             case "king_upgrade": p.BotKingUpgrade = clear ? null : (slot, offers) => Text(owner, fn!, slot, offers.ToList()); break;
             case "sends": p.BotSends = clear ? null : (slot, offers) => Strings(owner, fn!, slot, offers.ToList()); break;

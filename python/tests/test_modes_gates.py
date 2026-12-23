@@ -1,4 +1,4 @@
-"""Gate maximum life, closing with a life, and the units attacking it."""
+"""Gate maximum life, closing with a life, the units attacking it, its armor and the waves' damage to it."""
 
 import pytest
 
@@ -39,3 +39,21 @@ def test_king_regen(bridge):
     game = modes.Game(bridge.server_game)
     assert game.king("west").regen == (0.01, 0.02)
     assert game.unit(7).regen is None
+
+
+def test_armor_is_a_name(gate):
+    g, raw = gate
+    assert g.armor == "fortified"
+    g.armor = "immaterial"
+    assert raw.Armor == "immaterial" and g.armor == "immaterial"
+
+
+def test_a_waves_damage_per_second_and_its_share_against_gates(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.waves.dps(2) == 120.0
+    with pytest.raises(ValueError):
+        game.waves.dps(22)
+    game.gates.damage_share = lambda wave: game.waves.dps(1) / game.waves.dps(wave)
+    assert bridge.policies["damage_share"](4) == 0.25
+    game.gates.damage_share = None
+    assert bridge.policies["damage_share"] is None

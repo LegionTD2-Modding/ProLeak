@@ -268,6 +268,7 @@ class FakeServerGate:
         self.IsOpen, self.Life, self.MaxLife = False, None, None
         self.X, self.Z = 22.5, 40.0
         self.Attackers = []
+        self.Armor = "fortified"
 
     def Open(self): self.IsOpen = True
     def Close(self, life=None):
@@ -301,6 +302,10 @@ class FakeServerGame:
     def King(self, west):
         return self.units.setdefault(50 if west else 51, FakeServerUnit(50 if west else 51, "earthking_unit_id", 9 if west else 10, 0))
     def Random(self, n): return n - 1
+    def WaveDps(self, wave):
+        if not 1 <= wave <= 21:
+            raise ArgumentOutOfRangeException("the map's waves are 1 to 21")
+        return 60.0 * wave
     def StartWave(self): self.started_waves = getattr(self, "started_waves", 0) + 1
     def ClearWave(self, lane):
         if lane not in (1, 2):

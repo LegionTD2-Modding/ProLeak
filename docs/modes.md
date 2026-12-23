@@ -571,6 +571,7 @@ player arguments are `Player` objects.
 | notices | `clears` | lane | whether players see the lane's clear notice and its ping (default: yes) |
 | gates | `holds` | unit | whether the gate waits for the unit and releases it when opening (default: all wave units not controlled or routed by the mode) |
 | gates | `opens` | side (`west`, `east`), units held by the gate | whether the gate opens now (default: once all those units pass the top of the corridor) |
+| gates | `damage_share` | wave | the share of its damage that each unit spawned or sent with the wave deals to a gate (default: 1). Called once per wave, when the wave spawns. Damage to other targets does not change |
 | bots | `target_value` | flexible bot's player, wave, default target value | the fighter value it builds toward |
 | bots | `king_upgrade` | flexible bot's player, king upgrades it can pay (`attack`, `regen`, `spell`) | the upgrade it buys, or `None` for none (replaces its King Regen rule) |
 | bots | `sends` | flexible bot's player, mercenary types it can hire | the types it hires, in order (replaces its own sends) |
@@ -679,6 +680,7 @@ selects another target and does not raise attack events for the ignored pair. Th
 | `game.speed` | game seconds per real second. Set it above 0 and up to 8 to slow down or speed up the game, overriding its battle speed increases. Set it to None to restore the game's speed. A mode keeps its wave 1 battle speed until the end of the fight (the official game doubles it after 65 s). Timers use game time: with `game.speed = 0.25`, `game.after(1000, ...)` waits 4 s |
 | `game.spawn(type, owner, x, z)` | spawns a unit that stays in place until ordered and attacks enemies in range |
 | `game.send(type, lane, x=None, z=None, fight=True)` | spawns a unit on the side attacking `lane`. It follows the lane's wave route from its spawn or a point on that route |
+| `game.waves.dps(wave)` | the damage one lane's units of the wave deal per second. During sudden death, the last wave includes the attack speed its units have gained |
 | `game.gate(side)` | a corridor gate, `west` or `east` (see below) |
 | `game.tell(slot, name, data)` | sends a message to the mode's client code for the player in that slot (on this computer or a friend's). Their plugin receives `mode.told` with `ev.message` and decoded `ev.data`. `modes.tell` sends messages back, and the server's `mode.message` identifies the sending player in `ev.sender` |
 | `game.king(side)` | the `west` or `east` king as a unit. It can `learn` any of `modes.KING_SPELLS` and `cast` them, using the same mana costs and cooldowns as the automatic king. `spell_ready_in(spell)` returns the wait in ms. Casting turns the king toward its target and plays the caster effect. `area` sets the spell's reach in map units. Casting an enemy-targeted spell at a point without a target misses: the missile travels to that point and hits nothing (Judgment's missile also travels to the center of its point). The king stays in place whether `controlled` or not. A `controlled` king casts Giant Slayer once per attack interval rather than applying it to every hit |
@@ -756,6 +758,8 @@ they stand in. Units fight only units of their own zone, so a wave that has left
 fighter placed there later ignore each other. A fighter placed while the wave is in its zone is
 fought, and in continuous play every unit in sight of it looks for a target again at once. A unit
 gives up a target that leaves its zone, unless the target is still in attack range or attacks it.
+Across a [corridor gate](#corridor-gates) with health, only ranged units fight, and only targets in
+their attack range.
 When no enemy is left in its zone, a fighter walks back to its spot. The map's own moves (antistuck
 and the catch area by the king) leave these fighters where they stand. Kings, gates, units the mode
 controls and units with `unit.zoned = False` fight in any zone. The setting applies immediately.
@@ -788,6 +792,8 @@ a gate directly:
   gate heals it. The maximum is kept while the gate is open.
 - `gate.close(life=100)` closes an open gate with that health. Units already below the gate
   continue to their king.
+- `gate.armor = "immaterial"` sets the gate's armor type: `immaterial`, `swift`, `natural`, `arcane`
+  or `fortified` (the default).
 - `gate.attackers` returns the units attacking the gate.
 
 In continuous play, a wave never closes a gate. A gate that opens stays open until the mode closes
@@ -798,6 +804,25 @@ it.
 def sturdy_gates(ev):
     for side in ("west", "east"):
         ev.game.gate(side).life = 400
+```
+
+`game.waves.dps(wave)` returns the damage one lane's units of a wave deal per second. Use it with the
+`damage_share` policy to make a gate last as long against every wave:
+
+```python
+@modes.mode("steady-gate", title="Steady gate", subtitle="It holds 10 s.",
+            map="legiontd2_2v2")
+def setup(game):
+    game.lanes[1].human()
+    waves = game.waves
+    game.gates.damage_share = lambda wave: waves.dps(1) / waves.dps(wave)
+
+
+@modes.on("game.started")
+def ten_seconds(ev):
+    gate = ev.game.gate("west")
+    gate.armor = "immaterial"
+    gate.life = ev.game.waves.dps(1) * 10
 ```
 
 ## Randomness and time

@@ -51,6 +51,8 @@ public sealed class ModePolicies
     public Func<short, bool?>? GateHolds;
     /// <summary>(whether it is the west side's gate, the units it waits for): whether it opens now.</summary>
     public Func<bool, IReadOnlyList<short>, bool?>? GateOpens;
+    /// <summary>(wave): the share of its damage each unit that comes with the wave deals to a gate, 1 as the game.</summary>
+    public Func<int, float?>? GateDamageShare;
     /// <summary>(a flexible bot's slot, wave, its target): the value it builds toward for the wave.</summary>
     public Func<int, int, int, int?>? BotTargetValue;
     /// <summary>(a flexible bot's slot, the king upgrades it can pay now): the one it buys, or null for none.</summary>
@@ -69,7 +71,7 @@ public sealed class ModePolicies
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
         [nameof(SpellOffer)] = "offer", [nameof(LeakNotice)] = "leaks", [nameof(ClearNotice)] = "clears",
-        [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens",
+        [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens", [nameof(GateDamageShare)] = "damage_share",
         [nameof(BotTargetValue)] = "target_value", [nameof(BotKingUpgrade)] = "king_upgrade", [nameof(BotSends)] = "sends", [nameof(BotPlan)] = "plan",
     };
 
@@ -88,7 +90,7 @@ public sealed class ModePolicies
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },
         ["notices"] = new[] { "leaks", "clears" },
-        ["gates"] = new[] { "holds", "opens" },
+        ["gates"] = new[] { "holds", "opens", "damage_share" },
         ["bots"] = new[] { "target_value", "king_upgrade", "sends", "plan" },
     };
 }

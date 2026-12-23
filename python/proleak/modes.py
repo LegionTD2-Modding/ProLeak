@@ -38,7 +38,7 @@ _SYSTEMS = {
     "spells": ("offer",),
     "notices": ("leaks", "clears"),
     "bots": ("target_value", "king_upgrade", "sends", "plan"),
-    "gates": ("holds", "opens"),
+    "gates": ("holds", "opens", "damage_share"),
 }
 
 
@@ -1577,7 +1577,7 @@ def _adapt(game, name, fn):
         return lambda slot, type_, default: fn(player(slot), type_, default)
     if name == "sell_value":
         return lambda slot, u, default: fn(player(slot), unit(u), default)
-    if name in ("units", "build_seconds", "next_wave"):
+    if name in ("units", "build_seconds", "next_wave", "damage_share"):
         return fn
     if name == "route":
         return lambda u: fn(unit(u))
@@ -1688,6 +1688,27 @@ class Waves(System):
         with mapped():
             return bool(self._game._raw.ManualWaves)
 
+    def dps(self, wave: int) -> float:
+        """The damage one lane's units of a wave deal per second: the amount of each unit type times
+        its damage per second as the game shows it. During sudden death, the result for the last wave
+        includes the attack speed its units have gained. The `units` policy does not change it.
+
+        Args:
+            wave: The wave number.
+
+        Raises:
+            ValueError: The map has no such wave.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("game.started")
+            def ten_seconds(ev):
+                ev.game.gate("west").life = ev.game.waves.dps(1) * 10
+        """
+        with mapped():
+            return float(self._game._raw.WaveDps(wave))
+
     def __setattr__(self, attr, value):
         if attr == "manual":
             with mapped():
@@ -1724,7 +1745,8 @@ class Combat(System):
         the map. A fighter belongs to the zone of the spot it was placed on, and the waves' units
         to the zone they stand in. Units fight only units of their own zone, so a wave that has
         left a lane and a fighter placed there later ignore each other. A unit gives up a target
-        that leaves its zone, unless the target is still in attack range or attacks it. When no
+        that leaves its zone, unless the target is still in attack range or attacks it. Across a
+        gate with a life, only ranged units fight, and only targets in their attack range. When no
         enemy is left in its zone, a fighter walks back to its spot. The map's own moves (antistuck
         and the catch area by the king) leave these fighters where they stand. Kings, gates, units
         the mode controls and units with [zoned][proleak.modes.Unit.zoned] False fight anywhere.
@@ -1966,6 +1988,23 @@ class Gate:
     def max_life(self, value):
         with mapped():
             self._raw.MaxLife = float(value)
+
+    @property
+    def armor(self) -> str:
+        """The gate's armor type against the wave: `immaterial`, `swift`, `natural`, `arcane` or
+        `fortified` (the default). Every attack type deals its normal damage to `immaterial`. Kept
+        while the gate is open.
+
+        Raises:
+            ValueError: There is no such armor type.
+        """
+        with mapped():
+            return str(self._raw.Armor)
+
+    @armor.setter
+    def armor(self, value):
+        with mapped():
+            self._raw.Armor = value
 
     @property
     def attackers(self) -> list[Unit]:
