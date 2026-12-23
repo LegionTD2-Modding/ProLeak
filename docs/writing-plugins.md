@@ -143,20 +143,25 @@ a main-thread handler raises `BlockingCallOnMainThread`.
 
 ## Time budgets and faults
 
-| Code | Budget |
-|---|---|
-| Handlers, UI callbacks, timers, `on_timeout` | 50 ms |
-| `on_load`, `on_unload` | 2 s |
+| Code | Slow after | Stopped after |
+|---|---|---|
+| Handlers, UI callbacks, timers | 50 ms | 2 s |
+| `on_timeout` | | 2 s |
+| `on_load`, `on_unload` | | 10 s |
 
-When a handler exceeds its budget, ProLeak raises `PluginTimeout` inside it, lets the game
-handle the original event unchanged and skips the plugin's code for the rest of the frame. Three
-timeouts within 10 s unload the plugin as `faulted`. Players can raise individual plugin budgets
-in [Settings](settings.md#plugin-time-limits).
+The game waits while a handler runs, so keep handlers well under 50 ms. A slow handler still
+finishes. ProLeak logs a warning with the function's name and duration, at most once every 10 s
+for each plugin. If slow calls take half of the last 10 s, ProLeak unloads the plugin as
+`faulted`. Players can change the 50 ms limit in [Settings](settings.md#plugin-time-limits).
+
+When a handler runs for 2 s, ProLeak raises `PluginTimeout` inside it, lets the game handle the
+original event unchanged and skips the plugin's code for the rest of the frame. Three timeouts
+within 10 s unload the plugin as `faulted`.
 
 On the next frame, ProLeak calls the entry module's `on_timeout(where)`. `where` identifies the
-event or callback that exceeded its budget (such as `input.key` or `ui click`). A timeout may
-interrupt code immediately after it creates a resource, such as a unit view, before the plugin
-can store it. Use `on_timeout` to clean up such resources. If `on_timeout` itself times out, it
+event or callback that was stopped (such as `input.key` or `ui click`). A timeout may interrupt
+code immediately after it creates a resource, such as a unit view, before the plugin can store
+it. Use `on_timeout` to clean up such resources. If `on_timeout` itself times out, it
 is not called again for that timeout.
 
 ```python
@@ -168,9 +173,9 @@ def on_timeout(where):
 ```
 
 Calls can trigger events before returning. For example, `chat.send` runs all `chat.send`
-handlers first. Those handlers share the caller's budget. If that budget expires inside one of
-them, the handler stops and its plugin's `on_timeout` runs, but only the calling plugin is
-charged with the timeout.
+handlers first. Those handlers share the caller's 2 s. If that time expires inside one of them,
+the handler stops and its plugin's `on_timeout` runs, but only the calling plugin is charged
+with the timeout.
 
 Handler exceptions are logged with their traceback, and the event continues as if the handler
 had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.

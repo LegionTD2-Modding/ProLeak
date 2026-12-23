@@ -2,8 +2,8 @@
 import json
 import threading
 
-# The host's handler budget for ProLeak's own code (CoreConfig Budget.Core); a plugin gets self.budget.
-CORE_HANDLER_MS = 1000
+# When the host stops a handler (CoreConfig Budget.LeastStopMs).
+HANDLER_STOP_MS = 2000
 
 
 class ReadOnlyFieldException(Exception):
@@ -388,7 +388,8 @@ class FakeBridge:
         self.sent = []
         self.reloads = []
         self.main_ident = threading.get_ident()
-        self.budget = 50
+        self.stop_ms = HANDLER_STOP_MS
+        self.took = []          # (owner, function, ms)
         self.ui = []
         self.units = {}
         self.plates = []
@@ -510,7 +511,8 @@ class FakeBridge:
             del self.subscriptions[t]
 
     def ReportError(self, owner, where, tb, is_timeout): self.errors.append((owner, where, tb, is_timeout))
-    def HandlerBudgetMs(self, owner): return CORE_HANDLER_MS if owner == "core" else self.budget
+    def HandlerStopMs(self, owner): return self.stop_ms
+    def CallTook(self, owner, what, ms): self.took.append((owner, what, ms))
     def EnterPlugin(self, owner): return None
     def ServerKind(self): return self.kind
     def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind == "local")

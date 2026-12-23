@@ -100,7 +100,7 @@ class BlockingCallOnMainThread(ProLeakError, RuntimeError):
 
 
 class PluginTimeout(BaseException):
-    """Raised into a handler that ran past its budget.
+    """Raised into a handler that hangs: one that ran past its stop limit (2 seconds, or 5 for a mode's server code).
 
     Derives from BaseException so `except Exception` cannot swallow it.
     """

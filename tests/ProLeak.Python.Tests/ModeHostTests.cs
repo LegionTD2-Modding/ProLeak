@@ -348,7 +348,7 @@ for _ in range({handlers}):
         Ticks(m, 6100, 6300);
         Assert.Null(o.Mode!.Fault);
         Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.StartsWith($"the mode {a}:rev ran ")
-            && r.Message.Contains("past its 100 ms (its game.tick handler ran last)"));
+            && r.Message.Contains("past its 100 ms (its game.tick handler ran last;"));
     });
 
     [Fact]
@@ -370,18 +370,18 @@ for _ in range({handlers}):
         Ticks(m, 6100, 6300);
         Assert.Null(o.Mode!.Fault);
         Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.StartsWith($"the mode {a}:rev ran ")
-            && r.Message.Contains("past its 100 ms (its game.tick handler ran last)"));
+            && r.Message.Contains("past its 100 ms (its game.tick handler ran last;"));
     });
 
     [Fact]
     public void AHandlerPastTheModesLimitForOneTickIsCutAndStopsTheMode()
     {
-        var a = Busy("modeslow", 1, 5000);
+        var a = Busy("modeslow", 1, 20000);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var (o, m) = Play($"{a}:rev");
         Ticks(m, 6100, 6100);
         Assert.Equal($"its game.tick handler failed: {a} ran past its time budget", o.Mode!.Fault);
-        Assert.InRange(clock.ElapsedMilliseconds, ModeRuntime.StopAtOnceMs - 50, 4000);
+        Assert.InRange(clock.ElapsedMilliseconds, ModeRuntime.HangMs - 50, 2 * ModeRuntime.HangMs);
     }
 
     [Fact]

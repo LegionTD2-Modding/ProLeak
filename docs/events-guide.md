@@ -171,6 +171,6 @@ All exceptions below are in `proleak.errors`.
 | `PostOnlyEvent` | Subscribing with `pre=True` to an event that has no pre phase. |
 | `WrongThread` | Calling a main-thread API from another thread. |
 | `BlockingCallOnMainThread` | Sleeping, waiting or blocking on a socket from a main-thread handler. |
-| `PluginTimeout` | A handler exceeded its time budget. Derives from `BaseException`. |
+| `PluginTimeout` | A handler ran for more than 2 s and was stopped. Derives from `BaseException`. |
 
 [Game updates](game-updates.md) explains when events and features are disabled.

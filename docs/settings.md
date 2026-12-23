@@ -70,29 +70,30 @@ keys are ignored with a warning. Other settings still apply.
 
 ## Plugin time limits
 
-ProLeak interrupts plugins that exceed their time limit in handlers or during loading, and
-unloads them after repeated violations (see
-[Plugin basics](writing-plugins.md#time-budgets-and-faults)). `plugin_handler_ms` sets the
-default handler limit for all plugins, from 10 to 500 ms (50 by default). Change it with
-**Plugin time limit** under **Special settings** in `Mods > Advanced`. A plugin's `budgets`
+ProLeak logs a warning when a plugin's handler is slow, and unloads the plugin if its slow
+handlers take half of the last 10 s. It stops handlers that run for 2 s (see
+[Plugin basics](writing-plugins.md#time-budgets-and-faults)). `plugin_handler_ms` sets when a
+handler counts as slow for all plugins, from 10 to 500 ms (50 by default). Change it with
+**Slow plugin limit** under **Special settings** in `Mods > Advanced`. A plugin's `budgets`
 entry, keyed by its ID, overrides `plugin_handler_ms` with its own limits:
 
 ```yaml
 budgets:
-  my.wave-toast: {handler_ms: 100, load_ms: 5000}
+  my.wave-toast: {handler_ms: 100, load_ms: 20000}
 ```
 
 | Field | Default | Limit on |
 |---|---|---|
 | `handler_ms` | `plugin_handler_ms` | Each event handler, UI callback and timer, and a mode's server code in one server tick, in milliseconds. |
-| `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
+| `load_ms` | 10000 | Loading and unloading the plugin, in milliseconds. |
 
 ProLeak's own code (ID `core`) defaults to 1000 ms and 10000 ms unless overridden here.
 
 !!! warning
 
     Raise a limit only for a plugin you trust: a handler that takes 100 ms stalls the game for
-    100 ms each time it runs.
+    100 ms each time it runs. A `handler_ms` above 2000 also raises the time after which the
+    plugin's handlers are stopped.
 
 ## Developer mode
 

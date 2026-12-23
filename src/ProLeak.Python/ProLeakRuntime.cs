@@ -102,6 +102,7 @@ public sealed class ProLeakRuntime
             plugins.SettingSpecs, plugins.SettingValues, plugins.SaveSettings,
             (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
+        services.CallTook = plugins.CallTook;
         services.PluginList = plugins.PluginList;
         services.PluginDir = id => plugins.Find(id)?.Dir;
         services.PluginCard = id => plugins.Find(id)?.Manifest?.Card;
@@ -248,7 +249,7 @@ public sealed class ProLeakRuntime
     {
         if (ms < CoreConfig.LeastHandlerMs || ms > CoreConfig.MostHandlerMs)
         {
-            throw new ArgumentOutOfRangeException(nameof(ms), ms, $"a plugin's time limit is {CoreConfig.LeastHandlerMs} to {CoreConfig.MostHandlerMs} ms");
+            throw new ArgumentOutOfRangeException(nameof(ms), ms, $"a plugin's slow call limit is {CoreConfig.LeastHandlerMs} to {CoreConfig.MostHandlerMs} ms");
         }
         if (Config.PluginHandlerMs == ms) { return; }
         Config.PluginHandlerMs = ms;

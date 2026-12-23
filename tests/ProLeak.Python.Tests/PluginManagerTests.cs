@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ProLeak.Core.Config;
 using ProLeak.Core.Events;
 using ProLeak.Core.Manifest;
 using Python.Runtime;
@@ -287,8 +288,8 @@ public class PluginManagerTests : System.IDisposable
         Load(id);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Chat("a");
-        Chat("b");   // same frame: the plugin is already inactive, so no second 50 ms stall
-        Assert.True(sw.ElapsedMilliseconds < 300, $"took {sw.ElapsedMilliseconds} ms");
+        Chat("b");   // same frame: the plugin is already inactive, so no second stall
+        Assert.InRange(sw.ElapsedMilliseconds, Budget.LeastStopMs - 50, 2 * Budget.LeastStopMs - 100);
         Assert.Single(_f.Faults, x => x.Owner == id);   // the second dispatch skipped the plugin
         Assert.False(_f.Runtime.Plugins.IsRunning(id));
         Frame();
@@ -360,6 +361,38 @@ public class PluginManagerTests : System.IDisposable
         var p = _f.Runtime.Plugins.Find(id)!;
         Assert.Equal(PluginState.Faulted, p.State);
         Assert.Contains("ran past its time budget 3 times within 10 s", p.Reason);
+    }
+
+    // The start of a first game on a slow computer: every handler is past 50 ms, and each finishes.
+    [Fact]
+    public void SlowHandlersFinishAndThePluginStays()
+    {
+        var id = PluginKit.UniqueId("slowpc");
+        PluginKit.Write(Plugins, id, "import time\nfrom proleak import log, on\n@on('chat.send', pre=True)\ndef started(ev):\n"
+            + "    end = time.perf_counter() + 0.15\n    while time.perf_counter() < end:\n        pass\n    log.info('finished')\n");
+        Load(id);
+        for (var i = 0; i < 2 * PluginManager.Overruns; i++) { Chat("x"); Frame(); }
+        Assert.Equal(2 * PluginManager.Overruns, _f.Ring.Snapshot(id).Count(r => r.Message == "finished"));
+        Assert.DoesNotContain(_f.Faults, x => x.Owner == id);
+        Assert.True(_f.Runtime.Plugins.IsRunning(id));
+        var warning = Assert.Single(_f.Ring.Snapshot(id), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.Contains(" took "));
+        Assert.StartsWith("main.started took 1", warning.Message);
+    }
+
+    [Fact]
+    public void APluginWhoseSlowCallsTakeHalfTheTimeFaults()
+    {
+        var id = PluginKit.UniqueId("hog");
+        PluginKit.Write(Plugins, id, "x = 1\n");
+        Load(id);
+        for (var i = 0; i < 4; i++) { _f.Main.Run(() => _f.Runtime.Plugins.CallTook(id, "main.tick", 1000)); }
+        Frame();
+        Assert.True(_f.Runtime.Plugins.IsRunning(id));
+        _f.Main.Run(() => _f.Runtime.Plugins.CallTook(id, "main.tick", 1000));
+        Frame();
+        var p = _f.Runtime.Plugins.Find(id)!;
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Equal("its slow calls took half of the last 10 s; last: main.tick, 1000 ms", p.Reason);
     }
 
     [Fact]

@@ -10,11 +10,17 @@ namespace ProLeak.Core.Config;
 
 public readonly struct Budget : IEquatable<Budget>
 {
-    public static readonly Budget Default = new(50, 2000);
+    public static readonly Budget Default = new(50, 10000);
+
+    /// <summary>
+    /// The least time a handler gets before it is stopped. A slow call only warns: stopped
+    /// halfway, it leaves its work undone, and a slow computer alone can make it slow.
+    /// </summary>
+    public const int LeastStopMs = 2000;
 
     /// <summary>
     /// ProLeak's own budget: its menus read files on a click (the recordings list, a debug
-    /// report), so its handlers get a second where a plugin's get 50 ms.
+    /// report), so its handlers are slow past a second where a plugin's are past 50 ms.
     /// </summary>
     public static readonly Budget Core = new(1000, 10000);
 
@@ -24,7 +30,10 @@ public readonly struct Budget : IEquatable<Budget>
         LoadMs = loadMs;
     }
 
+    /// <summary>A handler's call past this is slow.</summary>
     public int HandlerMs { get; }
+    /// <summary>A handler's call past this hangs, and is stopped.</summary>
+    public int StopMs => Math.Max(HandlerMs, LeastStopMs);
     public int LoadMs { get; }
     public bool Equals(Budget o) => HandlerMs == o.HandlerMs && LoadMs == o.LoadMs;
     public override bool Equals(object? obj) => obj is Budget b && Equals(b);
@@ -246,7 +255,7 @@ public sealed class CoreConfig
     public const int MostHandlerMs = 500;
 
     /// <summary>
-    /// How long a plugin's handler, UI callback or timer may run, in milliseconds
+    /// How long a plugin's handler, UI callback or timer may run before it is slow, in milliseconds
     /// (<c>plugin_handler_ms:</c>, 10 to 500); a plugin's own <c>budgets:</c> entry comes first.
     /// </summary>
     public int PluginHandlerMs { get; set; } = Budget.Default.HandlerMs;

@@ -455,7 +455,7 @@ def end_view() -> bool:
     """End the unit view this plugin holds and put the camera back. It returns False when it holds none.
 
     It ends the view whether or not the plugin still has its [Pov][proleak.camera.Pov]: a handler
-    that ran past its budget right after [pov][proleak.camera.pov] returned never kept it.
+    stopped right after [pov][proleak.camera.pov] returned never kept it.
 
     Example:
         from proleak import camera

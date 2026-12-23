@@ -101,7 +101,7 @@ public sealed class ModeHost
         mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning,
             $"the mode {entry.Id} stopped: {reason}" + (mode.FaultDetail is { } detail ? "\n" + detail : ""));
         mode.Overran += (what, ms) => _log.Log(entry.Owner, LogLevel.Warning,
-            $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {mode.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
+            $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {mode.TickBudgetMs} ms ({what} ran last; the next {ModeRuntime.WarnEveryMs / 1000} s of slow ticks are not logged)");
         var game = new ServerGame(mode, options);
         var previous = (_running, _runningOwner, RunningOptions);
         _running = mode;
@@ -317,9 +317,9 @@ public sealed class ModeHost
     private static InvalidOperationException Failed(string owner, PythonException e) =>
         new(PythonHandler.Translate(owner, e) is PluginTimeoutException t ? t.Message : e.Message, e);
 
-    // The longest one call of a running mode may take before it is cut. The plugin's handler budget
-    // is the mode's budget for a whole tick, which ModeRuntime counts: a slow tick only warns.
-    private const int InGameMs = ModeRuntime.StopAtOnceMs;
+    // The longest one call of a running mode may take before it is cut, which ends the game. The
+    // plugin's handler budget is the mode's for a whole tick, which ModeRuntime counts: a slow tick only warns.
+    private const int InGameMs = ModeRuntime.HangMs;
 
     /// <summary>Replaces one policy of the running mode with a Python function (None: the official rule).</summary>
     public void SetPolicy(string name, PyObject? fn)

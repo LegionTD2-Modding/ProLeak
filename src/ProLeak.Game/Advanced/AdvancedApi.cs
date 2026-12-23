@@ -190,15 +190,15 @@ internal sealed class AdvancedApi
     {
         object? returned = null;
         Exception? failure = null;
-        var budget = _rt.Config.BudgetFor(reg.Owner).HandlerMs;
+        var budget = _rt.Config.BudgetFor(reg.Owner).StopMs;
         _rt.Host.Run(() =>
         {
             try
             {
                 using var r = withResult
-                    ? _rt.Host.Runtime.InvokeMethod("invoke", reg.Owner.ToPython(), budget.ToPython(), fn,
+                    ? _rt.Host.Runtime.InvokeMethod("run_handler", reg.Owner.ToPython(), budget.ToPython(), fn,
                         instance.ToPython(), args.ToPython(), result.ToPython())
-                    : _rt.Host.Runtime.InvokeMethod("invoke", reg.Owner.ToPython(), budget.ToPython(), fn,
+                    : _rt.Host.Runtime.InvokeMethod("run_handler", reg.Owner.ToPython(), budget.ToPython(), fn,
                         instance.ToPython(), args.ToPython());
                 returned = r.IsNone() ? null : r.As<object>();
             }

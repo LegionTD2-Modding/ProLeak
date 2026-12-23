@@ -902,14 +902,14 @@ start with the usual gold, mythium and build time. The game's Codex omits `-rati
 
 ## Budgets and faults
 
-Each handler, policy and timer uses the plugin's handler budget (50 ms by default, configurable
-through `plugin_handler_ms` or its `budgets` entry in [settings](settings.md)). All server code
-in a single tick also shares that budget. A tick that exceeds it logs a warning identifying the
-last code executed. Three such ticks within 10 s of game time, or any single tick exceeding 1 s,
-cause a fault.
+All server code in a single tick shares the plugin's handler budget (50 ms by default,
+configurable through `plugin_handler_ms` or its `budgets` entry in [settings](settings.md)). A
+tick that exceeds it still finishes and logs a warning identifying the last code executed, at
+most once every 10 s of game time. A handler, policy or timer that runs for 5 s is stopped and
+causes a fault. `setup` is stopped after 10 s, and the game does not start.
 
 !!! danger "A fault ends the game"
 
-    If a mode raises an exception, exceeds its handler or tick budget as described above, or its
+    If a mode raises an exception, is stopped as described above, or its
     plugin unloads (disabled or reloaded), it stops immediately. The game ends and displays the
     reason on screen and in the log.

@@ -17,6 +17,12 @@ def spin():
         pass
 
 
+def spin_for(seconds):
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+
 def test_busy_handler_is_interrupted_within_budget(bridge):
     start = time.perf_counter()
     with pytest.raises(PluginTimeout):
@@ -93,6 +99,24 @@ def test_a_caller_is_not_charged_for_a_call_that_ran_out_of_its_own_budget(bridg
     assert _runtime.invoke("core", 10_000, outer) is PluginTimeout
 
 
+def test_a_slow_handler_finishes_and_its_time_is_told(bridge):
+    done = []
+
+    def slow():
+        spin_for(0.12)
+        done.append(True)
+    _runtime.run_reported("p.b", "timer", slow)
+    assert done and not bridge.errors
+    (owner, what, ms), = bridge.took
+    assert owner == "p.b" and what.endswith("slow") and ms >= 120
+
+
+def test_a_quick_handler_and_one_inside_anothers_call_are_not_told(bridge):
+    _runtime.run_handler("p.b", 2000, lambda: None)
+    _runtime.invoke("p.a", 2000, lambda: _runtime.run_handler("p.b", 2000, lambda: spin_for(0.03)))
+    assert bridge.took == []
+
+
 def test_run_reported_leaves_a_callers_timeout_unreported(bridge):
     with pytest.raises(PluginTimeout):
         _runtime.invoke("p.a", 50, lambda: _runtime.run_reported("p.b", "timer", spin))
@@ -100,7 +124,7 @@ def test_run_reported_leaves_a_callers_timeout_unreported(bridge):
 
 
 def test_run_reported_reports_a_call_that_ran_out_of_its_own_budget(bridge):
-    bridge.budget = 50
+    bridge.stop_ms = 50
     _runtime.invoke("core", 10_000, lambda: _runtime.run_reported("p.b", "timer", spin))
     owner, where, _, timeout = bridge.errors[-1]
     assert (owner, where, timeout) == ("p.b", "timer", True)

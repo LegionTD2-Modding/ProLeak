@@ -126,7 +126,7 @@ def test_callback_past_its_budget_is_charged_as_a_timeout_and_ui_keeps_working(b
     calls = []
 
     def slow():
-        raise PluginTimeout("past 50 ms")
+        raise PluginTimeout("stopped")
 
     def build(p):
         p.add(ui.button("Slow", on_click=slow), ui.button("Good", on_click=lambda: calls.append("good")))

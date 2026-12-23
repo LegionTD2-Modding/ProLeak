@@ -48,6 +48,9 @@ public sealed class CoreServices
     public Func<string, bool> IsActive { get; }
     public string CoreVersion { get; }
 
+    /// <summary>A handler's call that returned took this long (owner, function, ms).</summary>
+    public Action<string, string, double> CallTook { get; set; } = (_, _, _) => { };
+
     // Mods menu support, filled by the runtime after construction.
     /// <summary>A plugin's folder, or null when no such plugin is installed.</summary>
     public Func<string, string?> PluginDir { get; set; } = _ => null;
@@ -1619,7 +1622,7 @@ public sealed partial class Bridge
     public long Subscribe(string owner, string eventName, bool pre, int priority, PyObject fn)
     {
         RequireMain("proleak.on");
-        var handler = new PythonHandler(_host, owner, priority, fn, () => _s.Config.BudgetFor(owner).HandlerMs,
+        var handler = new PythonHandler(_host, owner, priority, fn, () => _s.Config.BudgetFor(owner).StopMs,
             () => _s.IsActive(owner));
         var sub = _s.Bus.Subscribe(eventName, pre ? Phase.Pre : Phase.Post, handler);
         return _s.Owners.Add(owner, new OwnedAction("handler", sub.Dispose));
@@ -1650,7 +1653,11 @@ public sealed partial class Bridge
     public void ReportError(string owner, string where, string traceback, bool isTimeout) =>
         _s.ReportError(owner, where, traceback, isTimeout);
 
-    public int HandlerBudgetMs(string owner) => _s.Config.BudgetFor(owner).HandlerMs;
+    /// <summary>The ms after which a handler of the owner's is stopped.</summary>
+    public int HandlerStopMs(string owner) => _s.Config.BudgetFor(owner).StopMs;
+
+    /// <summary>A handler's call that returned (<paramref name="what"/>, the function) took this long.</summary>
+    public void CallTook(string owner, string what, double ms) => _s.CallTook(owner, what, ms);
 
     public string ServerKind() => ServerKindNames.Of(_s.Gate.Kind);
 

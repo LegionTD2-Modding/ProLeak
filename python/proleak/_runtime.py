@@ -165,11 +165,32 @@ def invoke(owner, budget_ms, fn, *args):
 
 
 _INVOKE_CODE = invoke.__code__
+_SLOW_FROM_MS = 10      # the lowest slow call limit the settings accept: a faster call is never slow
+
+
+def run_handler(owner, stop_ms, fn, *args):
+    """A handler, UI callback or timer: invoke, with a slow call told to the core. A call inside
+    another plugin's is part of that one's time."""
+    outermost = not _deadlines and threading.get_ident() == MAIN_IDENT
+    start = time.perf_counter()
+    result = invoke(owner, stop_ms, fn, *args)
+    ms = (time.perf_counter() - start) * 1000.0
+    if outermost and ms >= _SLOW_FROM_MS:
+        _bridge.CallTook(owner, _name_of(fn), ms)
+    return result
+
+
+def _name_of(fn):
+    """A function as its plugin's author knows it: `client.started`."""
+    fn = getattr(fn, "func", fn)
+    module = (getattr(fn, "__module__", None) or "").removeprefix(PLUGIN_PACKAGE + ".").partition(".")[2]
+    name = getattr(fn, "__qualname__", None) or type(fn).__name__
+    return f"{module}.{name}" if module else name
 
 
 def handle_event(owner, budget_ms, fn, ctx):
     from ._events import Event
-    return invoke(owner, budget_ms, fn, Event(ctx))
+    return run_handler(owner, budget_ms, fn, Event(ctx))
 
 
 def call_mode(owner, budget_ms, fn, *args):
@@ -238,7 +259,7 @@ def report(owner, where, exc):
 def run_reported(owner, where, fn, *args):
     """Run a Python-scheduled callback; failures go to the owner's fault count."""
     try:
-        return invoke(owner, _bridge.HandlerBudgetMs(owner), fn, *args)
+        return run_handler(owner, _bridge.HandlerStopMs(owner), fn, *args)
     except CallerTimeout:
         raise
     except (Exception, PluginTimeout) as e: # noqa: BLE001

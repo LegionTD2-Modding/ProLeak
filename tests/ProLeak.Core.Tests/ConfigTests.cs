@@ -39,6 +39,8 @@ public class ConfigTests : IDisposable
         // The Mods menu reads files on a click (a page of recordings, a debug report): past a plugin's 50 ms.
         Assert.Equal(Budget.Core, CoreConfig.Load(Path.Combine(_dir, "nope.yml")).BudgetFor("core"));
         Assert.True(Budget.Core.HandlerMs > Budget.Default.HandlerMs);
+        // A low limit moves what counts as slow, never when a handler is stopped.
+        Assert.Equal((2000, 2000, 3000), (new Budget(10, 1).StopMs, Budget.Default.StopMs, new Budget(3000, 1).StopMs));
         var c = CoreConfig.Load(Write("proleak.yml", "budgets:\n  core: {handler_ms: 300}\n"));
         Assert.Equal(new Budget(300, Budget.Default.LoadMs), c.BudgetFor("core"));
     }

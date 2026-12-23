@@ -1303,7 +1303,7 @@ def test_the_plugins_time_limit_follows_the_game_menu_background_and_saves_whole
     bridge.handler_limit = 80
     pg = open_mods(bridge)
     sliders = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "slider"]
-    assert [n["props"]["label"] for n in sliders] == ["Game menu background", "Plugin time limit"]
+    assert [n["props"]["label"] for n in sliders] == ["Game menu background", "Slow plugin limit"]
     limit = sliders[1]
     assert (limit["props"]["min"], limit["props"]["max"], limit["props"]["value"]) == (10, 500, 80)
     assert limit["props"].get("help")

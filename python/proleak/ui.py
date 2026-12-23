@@ -778,7 +778,7 @@ class Page:
         for b in self._bound:
             b._watchers[:] = [w for w in b._watchers if w[0] is not self]
         self._items, self._widgets, self._bound = [], {}, []
-        _runtime.invoke(self.owner, _runtime.bridge().HandlerBudgetMs(self.owner), self.builder, self)
+        _runtime.invoke(self.owner, _runtime.bridge().HandlerStopMs(self.owner), self.builder, self)
         root = Widget("column", children=self._items)
         tree = root._serialise(self, self.owner)
         _send(self.owner, {"op": "page.set", "id": self.id, "title": self.title, "tree": tree})

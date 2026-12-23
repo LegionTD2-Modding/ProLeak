@@ -59,10 +59,10 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     private readonly OwnershipRegistry _owners;
     private readonly LogHub _log;
     private readonly FaultTracker _faults;
-    // Handlers past their budget: a plugin faults on the third within 10 s, so one slow call
-    // (code run for the first time, a map just loaded) costs that call only.
+    // Handlers stopped because they hang: a plugin faults on the third within 10 s.
     private readonly FaultTracker _overruns;
     public const int Overruns = 3;
+    private readonly SlowCalls _slow;
     private readonly SemVer _core;
     private readonly Dictionary<string, PluginInfo> _plugins = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(PluginRequestKind Kind, string Id, string Reason)> _requests = new();
@@ -80,6 +80,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _log = log;
         _faults = faults;
         _overruns = new FaultTracker(faults.Clock, Overruns);
+        _slow = new SlowCalls(faults.Clock);
         _core = coreVersion;
     }
 
@@ -306,7 +307,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     private void TimedOut(PluginInfo p, string where)
     {
         if (where == TimeoutHook) { return; }
-        var budget = _config.BudgetFor(p.Id).HandlerMs;
+        var budget = _config.BudgetFor(p.Id).StopMs;
         _host.Run(() =>
         {
             using var caller = _host.Caller.Enter(p.Id);
@@ -346,6 +347,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         Set(p, after, reason);
         _faults.Reset(p.Id);
         _overruns.Reset(p.Id);
+        _slow.Reset(p.Id);
     }
 
     private void Cleanup(PluginInfo p)
@@ -570,6 +572,21 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         ErrorReported?.Invoke(owner, where, traceback, isTimeout);
         var lines = traceback.TrimEnd().Split('\n');
         Charge(owner, where, traceback, isTimeout, lines[lines.Length - 1]);
+    }
+
+    /// <summary>
+    /// A handler's call returned after <paramref name="ms"/>. A slow one is logged. A plugin whose
+    /// slow calls fill half of the last 10 s is unloaded.
+    /// </summary>
+    public void CallTook(string owner, string what, double ms)
+    {
+        var limit = _config.BudgetFor(owner).HandlerMs;
+        if (ms <= limit) { return; }
+        var (tell, tooSlow) = _slow.Record(owner, TimeSpan.FromMilliseconds(ms));
+        if (tell) { _log.Log(owner, LogLevel.Warning, $"{what} took {ms:0} ms, past {limit} ms (the next 10 s of slow calls are not logged)"); }
+        if (!tooSlow || !_plugins.TryGetValue(owner, out var p) || p.State != PluginState.Loaded || !p.Active) { return; }
+        p.Active = false;
+        Request(PluginRequestKind.Fault, owner, $"its slow calls took half of the last {SlowCalls.Window.TotalSeconds:0} s; last: {what}, {ms:0} ms");
     }
 
     private void Charge(string owner, string where, string detail, bool timeout, string summary)

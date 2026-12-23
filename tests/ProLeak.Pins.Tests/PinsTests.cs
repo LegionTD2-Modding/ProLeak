@@ -59,18 +59,15 @@ public class PinsTests
         }
     }
 
-    // The Python tests' fake host gives ProLeak's own code and plugins the host's handler budgets.
+    // The Python tests' fake host stops a handler when the host does.
     [Fact]
-    public void TheFakeHostKeepsTheHandlerBudgets()
+    public void TheFakeHostStopsAHandlerWhenTheHostDoes()
     {
         var config = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Config", "CoreConfig.cs"));
         var fakes = File.ReadAllText(Path.Combine(Root, "python", "tests", "fakes.py"));
-        var core = Regex.Match(config, @"Budget Core = new\((\d+),").Groups[1].Value;
-        var plugin = Regex.Match(config, @"Budget Default = new\((\d+),").Groups[1].Value;
-        Assert.NotEmpty(core);
-        Assert.NotEmpty(plugin);
-        Assert.Matches($@"(?m)^CORE_HANDLER_MS = {core}$", fakes);
-        Assert.Matches($@"self\.budget = {plugin}\b", fakes);
+        var stop = Regex.Match(config, @"LeastStopMs = (\d+);").Groups[1].Value;
+        Assert.NotEmpty(stop);
+        Assert.Matches($@"(?m)^HANDLER_STOP_MS = {stop}$", fakes);
     }
 
     // The dotnet tools the game files are made with (the stripped assemblies, the decompiles) are

@@ -603,12 +603,11 @@ def _settings(status):
                               "How much the background of the menu Escape opens in a match, and of the menus opened "
                               "from it, hides the game, in percent. At 100 it is the game's own animated background; "
                               "lower, plain black that lets the game show through, down to only the menus' lines at 0."),
-                     ui._help(ui.slider("Plugin time limit", 10, 500, step=5, bind=ui.state(status.get("plugin_handler_ms", 50)),
+                     ui._help(ui.slider("Slow plugin limit", 10, 500, step=5, bind=ui.state(status.get("plugin_handler_ms", 50)),
                                         on_change=_set_plugin_handler_ms),
-                              "How long one plugin's event handler, button or timer may run, in milliseconds. Past it, "
-                              "ProLeak stops it and the game goes on; a plugin stopped 3 times within 10 s is turned off. "
-                              "The game waits while a plugin runs, so a higher limit lets slow plugins finish at the cost "
-                              "of stutters."),
+                              "How long one plugin's event handler, button or timer may run, in milliseconds, before it "
+                              "counts as slow. Slow calls still finish, and the game waits for them. ProLeak turns a "
+                              "plugin off when its slow calls take half of the last 10 s."),
                      *[_modifier_key(modifier, status) for modifier in _MODIFIERS]),
             ui.group(ui.heading("Replay settings"),
                      _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
