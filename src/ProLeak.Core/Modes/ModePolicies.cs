@@ -37,6 +37,8 @@ public sealed class ModePolicies
     public Func<int, bool?>? LeakNotice;
     /// <summary>(the lane that cleared its wave): whether the players see its clear notice.</summary>
     public Func<int, bool?>? ClearNotice;
+    /// <summary>Whether the players see the versus screen once wave 1 has spawned.</summary>
+    public Func<bool?>? VersusScreen;
     /// <summary>(attacker, target, the damage it would deal): the damage dealt.</summary>
     public Func<short, short, float, float?>? Damage;
     /// <summary>(unit, the units it could attack): the one it attacks.</summary>
@@ -70,7 +72,7 @@ public sealed class ModePolicies
         [nameof(Route)] = "route", [nameof(Warps)] = "warps",
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
-        [nameof(SpellOffer)] = "offer", [nameof(LeakNotice)] = "leaks", [nameof(ClearNotice)] = "clears",
+        [nameof(SpellOffer)] = "offer", [nameof(LeakNotice)] = "leaks", [nameof(ClearNotice)] = "clears", [nameof(VersusScreen)] = "versus",
         [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens", [nameof(GateDamageShare)] = "damage_share",
         [nameof(BotTargetValue)] = "target_value", [nameof(BotKingUpgrade)] = "king_upgrade", [nameof(BotSends)] = "sends", [nameof(BotPlan)] = "plan",
     };
@@ -89,7 +91,7 @@ public sealed class ModePolicies
         ["combat"] = new[] { "damage", "target" },
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },
-        ["notices"] = new[] { "leaks", "clears" },
+        ["notices"] = new[] { "leaks", "clears", "versus" },
         ["gates"] = new[] { "holds", "opens", "damage_share" },
         ["bots"] = new[] { "target_value", "king_upgrade", "sends", "plan" },
     };

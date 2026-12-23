@@ -31,6 +31,12 @@ def test_leak_notices_can_be_skipped(bridge):
     assert bridge.policies["leaks"](2) is False
 
 
+def test_the_versus_screen_can_be_skipped(bridge):
+    game = modes.Game(bridge.server_game)
+    game.notices.versus = lambda: False
+    assert bridge.policies["versus"]() is False
+
+
 def test_delivery_can_send_nowhere(bridge):
     game = modes.Game(bridge.server_game)
     game.mercenaries.delivery = lambda player, lane: modes.NO_DELIVERY

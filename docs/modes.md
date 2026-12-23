@@ -569,6 +569,7 @@ player arguments are `Player` objects.
 | spells | `offer` | player, default legion spell choices | replacement spell choices |
 | notices | `leaks` | lane | whether players see the lane's leak notice and its ping (default: yes). The leak itself still counts |
 | notices | `clears` | lane | whether players see the lane's clear notice and its ping (default: yes) |
+| notices | `versus` | none | whether players see the versus screen after wave 1 spawns (default: yes) |
 | gates | `holds` | unit | whether the gate waits for the unit and releases it when opening (default: all wave units not controlled or routed by the mode) |
 | gates | `opens` | side (`west`, `east`), units held by the gate | whether the gate opens now (default: once all those units pass the top of the corridor) |
 | gates | `damage_share` | wave | the share of its damage that each unit spawned or sent with the wave deals to a gate (default: 1). Called once per wave, when the wave spawns. Damage to other targets does not change |

@@ -354,6 +354,7 @@ public sealed class ModeHost
             case "warps": p.Warps = clear ? null : lane => Ask<bool>(lane); break;
             case "leaks": p.LeakNotice = clear ? null : lane => Ask<bool>(lane); break;
             case "clears": p.ClearNotice = clear ? null : lane => Ask<bool>(lane); break;
+            case "versus": p.VersusScreen = clear ? null : () => Ask<bool>(); break;
             case "damage": p.Damage = clear ? null : (a, t, d) => Ask<float>(a, t, d); break;
             case "target": p.Target = clear ? null : (unit, candidates) => Ask<short>(unit, candidates.Select(c => Convert.ToInt32(c)).ToList()); break;
             case "stock": p.Stock = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;

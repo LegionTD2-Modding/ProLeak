@@ -36,7 +36,7 @@ _SYSTEMS = {
     "combat": ("damage", "target"),
     "mercenaries": ("stock", "delivery"),
     "spells": ("offer",),
-    "notices": ("leaks", "clears"),
+    "notices": ("leaks", "clears", "versus"),
     "bots": ("target_value", "king_upgrade", "sends", "plan"),
     "gates": ("holds", "opens", "damage_share"),
 }
@@ -1577,7 +1577,7 @@ def _adapt(game, name, fn):
         return lambda slot, type_, default: fn(player(slot), type_, default)
     if name == "sell_value":
         return lambda slot, u, default: fn(player(slot), unit(u), default)
-    if name in ("units", "build_seconds", "next_wave", "damage_share"):
+    if name in ("units", "build_seconds", "next_wave", "damage_share", "versus"):
         return fn
     if name == "route":
         return lambda u: fn(unit(u))
@@ -2066,7 +2066,8 @@ class Game:
     @property
     def notices(self) -> System:
         """The messages and sounds that tell players what happens. Policies: `leaks` (a lane leaked)
-        and `clears` (a lane cleared its wave): return False to skip the notice and its ping."""
+        and `clears` (a lane cleared its wave): return False to skip the notice and its ping.
+        `versus` (the versus screen after wave 1 spawns): return False to skip the screen."""
         return System(self, "notices")
 
     def bot(self, slot: int) -> BotControl:
