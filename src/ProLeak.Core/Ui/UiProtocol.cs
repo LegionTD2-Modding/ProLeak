@@ -130,6 +130,7 @@ public static class UiProtocol
         ["hud.end_banner"] = new[] { "id" },
         ["hud.continuous"] = new[] { "id" },
         ["hud.announce"] = new[] { "id" },
+        ["hud.image_popup"] = new[] { "id" },
         ["hud.left"] = new[] { "id" },
         ["menu.go"] = new[] { "id" },
         ["tooltip.extend"] = new[] { "id" },

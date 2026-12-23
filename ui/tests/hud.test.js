@@ -781,6 +781,50 @@ test('hidden announcements silence the game and keep a plugin\'s', () => {
   assert.deepStrictEqual(t.told[5], ['FIGHT', 'battle']);
 });
 
+// The announcer's box as the game draws it: its picture above the text, then the text, then the other.
+function withBox(t) {
+  const box = t.body.appendChild(node('div', 'Announcement'));
+  const top = box.appendChild(node('div')).appendChild(node('img'));
+  box.appendChild(node('div')).appendChild(node('img'));
+  box.getElementsByTagName = (tag) => all(box).filter((n) => n.tagName === tag.toUpperCase());
+  top.setAttribute('src', 'hud/img/announcement/battle/top.png');
+  return top;
+}
+
+test('an announcement takes its own top picture, and the next one has the game\'s again', () => {
+  const t = announcing();
+  const top = withBox(t);
+  t.h.announce({ id: 'a.b/announce', text: 'NEW RECORD: 34', look: 'battle', top: 'proleak/modes/a.b/win-top.png' });
+  assert.strictEqual(top.attrs.src, 'proleak/modes/a.b/win-top.png');
+  // It stays while the text fades out.
+  t.timers[0].fn();
+  assert.strictEqual(top.attrs.src, 'proleak/modes/a.b/win-top.png');
+  t.win.bindings.refreshAnnouncement('FIGHT', 'battle');
+  assert.strictEqual(top.attrs.src, 'hud/img/announcement/battle/top.png');
+});
+
+test('a plugin\'s announcement without a picture has the game\'s after one with its own', () => {
+  const t = announcing();
+  const top = withBox(t);
+  t.h.announce({ id: 'a.b/announce', text: 'A', look: 'battle', top: 'proleak/modes/a.b/win-top.png' });
+  t.h.announce({ id: 'a.b/announce', text: 'B', look: 'battle' });
+  assert.strictEqual(top.attrs.src, 'hud/img/announcement/battle/top.png');
+});
+
+test('an image popup is the game\'s, with the plugin\'s picture and plain texts', () => {
+  const shown = [];
+  const t = hud({ engine: { trigger: (name, props) => shown.push([name, props]) } });
+  t.h.imagePopup({ id: 'a.b/popup', image: 'proleak/modes/a.b/won.png', title: 'Revenge', header: '<b>Won</b>', text: '34 & 27' });
+  assert.strictEqual(shown.length, 1);
+  assert.strictEqual(shown[0][0], 'showImagePopup');
+  assert.strictEqual(shown[0][1].image, '../../proleak/modes/a.b/won.png');
+  assert.strictEqual(shown[0][1].title, 'Revenge');
+  assert.ok(shown[0][1].header.indexOf('&lt;b&gt;Won') > 0);
+  assert.strictEqual(shown[0][1].description, '34 &amp; 27');
+  t.h.imagePopup({ id: 'a.b/popup' });
+  assert.strictEqual(shown.length, 1);
+});
+
 test('an announcer the game draws again is followed', () => {
   const t = announcing();
   const again = [];

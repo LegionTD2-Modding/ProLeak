@@ -545,6 +545,7 @@
     'hud.unit_spells': function (m) { if (Hud && m.id === 'core/unit_spells') { Hud.unitSpells(m); } },
     'hud.continuous': function (m) { if (Hud && m.id === 'core/continuous') { Hud.continuous(); } },
     'hud.announce': function (m) { if (Hud) { Hud.announce(m); } },
+    'hud.image_popup': function (m) { if (Hud) { Hud.imagePopup(m); } },
     'hud.left': function () { if (Hud) { Hud.left(); } },
     'hud.end_line': function (m) { if (Hud) { Hud.endLine(m); } },
     'hud.end_banner': function (m) { if (Hud) { Hud.endBanner(m); } },

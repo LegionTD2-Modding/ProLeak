@@ -1701,6 +1701,14 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::ForceRefreshFullUnitTooltipCache
+  .method public hidebysig static void  ForceRefreshSpecificUnitTooltipCache(string unitType,
+                                                                             [opt] bool alsoClearActions) cil managed
+  {
+    .param [2] = bool(false)
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::ForceRefreshSpecificUnitTooltipCache
   .event [Natives]aag.Natives.IntEvent OnSetWaveNumber
   {
     .addon void Assets.Api.HudApi::add_OnSetWaveNumber(class [Natives]aag.Natives.IntEvent)

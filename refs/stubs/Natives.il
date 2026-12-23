@@ -1135,6 +1135,47 @@
   .field public static literal valuetype aag.Natives.ArrowTextFlags ForceExitCinematicMode = int32(0x00000200)
   .field public static literal valuetype aag.Natives.ArrowTextFlags ForceAllowActionsWithContinue = int32(0x00000400)
 } // end of class aag.Natives.ArrowTextFlags
+.class public auto ansi sealed aag.Natives.SupportedLanguageType
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype aag.Natives.SupportedLanguageType none = int32(0x00000000)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType english = int32(0x00000001)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType afrikaans = int32(0x00000002)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType arabic = int32(0x00000003)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType bulgarian = int32(0x00000004)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType chinese_simplified = int32(0x00000005)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType chinese_traditional = int32(0x00000006)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType croatian = int32(0x00000007)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType czech = int32(0x00000008)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType danish = int32(0x00000009)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType dutch = int32(0x0000000A)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType finnish = int32(0x0000000B)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType french = int32(0x0000000C)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType german = int32(0x0000000D)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType hungarian = int32(0x0000000E)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType indonesian = int32(0x0000000F)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType italian = int32(0x00000010)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType japanese = int32(0x00000011)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType korean = int32(0x00000012)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType latvian = int32(0x00000013)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType lithuanian = int32(0x00000014)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType norwegian = int32(0x00000015)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType persian = int32(0x00000016)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType pirate = int32(0x00000017)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType polish = int32(0x00000018)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType portuguese = int32(0x00000019)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType portuguese_br = int32(0x0000001A)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType romanian = int32(0x0000001B)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType russian = int32(0x0000001C)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType slovak = int32(0x0000001D)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType spanish = int32(0x0000001E)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType spanish_c = int32(0x0000001F)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType swedish = int32(0x00000020)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType turkish = int32(0x00000021)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType ukrainian = int32(0x00000022)
+  .field public static literal valuetype aag.Natives.SupportedLanguageType vietnamese = int32(0x00000023)
+} // end of class aag.Natives.SupportedLanguageType
 .class public auto ansi sealed aag.Natives.FloatingTextStyle
        extends [mscorlib]System.Enum
 {
@@ -1566,6 +1607,24 @@
     .set instance void aag.Natives.Lib.ViewObjects.LoadingStickerProperties::set_showRanks(bool)
   } // end of property LoadingStickerProperties::showRanks
 } // end of class aag.Natives.Lib.ViewObjects.LoadingStickerProperties
+.class public auto ansi beforefieldinit aag.Natives.Lib.ViewObjects.LocalizedStringProperties
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static string
+          GetDescriptionTextField(valuetype aag.Natives.SupportedLanguageType language) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LocalizedStringProperties::GetDescriptionTextField
+  .method public hidebysig static string
+          GetProperNameField(valuetype aag.Natives.SupportedLanguageType language) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LocalizedStringProperties::GetProperNameField
+} // end of class aag.Natives.Lib.ViewObjects.LocalizedStringProperties
 .class public auto ansi beforefieldinit aag.Natives.Lib.ViewObjects.PlayerStackrankProperties
        extends [mscorlib]System.Object
 {
@@ -5342,6 +5401,21 @@
 .class public auto ansi aag.Natives.Lib.Misc.Localization
        extends [mscorlib]System.Object
 {
+  .method public hidebysig specialname static
+          valuetype aag.Natives.SupportedLanguageType
+          get_Language() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Localization::get_Language
+  .method public hidebysig specialname static
+          void  set_Language(valuetype aag.Natives.SupportedLanguageType 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Localization::set_Language
   .method public hidebysig static string
           FetchAttackTypeProperName(valuetype aag.Natives.AttackType attackType) cil managed
   {
@@ -5356,6 +5430,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Localization::FetchArmorTypeProperName
+  .property callconv(8) valuetype aag.Natives.SupportedLanguageType
+          Language()
+  {
+    .get valuetype aag.Natives.SupportedLanguageType aag.Natives.Lib.Misc.Localization::get_Language()
+    .set void aag.Natives.Lib.Misc.Localization::set_Language(valuetype aag.Natives.SupportedLanguageType)
+  } // end of property Localization::Language
 } // end of class aag.Natives.Lib.Misc.Localization
 .class public auto ansi beforefieldinit aag.Natives.Lib.Misc.MastermindAutoPicker
        extends [mscorlib]System.Object
@@ -5895,6 +5975,16 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::SetPlayerOverrideInt
+  .method public hidebysig static void  SetPlayerOverrideString(uint16 player,
+                                                                string module,
+                                                                string entity,
+                                                                string 'field',
+                                                                string 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::SetPlayerOverrideString
   .method public hidebysig static class [mscorlib]System.Collections.Generic.List`1<string>
           GetBuildableTypesCombined(bool returnClone) cil managed
   {

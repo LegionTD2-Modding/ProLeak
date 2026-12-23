@@ -90,6 +90,8 @@ public class UiProtocolTests
         }
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.end_banner\",\"id\":\"a.b/endbanner\",\"text\":\"12:34\",\"image\":\"proleak/modes/a.b/time.png\"}"));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.end_banner\",\"id\":\"c.d/endbanner\",\"text\":\"12:34\"}"));
+        Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.image_popup\",\"id\":\"a.b/popup\",\"image\":\"proleak/modes/a.b/won.png\"}"));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"hud.image_popup\",\"id\":\"c.d/popup\",\"image\":\"proleak/modes/a.b/won.png\"}"));
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"hud.spell\",\"id\":\"core/unit_spells\",\"key\":\"health\",\"unit\":7}")!.Owner);
         foreach (var op in new[] { "board.set", "board.remove", "waves.set", "hud.king_bar", "hud.buttons", "hud.objectives", "hud.hide", "hud.screen", "hud.ready" })
         {

@@ -465,12 +465,17 @@ all control states in case the player's HUD missed an update.
 
 ### Cooldowns
 
-`player.cooldown(unit_type, ms, upgrade=True)` starts a cooldown on a unit line: the base type of
+`player.cooldown(unit_type, ms, upgrade=True, line=True)` starts a cooldown on a unit line: the base type of
 `unit_type` and every type it upgrades into. While the cooldown runs, the server rejects placing
 any type of the line, and upgrading into one unless `upgrade` is False. A new cooldown on the same
 line replaces the old one. `player.clear_cooldown(unit_type)` ends it, and `player.cooldowns` maps
 each cooling line's base type to the milliseconds left. Cooldowns count game time, so they stop
 while the game is paused.
+
+With `line=False`, the cooldown covers `unit_type` alone: placing it, and upgrading into it. A
+fighter and its upgrade then cool down separately. `player.clear_cooldown(unit_type, line=False)`
+ends the cooldown of that type, while `player.clear_cooldown(unit_type)` ends every cooldown of
+its line. `player.cooldowns` lists these cooldowns under their own unit type.
 
 On the player's build bar, every button of a cooling line is grayed out, as when the player lacks
 gold. A ring on it shows the whole seconds left and loses its arc as they pass. Upgrade buttons
@@ -483,6 +488,26 @@ def cool_down(ev):
     tier = ev.unit.tier
     ev.game.player(ev.player).cooldown(ev.type, 10000 * tier)
 ```
+
+### Legion changes
+
+`game.legion_change` is the gold a player pays to change legion during the game. Set it in
+`setup`. Defaults to None: players cannot change legion.
+
+```python
+def setup(game):
+    game.legion_change = 50
+```
+
+A **Change legion** button replaces Reroll on the bottom bar and opens the legion menu while the
+game continues. The gold is taken when the player picks another legion. Picking the same legion
+again is free and changes nothing. Mastermind is the exception: each pick draws six new fighters
+for the same price. Placed fighters stay on the field. The cooldowns of fighters that leave the
+build bar end. The new legion gives no income.
+
+Mastermind has no playstyles in these games. To remove the playstyles from other modes, set
+`game.mastermind_playstyles = False` in `setup`: picking Mastermind then fills the build bar with
+six fighters of its draw. This also applies to bots.
 
 ## Unit spells
 

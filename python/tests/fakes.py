@@ -194,15 +194,17 @@ class FakeServerPlayer:
 
     LINES = {"bone_warrior_unit_id": "bone_warrior_unit_id", "bone_crusher_unit_id": "bone_warrior_unit_id"}
 
-    def Cooldown(self, unit_type, ms, upgrade=True):
+    def Cooldown(self, unit_type, ms, upgrade=True, line=True):
         if unit_type not in self.LINES:
             raise ArgumentException(f"there is no fighter type '{unit_type}'")
         if ms <= 0:
             raise ArgumentOutOfRangeException("a cooldown lasts at least 1 ms")
-        self.cooling[self.LINES[unit_type]] = (ms, upgrade)
+        self.cooling[self.LINES[unit_type] if line else unit_type] = (ms, upgrade)
 
-    def ClearCooldown(self, unit_type):
-        self.cooling.pop(self.LINES.get(unit_type, unit_type), None)
+    def ClearCooldown(self, unit_type, line=True):
+        base = self.LINES.get(unit_type, unit_type)
+        for key in [k for k in self.cooling if (self.LINES.get(k, k) == base if line else k == unit_type)]:
+            del self.cooling[key]
 
     @property
     def Cooldowns(self):
@@ -325,6 +327,14 @@ class FakeServerGame:
         if value is not None and not 0 < value <= 8:
             raise ArgumentOutOfRangeException("a rate is above 0 and at most 8")
         self.speed = value
+    MastermindPlaystyles = True
+    @property
+    def LegionChangeGold(self): return getattr(self, "legion_change_gold", None)
+    @LegionChangeGold.setter
+    def LegionChangeGold(self, value):
+        if value is not None and value < 0:
+            raise ArgumentOutOfRangeException("a legion change costs 0 gold or more")
+        self.legion_change_gold = value
     @property
     def WaveInterval(self): return getattr(self, "wave_interval", None)
     @WaveInterval.setter

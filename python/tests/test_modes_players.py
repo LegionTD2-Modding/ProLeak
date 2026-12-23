@@ -40,3 +40,32 @@ def test_a_bad_cooldown_is_refused(bridge):
 def test_a_unit_knows_its_line_and_tier(bridge):
     unit = modes.Unit(bridge.server_game.Unit(7))
     assert (unit.line, unit.tier) == ("crab_unit_id", 0)
+
+
+def test_a_type_cooldown_covers_the_type_alone(bridge):
+    p = player(bridge)
+    p.cooldown("bone_warrior_unit_id", 10000, line=False)
+    p.cooldown("bone_crusher_unit_id", 5000, line=False)
+    assert p.cooldowns == {"bone_warrior_unit_id": 10000, "bone_crusher_unit_id": 5000}
+    p.clear_cooldown("bone_warrior_unit_id", line=False)
+    assert p.cooldowns == {"bone_crusher_unit_id": 5000}
+
+
+def test_a_legion_change_costs_whole_gold(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.legion_change is None
+    game.legion_change = 50
+    assert (game.legion_change, bridge.server_game.LegionChangeGold) == (50, 50)
+    with pytest.raises(TypeError):
+        game.legion_change = 1.5
+    with pytest.raises(ValueError):
+        game.legion_change = -1
+    game.legion_change = None
+    assert game.legion_change is None
+
+
+def test_mastermind_playstyles_can_be_disabled(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.mastermind_playstyles is True
+    game.mastermind_playstyles = False
+    assert bridge.server_game.MastermindPlaystyles is False

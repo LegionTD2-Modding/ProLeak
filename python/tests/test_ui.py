@@ -433,6 +433,25 @@ def test_an_end_banner_is_set_and_taken_away_on_unload(bridge):
     assert sent(bridge, "hud.end_banner")[-1] == {"op": "hud.end_banner", "id": "p.eb/endbanner", "text": None}
 
 
+def test_an_announcement_shows_the_plugins_own_top_picture(bridge):
+    as_plugin("p.at", lambda: ui.announce("NEW RECORD: 34", top="win-top.png"))
+    assert sent(bridge, "hud.announce")[-1]["top"] == "proleak/modes/p.at/win-top.png"
+    as_plugin("p.at", lambda: ui.announce("WAVE 4"))
+    assert "top" not in sent(bridge, "hud.announce")[-1]
+
+
+def test_an_image_popup_is_sent(bridge):
+    as_plugin("p.ip", lambda: ui.image_popup("won.png", title="Revenge", header="Beaten", text="34 to 27"))
+    assert sent(bridge, "hud.image_popup") == [{"op": "hud.image_popup", "id": "p.ip/popup", "image": "proleak/modes/p.ip/won.png",
+                                                "title": "Revenge", "header": "Beaten", "text": "34 to 27"}]
+
+
+def test_an_image_popup_waits_for_a_ui_that_can_load_it(bridge):
+    bridge.HudPicture = lambda what, file: None
+    as_plugin("p.ip", lambda: ui.image_popup("won.png"))
+    assert sent(bridge, "hud.image_popup") == []
+
+
 def test_an_announcement_is_sent_and_taken_away_on_unload(bridge):
     as_plugin("p.an", lambda: ui.announce("WAVE 3 INCOMING"))
     assert sent(bridge, "hud.announce")[-1] == {"op": "hud.announce", "id": "p.an/announce", "text": "WAVE 3 INCOMING", "look": "battle", "seconds": 3.0}

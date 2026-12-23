@@ -14,7 +14,7 @@
 // the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay. A
 // mode's cooldowns on unit lines show on the build bar's and upgrade buttons as they count down. In
 // continuous play the build bar keeps its build phase look during the fight. A plugin's announcement
-// shows in the game's own announcer. A mode's unit spells stand on the bottom bar while a fighter that
+// shows in the game's own announcer, its image popup in the popup of the game's unlocked trophies. A mode's unit spells stand on the bottom bar while a fighter that
 // takes them is selected. A plugin's end banner takes the place of Victory and Defeat.
 var ProLeakHud = (function () {
   'use strict';
@@ -769,6 +769,23 @@ var ProLeakHud = (function () {
       }
     }
 
+    // The announcer's upper picture while a plugin's own stands there, and the game's to put back.
+    // The game only sets it again when its look changes.
+    var topPicture = null;
+
+    function putTopBack() {
+      if (topPicture) { topPicture.img.setAttribute('src', topPicture.src); }
+      topPicture = null;
+    }
+
+    function putTop(look, picture) {
+      var box = doc.getElementById('Announcement');
+      var img = box && box.getElementsByTagName ? box.getElementsByTagName('img')[0] : null;
+      if (!img) { return; }
+      topPicture = { img: img, src: 'hud/img/announcement/' + look + '/top.png' };
+      img.setAttribute('src', picture);
+    }
+
     // The game's calls to its announcer pass through here. They are skipped while a plugin hides
     // the announcements or one of a plugin's is shown. The announcer sets its functions again each
     // time it comes into the HUD.
@@ -786,7 +803,10 @@ var ProLeakHud = (function () {
           return announced !== null || hides('announcements') ? undefined : fn.apply(this, arguments);
         };
       }
-      b.refreshAnnouncement = passed(text);
+      b.refreshAnnouncement = passed(function () {
+        putTopBack();
+        return text.apply(this, arguments);
+      });
       b.refreshAnnouncement.proleak = true;
       b.refreshAnnouncementEnabled = passed(enabled);
     }
@@ -808,9 +828,22 @@ var ProLeakHud = (function () {
       if (!announcer) { return; }
       endAnnouncement();
       announced = m.id;
-      announcer.text(escapeHtml(m.text), AnnouncerLooks.indexOf(m.look) >= 0 ? m.look : AnnouncerLooks[0]);
+      var look = AnnouncerLooks.indexOf(m.look) >= 0 ? m.look : AnnouncerLooks[0];
+      putTopBack();
+      announcer.text(escapeHtml(m.text), look);
+      if (typeof m.top === 'string' && m.top) { putTop(look, m.top); }
       announcer.enabled(true);
       announceTimer = (win.setTimeout || setTimeout)(endAnnouncement, (typeof m.seconds === 'number' && m.seconds > 0 ? m.seconds : 3) * 1000);
+    }
+
+    // A plugin's image popup: the game's for an unlocked trophy, closed by its Ok button.
+    function imagePopupSet(m) {
+      if (typeof m.image !== 'string' || !m.image || !win.engine || typeof win.engine.trigger !== 'function') { return; }
+      function plain(text) { return typeof text === 'string' ? escapeHtml(text) : ''; }
+      win.engine.trigger('showImagePopup', {
+        image: '../../' + m.image, title: plain(m.title),
+        header: '<span style="color: #ffcc00">' + plain(m.header) + '</span>', description: plain(m.text),
+      });
     }
 
     function continuousSet() {
@@ -1048,7 +1081,7 @@ var ProLeakHud = (function () {
 
     return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
       debug: debugSet, cooldowns: cooldownsSet, look: look, left: left, announce: announceSet, continuous: continuousSet, endLine: endLineSet, view: viewSet,
-      endBanner: endBannerSet, unitSpells: unitSpellsSet };
+      endBanner: endBannerSet, imagePopup: imagePopupSet, unitSpells: unitSpellsSet };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

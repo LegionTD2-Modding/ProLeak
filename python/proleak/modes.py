@@ -984,17 +984,19 @@ class Player:
         with mapped():
             self._raw.Lock(str(control), str(reason))
 
-    def cooldown(self, unit_type: str, ms: int, upgrade: bool = True) -> None:
+    def cooldown(self, unit_type: str, ms: int, upgrade: bool = True, line: bool = True) -> None:
         """Starts a cooldown on the line of `unit_type`: its base type and every type it upgrades
         into. While the cooldown runs, the server refuses placing any type of the line, and
-        upgrading into one unless `upgrade` is False. The player's build bar shows the seconds left
-        on the line's buttons. A new cooldown on a cooling line replaces the old one.
+        upgrading into one unless `upgrade` is False. With `line=False` it covers `unit_type` alone,
+        so a fighter and its upgrade cool down separately. The player's bottom bar shows the seconds
+        left on the buttons it covers. A new cooldown replaces the old one of the same line or type.
 
         Args:
             unit_type: Any fighter type of the line, such as `"bone_crusher_unit_id"`. Another
                 type raises `ValueError`.
             ms: How long it lasts, in milliseconds of game time, at least 1.
             upgrade: False lets upgrades through while it runs.
+            line: False covers only `unit_type`: placing it, and upgrading into it.
 
         Example:
             from proleak import modes
@@ -1008,20 +1010,22 @@ class Player:
         if isinstance(ms, bool) or not isinstance(ms, int):
             raise TypeError("a cooldown lasts a whole number of milliseconds")
         with mapped():
-            self._raw.Cooldown(str(unit_type), ms, bool(upgrade))
+            self._raw.Cooldown(str(unit_type), ms, bool(upgrade), bool(line))
 
-    def clear_cooldown(self, unit_type: str) -> None:
-        """Ends the cooldown of the line of `unit_type`, if one runs.
+    def clear_cooldown(self, unit_type: str, line: bool = True) -> None:
+        """Ends every cooldown on the line of `unit_type` and on its types, if any runs.
 
         Args:
             unit_type: Any fighter type of the line.
+            line: False ends only the cooldown started on `unit_type` with `line=False`.
         """
         with mapped():
-            self._raw.ClearCooldown(str(unit_type))
+            self._raw.ClearCooldown(str(unit_type), bool(line))
 
     @property
     def cooldowns(self) -> dict[str, int]:
-        """Each cooling line, by its base type, and the milliseconds left."""
+        """Each cooling line, by its base type, and each type cooling on its own, with the
+        milliseconds left."""
         with mapped():
             return {str(kv.Key): int(kv.Value) for kv in self._raw.Cooldowns}
 
@@ -2096,6 +2100,44 @@ class Game:
     def challenge(self, build: str | None) -> None:
         with mapped():
             self._raw.Challenge = build
+
+    @property
+    def mastermind_playstyles(self) -> bool:
+        """Whether a Mastermind picks a playstyle such as Greed or Fiesta, as in the game (True, the
+        default). When False, picking Mastermind fills the build bar at once with six fighters of a
+        Mastermind's draw and gives the income of the other legions. This applies to bots too. Set
+        it in `setup`.
+        """
+        with mapped():
+            return bool(self._raw.MastermindPlaystyles)
+
+    @mastermind_playstyles.setter
+    def mastermind_playstyles(self, on: bool) -> None:
+        with mapped():
+            self._raw.MastermindPlaystyles = bool(on)
+
+    @property
+    def legion_change(self) -> int | None:
+        """The gold a player pays to change legion during the game, or None (the default) when they
+        cannot. Set it in `setup`.
+
+        A Change legion button replaces the Reroll button on the bottom bar and opens the legion menu
+        while the game goes on. The gold is taken when the player picks another legion. Picking the
+        same legion again is free and changes nothing, except for Mastermind, which draws six new
+        fighters for the same price. Placed fighters stay, and the cooldowns of fighters that leave
+        the build bar end. The new legion gives no income. Mastermind has no playstyles in such a
+        game (see [mastermind_playstyles][proleak.modes.Game.mastermind_playstyles]).
+        """
+        with mapped():
+            value = self._raw.LegionChangeGold
+        return None if value is None else int(value)
+
+    @legion_change.setter
+    def legion_change(self, gold: int | None) -> None:
+        if gold is not None and (isinstance(gold, bool) or not isinstance(gold, int)):
+            raise TypeError(f"a legion change costs a whole number of gold, not {gold!r}")
+        with mapped():
+            self._raw.LegionChangeGold = gold
 
     @property
     def players(self) -> list[Player]:

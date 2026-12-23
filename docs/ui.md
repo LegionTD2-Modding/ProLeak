@@ -204,6 +204,7 @@ ui.king_bar("west", 0.6, tooltip="540 / 900")
 ui.end_line("12:34 held")
 ui.end_banner("12:34", file="time.png")
 ui.announce("Wave 3 incoming")
+ui.image_popup("trophy.png", title="Victory", header="First win")
 ui.top_buttons([("Start", start), ("Reset", reset)])
 ui.hide_hud("ready_button", "fighter_buttons")
 ui.screen_button("weekly_challenge", "Play the reverse", play)
@@ -229,7 +230,13 @@ Screen buttons remain. End screen lines and banners remain until the next game l
   the game's banner.
 - `ui.announce(text, look=, seconds=)` shows a text in the game's announcer, where the game shows
   Fight and Build. `look="battle"` (the default) and `look="defend"` select the pictures around
-  the text. The text disappears after 3 seconds by default. `ui.announce(None)` removes it early.
+  the text. `top="record.png"` replaces the upper picture with a PNG or JPG of the plugin (640 by
+  70 pixels, at most 2 MB). The text disappears after 3 seconds by default. `ui.announce(None)`
+  removes it early.
+- `ui.image_popup(file, title=, header=, text=)` shows a PNG or JPG of the plugin (500 by 500
+  pixels, at most 2 MB) in the middle of the screen, in the popup the game shows for an unlocked
+  trophy. It stays until the player selects Ok. `title` appears above the picture, `header` and
+  `text` below it.
 - `ui.top_buttons([(label, on_click), ...])` adds buttons below the top bar's pause button,
   styled like the replay wave controls. Pass an empty list to remove them.
 - `ui.hide_hud(*parts)` hides `"ready_button"`, `"fighter_buttons"` (only the bottom bar's fighter

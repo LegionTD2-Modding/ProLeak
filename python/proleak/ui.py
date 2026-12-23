@@ -2166,7 +2166,7 @@ ANNOUNCEMENT_LOOKS = ("battle", "defend")
 """The looks of [announce][proleak.ui.announce]."""
 
 
-def announce(text: str | None, *, look: str = "battle", seconds: float = 3.0) -> None:
+def announce(text: str | None, *, look: str = "battle", seconds: float = 3.0, top: str | None = None) -> None:
     """Shows a text in the game's announcer, where the game shows Fight and Build. The newest
     announcement replaces the one shown. The game's own announcements are skipped while it is
     shown. Hide them for the whole game with `ui.hide_hud("announcements")`.
@@ -2175,6 +2175,9 @@ def announce(text: str | None, *, look: str = "battle", seconds: float = 3.0) ->
         text: The text. None or empty removes the plugin's announcement.
         look: The pictures around the text: `"battle"` (the game's Fight) or `"defend"` (its Build).
         seconds: How long it is shown, from 0.5 to 30.
+        top: A PNG or JPG in the plugin's folder, at most 2 MB, shown above the text in place of the
+            look's own picture, at its size (640 by 70 pixels, drawn 300 pixels wide). None keeps
+            the look's picture.
 
     Example:
         from proleak import on, ui
@@ -2190,7 +2193,41 @@ def announce(text: str | None, *, look: str = "battle", seconds: float = 3.0) ->
         raise ValueError(f"ui.announce: seconds is from 0.5 to 30, got {seconds!r}")
     owner = _runtime.owner_of()
     msg = {"op": "hud.announce", "id": f"{owner}/announce", "text": str(text) if text else None, "look": look, "seconds": float(seconds)}
+    if text and top is not None:
+        with mapped():
+            picture = _runtime.bridge().HudPicture("ui.announce", str(top))
+        if picture is not None:
+            msg["top"] = str(picture)
     _hud_set(owner, msg, {"op": "hud.announce", "text": None})
+
+
+def image_popup(file: str, *, title: str = "", header: str = "", text: str = "") -> None:
+    """Shows a picture in the middle of the screen until the player presses Ok, in the popup the game
+    shows for an unlocked trophy such as the weekly challenge's. It replaces the popup shown.
+
+    Args:
+        file: A PNG or JPG in the plugin's folder, at most 2 MB. The game's own are 500 by 500
+            pixels.
+        title: The title above the picture, where the game writes Unlocked.
+        header: A line below the picture, in gold.
+        text: A smaller line below the header.
+
+    Example:
+        from proleak import modes, ui
+
+        @modes.told("won")
+        def won(ev):
+            ui.image_popup("trophy.png", title="Victory", header="First win",
+                           text=f"Score: {ev.data}")
+    """
+    _runtime.require_main("ui.image_popup")
+    owner = _runtime.owner_of()
+    with mapped():
+        picture = _runtime.bridge().HudPicture("ui.image_popup", str(file))
+    if picture is None:
+        return
+    _send(owner, {"op": "hud.image_popup", "id": f"{owner}/popup", "image": str(picture),
+                  "title": str(title), "header": str(header), "text": str(text)})
 
 
 def end_line(text: str | None) -> None:

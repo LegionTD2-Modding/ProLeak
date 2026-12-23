@@ -214,6 +214,7 @@ internal static class WatchHud
         Guard(GroundLines.Tick);
         Guard(SendIcons.TickHidden);
         Guard(ContinuousPlay.Tick);
+        Guard(LegionChange.Tick);
         if (gameGoesOn != _gameGoesOn)
         {
             _gameGoesOn = gameGoesOn;
@@ -225,6 +226,7 @@ internal static class WatchHud
                 _debugSent = false;
                 SendIcons.Hidden.Clear();
                 ContinuousPlay.Forget();
+                Guard(LegionChange.Forget);
             }
         }
         if (inGame) { Guard(Waves); }
