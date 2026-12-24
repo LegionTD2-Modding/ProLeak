@@ -53,7 +53,8 @@ internal static class UnitSelect
         return (flags & (TargetFilter.Unselectable | TargetFilter.Hidden | TargetFilter.Dead)) == 0;
     }
 
-    private static IReadOnlyList<short> Current()
+    /// <summary>The units selected now.</summary>
+    public static IReadOnlyList<short> Current()
     {
         var game = GameInstance?.GetValue(null);
         return game != null && SelectedField?.GetValue(game) is IEnumerable items ? items.OfType<short>().ToList() : Array.Empty<short>();

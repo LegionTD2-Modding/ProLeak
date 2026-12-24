@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace ProLeak.Core.Ui;
 
 /// <summary>
@@ -32,6 +35,17 @@ public sealed class FighterBar
         var left = _given;
         _given = None;
         return shown == left && home != None ? home : null;
+    }
+
+    /// <summary>The first of a selection of several that sells, or <paramref name="first"/> when none does.</summary>
+    public static short Seller(short first, IReadOnlyList<short> selected, Func<short, bool> sells)
+    {
+        if (selected.Count < 2) { return first; }
+        foreach (var unit in selected)
+        {
+            if (sells(unit)) { return unit; }
+        }
+        return first;
     }
 
     /// <summary>The game was left.</summary>

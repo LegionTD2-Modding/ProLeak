@@ -354,6 +354,11 @@
   --pl-shot-at: center top;
 }
 
+.md-typeset .pl-feature--modes {
+  --pl-shot: url("../images/home/modes.webp");
+  --pl-shot-at: center 58%;
+}
+
 .md-typeset .pl-feature--replays {
   --pl-shot: url("../images/home/replays.webp");
   --pl-shot-next: url("../images/home/replays-4v4.webp");

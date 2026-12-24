@@ -556,7 +556,7 @@ player arguments are `Player` objects.
 | economy | `workers` | player, default number of workers | how many workers one trained worker counts as |
 | building | `can_build` | player, unit type, x, z | whether the unit can be placed there (`True` bypasses lane and grid restrictions) |
 | building | `cost` | player, unit type, default gold cost | placement cost |
-| building | `sell_value` | player, unit sold, default gold | gold the sale pays, taken with the unit's life at the time of sale. The Sell tooltip shows this price for the selected fighter |
+| building | `sell_value` | player, unit sold, default gold | gold the sale pays, taken with the unit's life at the time of sale. The Sell tooltip shows this price, or the sum for several selected fighters. Set `game.building.sell_text` to replace the tooltip's text |
 | waves | `units` | wave, lane | unit types that spawn in the lane, in order |
 | waves | `build_seconds` | wave, default build seconds | duration of the preceding build phase |
 | waves | `next_wave` | cleared wave, default next wave | next wave number, or 0 to end the game with a player victory |
@@ -613,7 +613,7 @@ def setup(game):
   upgrades at any time, and queued ones are bought as soon as they are affordable.
 - When a player selects one of their fighters, the bottom bar shows its upgrades and Sell button,
   as in a build phase.
-- Players can sell a fighter at any time. A sale pays the fighter's whole value, or what the
+- Players can sell one or several selected fighters at any time. A sale pays the fighter's whole value, or what the
   `sell_value` policy answers. An upgrade cannot be undone.
 - The `build_seconds` and `next_wave` policies apply only to the official cycle.
 
@@ -718,7 +718,10 @@ these members:
   end without crossing walls, or back up toward the spawn for a point above the unit), and
   `order_attack` attacks a unit. An attack order removes any
   ignore for that target. Pass `release=True` to take the unit for that order only: its AI
-  takes it back after `unit.order_done`.
+  takes it back after `unit.order_done`. Pass `avoid_walls=True` to `order_move` or
+  `order_attack` to walk around the map's walls.
+- `value` and `lowest_life_share`: the gold spent on a placed fighter (upgrades included), and the
+  lowest share of its maximum health the unit has ever had.
 - `ignore(unit)`, `unignore(unit)`: prevent the unit from automatically targeting another unit,
   immediately dropping it as a target if necessary, or remove that restriction. The ignore
   applies to that unit instance only, even if its ID is reused later.

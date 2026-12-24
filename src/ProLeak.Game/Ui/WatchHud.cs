@@ -214,6 +214,7 @@ internal static class WatchHud
         Guard(GroundLines.Tick);
         Guard(SendIcons.TickHidden);
         Guard(ContinuousPlay.Tick);
+        Guard(SellPrices.Tick);
         Guard(LegionChange.Tick);
         if (gameGoesOn != _gameGoesOn)
         {

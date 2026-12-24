@@ -33,4 +33,7 @@ def test_an_order_can_give_the_unit_back_to_its_ai(bridge):
     crab.order_move(3, 4, release=True)
     crab.order_route(5, 6)
     crab.order_attack(fighter, release=True)
-    assert bridge.server_game.units[7].orders == [("move", 3.0, 4.0, "release"), ("route", 5.0, 6.0), ("attack", 8, "release")]
+    crab.order_move(7, 8, avoid_walls=True)
+    crab.order_attack(fighter, release=True, avoid_walls=True)
+    assert bridge.server_game.units[7].orders == [("move", 3.0, 4.0, "release"), ("route", 5.0, 6.0), ("attack", 8, "release"),
+                                                   ("move", 7.0, 8.0, "walls"), ("attack", 8, "release", "walls")]

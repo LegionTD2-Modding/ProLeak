@@ -1013,7 +1013,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             {
                 if (message == "core/cooldowns") { ToHud("hud.cooldowns", message, data); }
                 else if (message == "core/unit_spells") { ToHud("hud.unit_spells", message, data); }
-                else if (message == "core/sell_price") { Ui.SellPrices.Told(data); }
+                else if (message == "core/sell_prices") { Ui.SellPrices.Told(data); }
                 else if (message == "core/legion_change") { Ui.LegionChange.Told(data); }
                 else if (message == "core/pick_legion") { Ui.LegionChange.Pick(); }
                 else if (message == "core/legion_picked") { Ui.LegionChange.Picked(); }

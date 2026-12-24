@@ -5873,6 +5873,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::GetUnitArmorType
+  .method public hidebysig static valuetype [GameData]aag.GameData.Actions.OrderStrings
+          GetOrderString(string abilityType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::GetOrderString
   .method public hidebysig static float32
           GetAttackTypeMultiplier(valuetype aag.Natives.AttackType attackType,
                                   valuetype aag.Natives.ArmorType armorType) cil managed

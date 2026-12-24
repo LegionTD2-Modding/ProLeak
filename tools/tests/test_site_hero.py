@@ -46,12 +46,13 @@ def test_the_feature_tiles_hold_still_for_reduced_motion():
 DOCS = pathlib.Path(__file__).parents[2] / "docs"
 
 
-TILES = (("mods", "plugins.md", "mods"), ("replays", "replay-your-games.md", "replays"),
+TILES = (("mods", "plugins.md", "mods"), ("modes", "modes.md", "modes"),
+         ("replays", "replay-your-games.md", "replays"),
          ("local", "local-games.md", "local"), ("stream", "stream-events.md", "stream"),
          ("ui", "top-bar.md", "ui1"))
 
 
-def test_the_five_feature_tiles_come_in_order_each_with_its_screenshot():
+def test_the_six_feature_tiles_come_in_order_each_with_its_screenshot():
     home = (DOCS / "README.md").read_text()
     starts = [home.index(f'class="pl-feature pl-feature--{tile}"') for tile, _, _ in TILES]
     assert starts == sorted(starts)
@@ -60,6 +61,14 @@ def test_the_five_feature_tiles_come_in_order_each_with_its_screenshot():
         shot = f"{picture}.webp"
         assert f'url("../images/home/{shot}")' in rule(f".md-typeset .pl-feature--{tile}")
         assert (DOCS / "images" / "home" / shot).is_file()
+
+
+def test_the_mods_and_modes_tiles_link_their_videos():
+    home = (DOCS / "README.md").read_text()
+    videos = [re.findall(r": ([^:\]]+)\]\(https://youtu\.be/([\w-]+)\)", home.split(f'pl-feature--{tile}"', 1)[1].split("\n</div>", 1)[0])
+              for tile in ("mods", "modes")]
+    assert videos == [[("Mods tour", "aeXEHI3K0GA"), ("Shaders", "F-_txzsC1W0")],
+                      [("Onslaught", "OId1-xDsqkA"), ("Weekly Revenge", "6wPAabQt_ek")]]
 
 
 def test_each_tile_takes_a_whole_row_and_wide_screens_swap_its_sides():

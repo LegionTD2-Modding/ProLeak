@@ -1284,6 +1284,20 @@ class Unit:
         return None if spot is None else (float(spot[0]), float(spot[1]))
 
     @property
+    def value(self) -> int | None:
+        """The gold spent on a placed fighter, its upgrades included. None for other units."""
+        with mapped():
+            value = self._raw.Value
+        return None if value is None else int(value)
+
+    @property
+    def lowest_life_share(self) -> float:
+        """The lowest share of its `max_life` the unit has ever had, from 0 to 1. Healing does not
+        raise it, and an upgraded fighter keeps the one it had."""
+        with mapped():
+            return float(self._raw.LowestLifeShare)
+
+    @property
     def tower(self) -> int | None:
         """A placed fighter's tower id, the same for every fighter that tower makes. None for
         other units."""
@@ -1354,7 +1368,7 @@ class Unit:
         with mapped():
             self._raw.Fights = bool(value)
 
-    def order_move(self, x: float, z: float, release: bool = False) -> None:
+    def order_move(self, x: float, z: float, release: bool = False, avoid_walls: bool = False) -> None:
         """Walk to map point `(x, z)`.
 
         Args:
@@ -1362,6 +1376,9 @@ class Unit:
             z: The map point's z.
             release: True takes the unit for this order only: its AI takes it back once the order
                 is done, after `unit.order_done`.
+            avoid_walls: False walks in a straight line, through any wall in the way. True takes the
+                shortest way around the map's walls. For a point inside a wall or closed off by
+                walls, the unit stops at the nearest spot it can reach.
 
         Example:
             from proleak import modes
@@ -1374,7 +1391,7 @@ class Unit:
                     ev.unit.order_move(40, 20)
         """
         with mapped():
-            self._raw.OrderMove(float(x), float(z), bool(release))
+            self._raw.OrderMove(float(x), float(z), bool(release), bool(avoid_walls))
 
     def order_route(self, x: float, z: float, release: bool = False) -> None:
         """Walk to map point `(x, z)` the way the waves of its lane go: along the lane, out at its
@@ -1491,12 +1508,14 @@ class Unit:
     speed: float = property(lambda self: float(self._get("Speed")))
     """Its move speed now, in map units a second."""
 
-    def order_attack(self, target: Unit, release: bool = False) -> None:
+    def order_attack(self, target: Unit, release: bool = False, avoid_walls: bool = False) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 
         Args:
             target: A server [Unit][proleak.modes.Unit] of the game.
             release: As for [order_move][proleak.modes.Unit.order_move].
+            avoid_walls: True walks around the map's walls to reach the target, as for
+                [order_move][proleak.modes.Unit.order_move].
 
         Example:
             from proleak import modes
@@ -1508,7 +1527,7 @@ class Unit:
                     ev.unit.order_attack(targets[0])
         """
         with mapped():
-            self._raw.OrderAttack(target._raw, bool(release))
+            self._raw.OrderAttack(target._raw, bool(release), bool(avoid_walls))
 
     def ignore(self, target: Unit) -> None:
         """Never take `target` as a target, and drop it at once if attacking it.
@@ -1762,6 +1781,40 @@ class Combat(System):
             raise TypeError(f"zones is True or False, not {value!r}")
         with mapped():
             self._game._raw.Zones = value
+
+
+class Building(System):
+    """Building fighters (`game.building`). Its policies are those of a
+    [System][proleak.modes.System]: `can_build`, `cost`, `sell_value`.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("refund", title="Refund", subtitle="Fighters sell for half.")
+        def setup(game):
+            game.lanes[1].human()
+            game.building.sell_value = lambda player, unit, default: default // 2
+            game.building.sell_text = "Sells the fighter for half its value."
+    """
+
+    __slots__ = ()
+
+    @property
+    def sell_text(self) -> str | None:
+        """The text of the Sell button's tooltip, above the gold the sale pays. It applies only with
+        a `sell_value` policy. None (the default) keeps the game's text. Set it in `setup`."""
+        with mapped():
+            value = self._game._raw.SellText
+        return None if value is None else str(value)
+
+    def __setattr__(self, attr, value):
+        if attr != "sell_text":
+            super().__setattr__(attr, value)
+            return
+        if value is not None and not isinstance(value, str):
+            raise TypeError(f"sell_text is a text or None, not {value!r}")
+        with mapped():
+            self._game._raw.SellText = value
 
 
 class Commands:
@@ -2032,9 +2085,9 @@ class Game:
         return System(self, "economy")
 
     @property
-    def building(self) -> System:
-        """Building fighters. Policies: `can_build`, `cost`, `sell_value`."""
-        return System(self, "building")
+    def building(self) -> Building:
+        """Building fighters, and the Sell tooltip. Policies: `can_build`, `cost`, `sell_value`."""
+        return Building(self, "building")
 
     @property
     def waves(self) -> Waves:

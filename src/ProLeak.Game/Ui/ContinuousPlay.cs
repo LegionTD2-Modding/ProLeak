@@ -4,6 +4,7 @@ using aag.Natives;
 using aag.Natives.Api;
 using Assets.Api;
 using ProLeak.Core.Ui;
+using ProLeak.Game.World;
 
 namespace ProLeak.Game.Ui;
 
@@ -46,8 +47,11 @@ internal static class ContinuousPlay
     {
         if (_on)
         {
-            var selected = HudApi.GetSavedHudSourceUnit(HudSection.Target);
-            if (Bar.Next(selected, Sells(selected), HudApi.GetHudSourceUnit(HudSection.Dashboard), HudApi.GetHudShortcutUnit(HudShortcut.Home)) is { } unit)
+            // Of several selected, the first that sells: a mercenary among them offers no sale.
+            var first = HudApi.GetSavedHudSourceUnit(HudSection.Target);
+            var sells = Sells(first);
+            var selected = sells ? first : FighterBar.Seller(first, UnitSelect.Current(), Sells);
+            if (Bar.Next(selected, sells || selected != first, HudApi.GetHudSourceUnit(HudSection.Dashboard), HudApi.GetHudShortcutUnit(HudShortcut.Home)) is { } unit)
             {
                 HudApi.SetSavedHudSource(HudSection.Dashboard, unit);
             }

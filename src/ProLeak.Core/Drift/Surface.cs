@@ -135,6 +135,7 @@ public static class Surface
         E("local-server.item.id", SurfaceKind.Field, "PlayFab", "PlayFab.ClientModels.ItemInstance", "ItemId", "local-server"),
         M("local-server.sell-gold", Game, "Assets.Features.Hud.HudAbilityTooltips", "CalculateSellGold", new[] { "System.Int16", "System.String", "System.Single" },
             "local-server"),
+        M("local-server.sell-text", Game, "Assets.Features.Hud.HudAbilityTooltips", "GetAbilityTooltip", new[] { "System.String" }, "local-server"),
         M("local-server.hud.bot-name", Game, "Assets.Api.HudApi", "GetLocalizedBotName",
             new[] { "System.UInt16", "System.Boolean", "System.Boolean", "System.String", "System.Int32" }, "local-server"),
         M("local-server.hud.chat-send", Game, "Assets.Api.HudApi", "RenderAndSendInGameChatMessage",

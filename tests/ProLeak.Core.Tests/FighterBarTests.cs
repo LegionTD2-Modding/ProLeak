@@ -43,6 +43,16 @@ public class FighterBarTests
     }
 
     [Fact]
+    public void AMixedSelectionShowsItsFirstFighterThatSells()
+    {
+        bool Sells(short unit) => unit is Fighter or Other;
+        Assert.Equal(Fighter, FighterBar.Seller(Mercenary, new[] { Mercenary, Fighter, Other }, Sells));
+        Assert.Equal(Mercenary, FighterBar.Seller(Mercenary, new short[] { Mercenary, 91 }, Sells));
+        // The mercenary alone, with the selection not updated yet.
+        Assert.Equal(Mercenary, FighterBar.Seller(Mercenary, new[] { Fighter }, Sells));
+    }
+
+    [Fact]
     public void ABarTheGameGaveAwayStaysAsItIs()
     {
         var bar = new FighterBar();

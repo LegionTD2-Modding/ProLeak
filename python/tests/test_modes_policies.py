@@ -1,3 +1,4 @@
+import pytest
 from proleak import modes
 
 
@@ -16,6 +17,26 @@ def test_sell_value_clears(bridge):
     game.building.sell_value = lambda player, unit, default: 1
     game.building.sell_value = None
     assert bridge.policies["sell_value"] is None
+
+
+def test_a_sale_can_go_by_the_gold_spent_and_the_lowest_life(bridge):
+    game = modes.Game(bridge.server_game)
+    fighter, crab = game.unit(8), game.unit(7)
+    assert (fighter.value, fighter.lowest_life_share) == (45, 0.25)
+    assert crab.value is None
+
+
+def test_the_sell_tooltip_takes_a_text(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.building.sell_text is None
+    game.building.sell_text = "Half price."
+    assert bridge.server_game.SellText == "Half price."
+    game.building.sell_text = None
+    assert game.building.sell_text is None
+    with pytest.raises(TypeError):
+        game.building.sell_text = 5
+    with pytest.raises(AttributeError):
+        game.building.sell_txt = "Half price."
 
 
 def test_clear_notices_can_be_skipped(bridge):

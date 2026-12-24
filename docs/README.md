@@ -27,7 +27,19 @@ Mods made with ProLeak are called plugins. A plugin can read and change the game
 menus, sounds and hotkeys. Install and update plugins from the Mods menu. Create your own plugin
 with just a few lines of Python: see [Your first plugin](first-plugin.md).
 
-<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Mods tour](https://youtu.be/aeXEHI3K0GA) [:fontawesome-brands-youtube: Gate breaker mode](https://youtu.be/6Zb24INS2HI) [:fontawesome-brands-youtube: Shaders](https://youtu.be/F-_txzsC1W0)</p>
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Mods tour](https://youtu.be/aeXEHI3K0GA) [:fontawesome-brands-youtube: Shaders](https://youtu.be/F-_txzsC1W0)</p>
+
+</div>
+
+<div class="pl-feature pl-feature--modes" markdown>
+
+## [:material-gamepad-variant: Game modes](modes.md){ .pl-card-link }
+
+Plugins add new game modes to play alone or with friends. In Onslaught, waves spawn on a timer and
+you place fighters at any time. In Weekly Revenge, you control the wave to leak last week's
+challenge winner. You can also create your own mode in Python.
+
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Onslaught](https://youtu.be/OId1-xDsqkA) [:fontawesome-brands-youtube: Weekly Revenge](https://youtu.be/6wPAabQt_ek)</p>
 
 </div>
 

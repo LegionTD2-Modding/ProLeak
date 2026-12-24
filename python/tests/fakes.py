@@ -143,6 +143,8 @@ class FakeServerUnit:
         self.Line, self.Tier = type_, 0
         self.Home = [12.5, 80.0] if owner == 1 else None
         self.Tower = 30 if owner == 1 else None
+        self.Value = 45 if owner == 1 else None
+        self.LowestLifeShare = 0.25
         self.Zoned = True
         self.Regen = [0.01, 0.02] if type_.endswith("king_unit_id") else None
         self.orders = []
@@ -150,7 +152,8 @@ class FakeServerUnit:
         self.Speed = 3.0
         self.SpawnIndex = 4 if owner == 11 else None
 
-    def OrderMove(self, x, z, release=False): self.orders.append(("move", x, z) + (("release",) if release else ()))
+    def OrderMove(self, x, z, release=False, walls=False):
+        self.orders.append(("move", x, z) + (("release",) if release else ()) + (("walls",) if walls else ()))
     def OrderRoute(self, x, z, release=False): self.orders.append(("route", x, z) + (("release",) if release else ()))
     def Sprint(self, on): self.orders.append(("sprint", on))
     def Steer(self, x, z, vx, vz):
@@ -158,7 +161,8 @@ class FakeServerUnit:
             return "the mode does not control the unit"
         self.orders.append(("steer", x, z, vx, vz))
         return None
-    def OrderAttack(self, target, release=False): self.orders.append(("attack", target.Id) + (("release",) if release else ()))
+    def OrderAttack(self, target, release=False, walls=False):
+        self.orders.append(("attack", target.Id) + (("release",) if release else ()) + (("walls",) if walls else ()))
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
     def Face(self, x, z): self.orders.append(("face", x, z))
@@ -313,6 +317,7 @@ class FakeServerGame:
         self.cleared_waves = getattr(self, "cleared_waves", []) + [lane]
     ManualWaves = False
     Zones = False
+    SellText = None
     def BotAreas(self, slot, areas, shares):
         if slot != 2:
             raise ArgumentException(f"lane {slot} holds no flexible bot")
