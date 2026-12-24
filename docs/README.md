@@ -56,6 +56,33 @@ your match history to replay a game as a spectator.
 
 </div>
 
+<div class="pl-feature pl-feature--multiplayer" markdown>
+
+## [:material-account-group: Multiplayer](local-games.md#playing-with-friends){ .pl-card-link }
+
+Play local games with up to 7 friends over Steam. Open a lobby from the Mods menu, invite your
+friends, choose the teams and add bots. The game runs on the lobby leader's computer, with no open
+port required.
+
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Multiplayer](https://youtu.be/yC05GON3kmU)</p>
+
+</div>
+
+<div class="pl-feature pl-feature--ui" markdown>
+
+<div class="pl-feature-shot" aria-hidden="true"></div>
+
+## [:material-monitor-dashboard: Improved UI](top-bar.md){ .pl-card-link }
+
+Click a wave in the top bar to tell your team you want to send or save on it, or expect a send. The
+next wave's attack and defense types are displayed beside the timer. Hover over a wave to see its
+damage chart and the recommended fighter. In the [sandbox](local-games.md#sandbox), use buttons to
+start, clear or lock a wave, and a slider to set the game speed.
+
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Improved UI](https://youtu.be/PEcR6XV7hHE)</p>
+
+</div>
+
 <div class="pl-feature pl-feature--local" markdown>
 
 ## [:material-server: Local games](local-games.md){ .pl-card-link }
@@ -76,21 +103,6 @@ Stream every game event (waves, leaks, chat and more) live to OBS overlays, Twit
 own scripts. Slow clients do not affect game performance.
 
 <p class="pl-videos" markdown>[:fontawesome-brands-youtube: Stream events](https://youtu.be/aExk1dnwN30)</p>
-
-</div>
-
-<div class="pl-feature pl-feature--ui" markdown>
-
-<div class="pl-feature-shot" aria-hidden="true"></div>
-
-## [:material-monitor-dashboard: Improved UI](top-bar.md){ .pl-card-link }
-
-Click a wave in the top bar to tell your team you want to send or save on it, or expect a send. The
-next wave's attack and defense types are displayed beside the timer. Hover over a wave to see its
-damage chart and the recommended fighter. In the [sandbox](local-games.md#sandbox), use buttons to
-start, clear or lock a wave, and a slider to set the game speed.
-
-<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Improved UI](https://youtu.be/PEcR6XV7hHE)</p>
 
 </div>
 

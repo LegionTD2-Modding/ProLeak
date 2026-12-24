@@ -364,6 +364,18 @@
   --pl-shot-next: url("../images/home/replays-4v4.webp");
 }
 
+.md-typeset .pl-feature--multiplayer {
+  --pl-shot: url("../images/home/multiplayer.webp");
+  --pl-shot-at: center 34%;
+}
+
+.md-typeset .pl-feature--ui {
+  --pl-shot: url("../images/home/ui1.webp");
+  --pl-shot-next: url("../images/home/ui2.webp");
+  --pl-shot-at: center top;
+  --pl-shot-height: 83cqi;
+}
+
 .md-typeset .pl-feature--local {
   --pl-shot: url("../images/home/local.webp");
   --pl-shot-at: center 40%;
@@ -372,13 +384,6 @@
 .md-typeset .pl-feature--stream {
   --pl-shot: url("../images/home/stream.webp");
   --pl-shot-at: left center;
-}
-
-.md-typeset .pl-feature--ui {
-  --pl-shot: url("../images/home/ui1.webp");
-  --pl-shot-next: url("../images/home/ui2.webp");
-  --pl-shot-at: center top;
-  --pl-shot-height: 83cqi;
 }
 
 .md-typeset .pl-feature::before,
