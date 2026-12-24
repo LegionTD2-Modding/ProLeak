@@ -196,6 +196,8 @@ var ProLeakCards = (function () {
       + 'with ProLeak bots. Two players a side or fewer play on the 2v2 map, four on the classic map.',
     cheats: 'The sandbox: 10000 gold and mythium, an hour to build before wave 1, and its chat commands '
       + '(greedisgood, -wave N, -builder N and more).',
+    randomSpawns: 'Each row of a wave comes at random spots across the cave, and so do the bosses. The spots are drawn once '
+      + 'at the start: every lane gets the same ones, and they stay the same on every wave. Wave 1 shows them.',
     modes: 'The special and arcade modes of the game\'s own queues, Gold Rush and Income and Chill. Off, the game plays its '
       + 'plain rules.',
     special: 'One special mode of the classic rotation, such as Giga Mercs or Leak 2 Win. None plays the plain rules.',
@@ -211,7 +213,8 @@ var ProLeakCards = (function () {
   // What the window sends: the game modes off leave every mode out.
   function choiceOf(s) {
     return {
-      teams: s.teams, cheats: s.cheats, special_mode: s.modes ? s.special : null, arcade_modes: s.modes ? s.arcade.slice() : [],
+      teams: s.teams, cheats: s.cheats, random_spawns: s.randomSpawns, special_mode: s.modes ? s.special : null,
+      arcade_modes: s.modes ? s.arcade.slice() : [],
       gold_rush: s.modes && s.goldRush, income_and_chill: s.modes && s.incomeAndChill,
     };
   }
@@ -316,7 +319,7 @@ var ProLeakCards = (function () {
         var arcade = (c.arcade_modes || []).slice();
         var teams = Teams.some(function (t) { return t[0] === c.teams; }) ? c.teams : null;
         return {
-          teams: teams, cheats: !!c.cheats, special: c.special_mode || null, arcade: arcade,
+          teams: teams, cheats: !!c.cheats, randomSpawns: !!c.random_spawns, special: c.special_mode || null, arcade: arcade,
           goldRush: !!c.gold_rush, incomeAndChill: !!c.income_and_chill, open: null,
           modes: !!(c.special_mode || arcade.length || c.gold_rush || c.income_and_chill),
         };
@@ -335,6 +338,7 @@ var ProLeakCards = (function () {
           row('Players', Help.players, ui.segments(Teams.map(function (t) { return [t[0], t[1], s.teams === t[0]]; }),
             function (teams) { self.setState({ teams: teams }); })),
           row('Cheats', Help.cheats, toggle(s.cheats, flip('cheats'))),
+          row('Random wave spawns', Help.randomSpawns, toggle(s.randomSpawns, flip('randomSpawns'))),
           row('Game modes', Help.modes, toggle(s.modes, flip('modes'))),
         ];
         if (s.modes) {
@@ -355,7 +359,8 @@ var ProLeakCards = (function () {
           rows.push(row('Income and Chill', Help.incomeAndChill, toggle(s.incomeAndChill, flip('incomeAndChill'))));
         }
         return ui.frame('ProLeakLocalSetup', 'ProLeak Local', rows, close, function () {
-          self.setState({ teams: null, cheats: false, special: null, arcade: [], goldRush: false, incomeAndChill: false, modes: false, open: null });
+          self.setState({ teams: null, cheats: false, randomSpawns: false, special: null, arcade: [], goldRush: false, incomeAndChill: false,
+            modes: false, open: null });
         }, function () { play(choiceOf(self.state), self.props.mode); });
       },
     });

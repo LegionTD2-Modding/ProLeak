@@ -216,6 +216,8 @@ public sealed class CoreConfig
     public bool LocalGoldRush { get; set; }
     /// <summary>Local games play the classic rotation's Income and Chill mode (<c>local_income_and_chill:</c>).</summary>
     public bool LocalIncomeAndChill { get; set; }
+    /// <summary>Local games draw where each row of a wave comes at random, once for the game and the same on every lane (<c>local_random_spawns:</c>).</summary>
+    public bool LocalRandomSpawns { get; set; }
     /// <summary>Under a local game's maphack the enemy king stays in view through the build phases (<c>local_maphack_shows_king:</c>).</summary>
     public bool LocalMaphackShowsKing { get; set; }
     /// <summary>A local game shows the full ready count before the wave starts (<c>local_show_all_ready:</c>).</summary>
@@ -244,7 +246,7 @@ public sealed class CoreConfig
 
     /// <summary>The settings a local game starts with.</summary>
     public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode, LocalGoldRush,
-        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal, LocalArcadeModes.ToList());
+        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal, LocalArcadeModes.ToList(), LocalRandomSpawns);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -460,6 +462,10 @@ public sealed class CoreConfig
                     if (scalar == "true" || scalar == "false") { c.LocalIncomeAndChill = scalar == "true"; }
                     else { c._warnings.Add("local_income_and_chill: expected true or false"); }
                     break;
+                case "local_random_spawns":
+                    if (scalar == "true" || scalar == "false") { c.LocalRandomSpawns = scalar == "true"; }
+                    else { c._warnings.Add("local_random_spawns: expected true or false"); }
+                    break;
                 case "local_special_mode":
                     if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
                     else { c._warnings.Add("local_special_mode: expected one of " + string.Join(", ", LocalSpecialModes)); }
@@ -591,6 +597,7 @@ public sealed class CoreConfig
         if (LocalArcadeModes.Count > 0) { root.Add("local_arcade_modes", new YamlSequenceNode(LocalArcadeModes.Select(m => new YamlScalarNode(m)))); }
         if (LocalGoldRush) { root.Add("local_gold_rush", "true"); }
         if (LocalIncomeAndChill) { root.Add("local_income_and_chill", "true"); }
+        if (LocalRandomSpawns) { root.Add("local_random_spawns", "true"); }
         if (LocalMaphackShowsKing) { root.Add("local_maphack_shows_king", "true"); }
         if (LocalShowAllReady) { root.Add("local_show_all_ready", "true"); }
         if (LocalSeasonal) { root.Add("local_seasonal", "true"); }

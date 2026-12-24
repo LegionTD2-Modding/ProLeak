@@ -343,6 +343,7 @@ internal sealed partial class LocalHost
             o.Sandbox = settings.Sandbox;
             o.GoldRush = settings.GoldRush;
             o.IncomeAndChill = settings.IncomeAndChill;
+            o.RandomSpawns = settings.RandomSpawns;
             o.ShowAllReady = settings.ShowAllReady;
             o.SpecialMode = OfficialModes.SpecialMode(settings.SpecialMode);
             o.ArcadeModes = OfficialModes.ArcadeModesOf(settings.ArcadeModes);

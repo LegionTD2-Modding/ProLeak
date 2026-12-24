@@ -190,12 +190,12 @@ function setupWindow(setup, buttons) {
   return { w, played, nodes, byText, closed: () => closed };
 }
 
-const SETUP = { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
+const SETUP = { teams: null, cheats: false, random_spawns: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
   special_modes: ['giga_mercs', 'leak_2_win'], arcade_mode_names: ['x2', 'fog'] };
 
 test('the setup window opens on the last choice, the game modes off when none is set', () => {
   const t = setupWindow(SETUP);
-  assert.deepStrictEqual(Cards.choiceOf(t.w.state), { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false,
+  assert.deepStrictEqual(Cards.choiceOf(t.w.state), { teams: null, cheats: false, random_spawns: false, special_mode: null, arcade_modes: [], gold_rush: false,
     income_and_chill: false });
   assert.strictEqual(t.w.state.modes, false);
   // No mode rows while the game modes are off.
@@ -218,7 +218,7 @@ test('the players, the cheats and each mode are picked in the window, and Play s
   t.byText('2v2').props.onMouseDown();
   controls(t, 'proleak-setup-switch')[0].props.onMouseDown();   // the cheats
   assert.strictEqual(t.w.state.cheats, true);
-  controls(t, 'proleak-setup-switch')[1].props.onMouseDown();   // the game modes
+  controls(t, 'proleak-setup-switch')[2].props.onMouseDown();   // the game modes
   controls(t, 'dropdown-button')[0].props.onMouseDown(); // opens the special modes' list
   assert.strictEqual(t.w.state.open, 'special');
   item(t, 'Leak 2 Win').props.onMouseDown();
@@ -226,7 +226,7 @@ test('the players, the cheats and each mode are picked in the window, and Play s
   controls(t, 'dropdown-button')[1].props.onMouseDown(); // the arcade modes' list
   item(t, 'Fog').props.onMouseDown();
   t.byText('Play').props.onMouseDown();
-  assert.deepStrictEqual(t.played, [[{ teams: 2, cheats: true, special_mode: 'leak_2_win', arcade_modes: ['fog'], gold_rush: false,
+  assert.deepStrictEqual(t.played, [[{ teams: 2, cheats: true, random_spawns: false, special_mode: 'leak_2_win', arcade_modes: ['fog'], gold_rush: false,
     income_and_chill: false }, 'proleak:classic']]);
   // Turning the game modes off leaves every mode out of the choice, and Back closes the window.
   t.w.setState({ modes: false });
@@ -249,7 +249,7 @@ test('the players offer Solo, 1v1, 2v2 and 4v4, and 1v1 is sent as one a side', 
 test('each row has the game\'s "?" beside its label, its text in the tooltip', () => {
   const t = setupWindow(Object.assign({}, SETUP, { gold_rush: true }));
   const rows = controls(t, 'proleak-setup-row');
-  assert.strictEqual(rows.length, 7);
+  assert.strictEqual(rows.length, 8);
   rows.forEach((row) => {
     const label = row.children[0];
     const help = label.children[1];
@@ -283,18 +283,30 @@ test('the arcade modes tick in and out of a dropdown that stays open, in the ord
 test('Gold Rush turns on whatever the players, the 2v2 map included', () => {
   for (const teams of [null, 1, 2, 4]) {
     const t = setupWindow(Object.assign({}, SETUP, { teams, income_and_chill: true }));
-    const rush = controls(t, 'proleak-setup-switch')[2];
+    const rush = controls(t, 'proleak-setup-switch')[3];
     rush.props.onMouseDown();
     t.byText('Play').props.onMouseDown();
     assert.strictEqual(t.played[0][0].gold_rush, true);
   }
 });
 
+test('random wave spawns turn on with the game modes off, open as last set, and Reset turns them off', () => {
+  const t = setupWindow(SETUP);
+  assert.ok(t.byText('Random wave spawns'));
+  controls(t, 'proleak-setup-switch')[1].props.onMouseDown();
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual([t.played[0][0].random_spawns, t.w.state.modes], [true, false]);
+  const kept = setupWindow(Object.assign({}, SETUP, { random_spawns: true }));
+  assert.strictEqual(Cards.choiceOf(kept.w.state).random_spawns, true);
+  kept.byText('Reset').props.onMouseDown();
+  assert.strictEqual(Cards.choiceOf(kept.w.state).random_spawns, false);
+});
+
 test('Reset puts the ProLeak Local window back to a plain solo game', () => {
-  const t = setupWindow(Object.assign({}, SETUP, { teams: 4, cheats: true, special_mode: 'giga_mercs', arcade_modes: ['fog'], gold_rush: true }));
+  const t = setupWindow(Object.assign({}, SETUP, { teams: 4, cheats: true, random_spawns: false, special_mode: 'giga_mercs', arcade_modes: ['fog'], gold_rush: true }));
   t.byText('Reset').props.onMouseDown();
   t.byText('Play').props.onMouseDown();
-  assert.deepStrictEqual(t.played[0][0], { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false });
+  assert.deepStrictEqual(t.played[0][0], { teams: null, cheats: false, random_spawns: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false });
 });
 
 test('the window\'s Play and Back are the game\'s own buttons when it has them', () => {

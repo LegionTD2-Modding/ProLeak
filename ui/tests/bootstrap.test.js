@@ -486,7 +486,7 @@ test('the ProLeak Local card opens its setup window, and Play there starts the g
   global.EmphasizedMenuButton = function EmphasizedMenuButton() {};
   global.StandardMenuButton = function StandardMenuButton() {};
   global.getTrainingPlayMenu = () => [];
-  const setup = { teams: 2, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
+  const setup = { teams: 2, cheats: false, random_spawns: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
     special_modes: ['giga_mercs'], arcade_mode_names: ['fog'] };
   engine.trigger('loadView', 'training');
   b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
@@ -511,7 +511,7 @@ test('the ProLeak Local card opens its setup window, and Play there starts the g
   }(tree));
   play.props.behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'proleak:classic',
-    setup: { teams: 4, cheats: true, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false } });
+    setup: { teams: 4, cheats: true, random_spawns: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false } });
   assert.ok(b.triggered.some((t) => t[0] === 'hideFullScreenPopup'));
   ['showFullScreenPopup', 'EmphasizedMenuButton', 'StandardMenuButton', 'ProLeakCards'].forEach((n) => { delete global[n]; });
 });

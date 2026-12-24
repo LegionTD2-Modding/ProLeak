@@ -28,7 +28,7 @@ public class LocalPlayBridgeTests : IDisposable
         LocalChoice.Parse(Plain).Choice!.ApplyTo(_f.Runtime.Config);
     }
 
-    private const string Plain = "{\"teams\":null,\"cheats\":false,\"special_mode\":null,\"arcade_modes\":[],\"gold_rush\":false,\"income_and_chill\":false}";
+    private const string Plain = "{\"teams\":null,\"cheats\":false,\"random_spawns\":false,\"special_mode\":null,\"arcade_modes\":[],\"gold_rush\":false,\"income_and_chill\":false}";
 
     private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
     {
@@ -86,13 +86,14 @@ public class LocalPlayBridgeTests : IDisposable
     [Fact]
     public void TheLegionTd2CardsChoicePlaysAndIsKeptForTheNextGame()
     {
-        const string choice = "{\"teams\":2,\"cheats\":true,\"special_mode\":\"giga_mercs\",\"arcade_modes\":[\"fog\",\"x2\"],"
+        const string choice = "{\"teams\":2,\"cheats\":true,\"random_spawns\":true,\"special_mode\":\"giga_mercs\",\"arcade_modes\":[\"fog\",\"x2\"],"
             + "\"gold_rush\":false,\"income_and_chill\":true}";
         Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.PlayClassic(choice));
         Assert.Equal(0, _f.Game.LocalPlays);
         Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayClassic(choice)));
         var local = _f.Game.Local!;
         Assert.Equal((2, true, "giga_mercs", true, false), (local.Teams, local.Sandbox, local.SpecialMode, local.IncomeAndChill, local.GoldRush));
+        Assert.True(local.RandomSpawns);
         Assert.Equal(new[] { "fog", "x2" }, local.ArcadeModes);
         var saved = CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath);
         Assert.Equal((2, true, "giga_mercs"), (saved.LocalTeams, saved.LocalSandbox, saved.LocalSpecialMode));

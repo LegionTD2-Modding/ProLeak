@@ -923,7 +923,15 @@ def test_a_friends_steam_change_redraws_only_the_open_invite_list(bridge):
     assert [m["id"] for _, m in bridge.ui[before:]] == ["core/lobby-invite"]
 
 
-SETUP = {"teams": 2, "cheats": True, "special_mode": None, "arcade_modes": ["fog"], "gold_rush": False, "income_and_chill": False}
+SETUP = {
+    "teams": 2,
+    "cheats": True,
+    "random_spawns": False,
+    "special_mode": None,
+    "arcade_modes": ["fog"],
+    "gold_rush": False,
+    "income_and_chill": False,
+}
 
 
 def test_the_legion_td_2_card_opens_on_the_last_choice_and_plays_the_new_one(bridge):

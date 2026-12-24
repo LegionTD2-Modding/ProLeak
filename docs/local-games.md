@@ -15,15 +15,17 @@ teams against bots using the official rules, the sandbox, special modes or custo
    rules. Each other card is a plugin's [game mode](modes.md).
 3. The ProLeak Local card opens the game setup. Choose a team size (**Solo**, **1v1**, **2v2**
    or **4v4**, see [Teams and bots](#teams-and-bots)). Enable **Cheats** for the
-   [sandbox](#sandbox), or **Game modes** to select a
+   [sandbox](#sandbox), **Random wave spawns** for
+   [random spawn positions](#random-wave-spawns), or **Game modes** to select a
    [special mode, arcade modes](#special-modes), Gold Rush or Income and Chill. The "?" beside
    each row explains it. Press **Play**.
 4. ProLeak prepares the game, and the loading screen opens with ProLeak's logo.
 
 The setup window saves and restores your choices using `local_teams`, `local_sandbox`,
-`local_special_mode`, `local_arcade_modes`, `local_gold_rush` and `local_income_and_chill` in
-`ProLeak/config/proleak.yml`. Other `local_*` keys configure additional options. ProLeak reads
-the file at startup, so manual edits require a restart. Example: a 2v2 sandbox against bots:
+`local_random_spawns`, `local_special_mode`, `local_arcade_modes`, `local_gold_rush` and
+`local_income_and_chill` in `ProLeak/config/proleak.yml`. Other `local_*` keys configure
+additional options. ProLeak reads the file at startup, so manual edits require a restart.
+Example: a 2v2 sandbox against bots:
 
 ```yaml
 local_teams: 2v2  # (1)!
@@ -274,6 +276,21 @@ games allow all players to build there from the start.
   middle.
 - When partners build in the middle, both waves move there, and the partners leak and clear
   together.
+
+## Random wave spawns
+
+```yaml
+local_random_spawns: true
+```
+
+Wave units normally spawn in rows of two, one on each side of the cave's center. With this option,
+each row spawns at two random positions across the cave, so both units can be on the same side.
+Bosses still spawn at the same time as usual, at a random position a little farther from the
+walls. The two units of a row always keep a small distance from each other.
+
+ProLeak draws the positions once per game. Every lane gets the same positions, and each row keeps
+its positions on every wave, so wave 1 shows what to expect. Spawn times and order do not change,
+and mercenaries spawn as usual. Plugin game modes ignore this option.
 
 ## Special modes
 
