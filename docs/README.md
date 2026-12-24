@@ -39,7 +39,7 @@ Plugins add new game modes to play alone or with friends. In Onslaught, waves sp
 you place fighters at any time. In Weekly Revenge, you control the wave to leak last week's
 challenge winner. You can also create your own mode in Python.
 
-<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Onslaught](https://youtu.be/OId1-xDsqkA) [:fontawesome-brands-youtube: Weekly Revenge](https://youtu.be/6wPAabQt_ek)</p>
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Onslaught](https://youtu.be/I8FUjgZh20g) [:fontawesome-brands-youtube: Weekly Revenge](https://youtu.be/6wPAabQt_ek)</p>
 
 </div>
 

@@ -68,7 +68,7 @@ def test_the_mods_and_modes_tiles_link_their_videos():
     videos = [re.findall(r": ([^:\]]+)\]\(https://youtu\.be/([\w-]+)\)", home.split(f'pl-feature--{tile}"', 1)[1].split("\n</div>", 1)[0])
               for tile in ("mods", "modes")]
     assert videos == [[("Mods tour", "aeXEHI3K0GA"), ("Shaders", "F-_txzsC1W0")],
-                      [("Onslaught", "OId1-xDsqkA"), ("Weekly Revenge", "6wPAabQt_ek")]]
+                      [("Onslaught", "I8FUjgZh20g"), ("Weekly Revenge", "6wPAabQt_ek")]]
 
 
 def test_each_tile_takes_a_whole_row_and_wide_screens_swap_its_sides():
