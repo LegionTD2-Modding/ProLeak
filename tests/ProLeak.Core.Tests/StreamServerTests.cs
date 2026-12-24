@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
@@ -586,6 +587,52 @@ public class StreamServerTests : IDisposable
             token = StreamServer.NewToken();
             Assert.Null(_server.SetToken(token));
         }
+    }
+
+    // A read that races a close can find the stream open but no longer readable. A write-only
+    // stream fails the same check every time.
+    [Fact]
+    public void AStreamThatStopsBeingReadableEndsTheConnection()
+    {
+        using var tcp = new TcpClient("127.0.0.1", _server.Port);
+        using var stream = new NetworkStream(tcp.Client, FileAccess.Write);
+        Assert.Throws<InvalidOperationException>(() => stream.Read(new byte[1], 0, 1));
+        var (frame, error) = StreamServer.ReadFrame(stream, 1024);
+        Assert.Null(frame);
+        Assert.Equal(Frames.Closed, error);
+    }
+
+    [Fact]
+    public void AnOpenStreamGivesItsFrame()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            using var sender = new TcpClient();
+            sender.Connect(Assert.IsType<IPEndPoint>(listener.LocalEndpoint));
+            using var receiver = listener.AcceptTcpClient();
+            var bytes = MaskedText("hi");
+            sender.GetStream().Write(bytes, 0, bytes.Length);
+            var (frame, error) = StreamServer.ReadFrame(receiver.GetStream(), 1024);
+            Assert.Null(error);
+            Assert.Equal("hi", Encoding.UTF8.GetString(frame!.Payload));
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    // The log names a client that another thread may be closing.
+    [Fact]
+    public void AClientKeepsItsNameOnceItsSocketIsClosed()
+    {
+        using var tcp = new TcpClient("127.0.0.1", _server.Port);
+        var client = new StreamServer.Client(tcp, tcp.GetStream(), 4);
+        var address = tcp.Client.RemoteEndPoint?.ToString();
+        tcp.Client.Dispose();
+        Assert.Equal(address, client.Name);
     }
 
     [Fact]

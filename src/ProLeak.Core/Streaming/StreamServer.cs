@@ -66,13 +66,14 @@ public sealed class StreamOptions
 /// </summary>
 public sealed class StreamServer
 {
-    private sealed class Client
+    internal sealed class Client
     {
         public Client(TcpClient tcp, NetworkStream stream, int queueLimit)
         {
             Tcp = tcp;
             Stream = stream;
             Queue = new ClientQueue(queueLimit);
+            Name = tcp.Client?.RemoteEndPoint?.ToString() ?? "client";
         }
 
         public TcpClient Tcp { get; }
@@ -82,7 +83,8 @@ public sealed class StreamServer
         public bool Closed => Volatile.Read(ref _closed) != 0;
         /// <summary>True for the one caller that closes the client.</summary>
         public bool MarkClosed() => Interlocked.Exchange(ref _closed, 1) == 0;
-        public string Name => Tcp.Client?.RemoteEndPoint?.ToString() ?? "client";
+        /// <summary>The client's address, read while the socket is open: a closed one throws.</summary>
+        public string Name { get; }
     }
 
     private readonly StreamOptions _opt;
@@ -443,16 +445,7 @@ public sealed class StreamServer
     {
         while (!client.Closed && _running)
         {
-            Frame? frame;
-            string? error;
-            try
-            {
-                (frame, error) = Frames.Read(client.Stream, _opt.MaxFrameBytes);
-            }
-            catch (Exception e) when (e is IOException || e is ObjectDisposedException)
-            {
-                break;
-            }
+            var (frame, error) = ReadFrame(client.Stream, _opt.MaxFrameBytes);
             if (error == Frames.Closed) { break; }
             if (frame == null)
             {
@@ -475,6 +468,20 @@ public sealed class StreamServer
             }
         }
         Close(client);
+    }
+
+    // Another thread can close the connection at any point of a read. A stream closed between the
+    // read's own checks throws InvalidOperationException.
+    internal static (Frame? Frame, string? Error) ReadFrame(NetworkStream stream, int maxPayload)
+    {
+        try
+        {
+            return Frames.Read(stream, maxPayload);
+        }
+        catch (Exception e) when (e is IOException || e is ObjectDisposedException || e is InvalidOperationException)
+        {
+            return (null, Frames.Closed);
+        }
     }
 
     private static void Error(Client client, string message) =>
