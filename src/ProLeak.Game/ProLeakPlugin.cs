@@ -218,6 +218,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
                 ["debug_controls"] = Runtime?.Config.DebugControls != false,
+                ["sandbox_refunds"] = Runtime?.Config.SandboxRefunds != false,
                 ["detailed_tooltips"] = Runtime?.Config.DetailedTooltips == true,
                 ["wave_bar"] = ProLeak.Core.Ui.WaveBarSettings.Keys.ToDictionary<string, string, object?>(k => k,
                     k => Runtime == null || ProLeak.Core.Ui.WaveBarSettings.On(Runtime.Config, k)),
@@ -340,6 +341,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
         Ui.WatchHud.DebugControls = () => runtime.Config.DebugControls;
+        Ui.SandboxRefunds.Setting = () => runtime.Config.SandboxRefunds;
         Ui.WaveBar.Setting = key => ProLeak.Core.Ui.WaveBarSettings.On(runtime.Config, key);
         _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
         _local.ReplayStart = () => runtime.Config;

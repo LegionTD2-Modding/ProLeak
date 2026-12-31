@@ -97,6 +97,12 @@ public sealed class CoreConfig
     public bool DebugControls { get; set; } = true;
 
     /// <summary>
+    /// Purchases are free in the sandbox (<c>sandbox_refunds:</c>, on unless set to false): gold and
+    /// mythium return to 10000 after each, and the mercenary send mode starts at Save.
+    /// </summary>
+    public bool SandboxRefunds { get; set; } = true;
+
+    /// <summary>
     /// Ctrl's part in the HUD's tooltips is swapped (<c>detailed_tooltips:</c>, off unless set to
     /// true): they show their extended text, and their short text while Ctrl is held.
     /// </summary>
@@ -333,6 +339,10 @@ public sealed class CoreConfig
                 case "debug_controls":
                     if (scalar == "true" || scalar == "false") { c.DebugControls = scalar == "true"; }
                     else { c._warnings.Add("debug_controls: expected true or false"); }
+                    break;
+                case "sandbox_refunds":
+                    if (scalar == "true" || scalar == "false") { c.SandboxRefunds = scalar == "true"; }
+                    else { c._warnings.Add("sandbox_refunds: expected true or false"); }
                     break;
                 case "detailed_tooltips":
                     if (scalar == "true" || scalar == "false") { c.DetailedTooltips = scalar == "true"; }
@@ -577,6 +587,7 @@ public sealed class CoreConfig
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (!DebugControls) { root.Add("debug_controls", "false"); }
+        if (!SandboxRefunds) { root.Add("sandbox_refunds", "false"); }
         if (DetailedTooltips) { root.Add("detailed_tooltips", "true"); }
         foreach (var key in ProLeak.Core.Ui.WaveBarSettings.Keys.Where(WaveBarOff.Contains)) { root.Add(key, "false"); }
         if (PluginHandlerMs != Budget.Default.HandlerMs) { root.Add("plugin_handler_ms", PluginHandlerMs.ToString(CultureInfo.InvariantCulture)); }

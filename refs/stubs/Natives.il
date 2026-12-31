@@ -1412,6 +1412,24 @@
 .class public auto ansi aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties
        extends [mscorlib]System.Object
 {
+  .method public hidebysig specialname instance bool
+          get_sandboxMode() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method CustomGameSettingsProperties::get_sandboxMode
+  .method public hidebysig specialname instance void
+          set_sandboxMode(bool 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method CustomGameSettingsProperties::set_sandboxMode
   .method public hidebysig specialname instance valuetype aag.Natives.CustomGameModes
           get_customGameModes() cil managed
   {
@@ -1437,6 +1455,11 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method CustomGameSettingsProperties::.ctor
+  .property instance callconv(8) bool sandboxMode()
+  {
+    .get instance bool aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties::get_sandboxMode()
+    .set instance void aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties::set_sandboxMode(bool)
+  } // end of property CustomGameSettingsProperties::sandboxMode
   .property instance callconv(8) valuetype aag.Natives.CustomGameModes
           customGameModes()
   {

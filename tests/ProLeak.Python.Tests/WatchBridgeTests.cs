@@ -142,6 +142,20 @@ public class WatchBridgeTests
         finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(CoreConfig.DefaultGameMenuOpacity); return null; }); }
     }
 
+    // The Mods menu's toggle turns the sandbox's free purchases off and saves it. A plugin cannot.
+    [Fact]
+    public void OnlyTheModsMenuSetsTheSandboxRefunds()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetSandboxRefunds(false));
+        Assert.True(_f.Runtime.Config.SandboxRefunds);
+        try
+        {
+            AsCore(() => { _f.Runtime.Bridge.SetSandboxRefunds(false); return null; });
+            Assert.False(CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).SandboxRefunds);
+        }
+        finally { AsCore(() => { _f.Runtime.Bridge.SetSandboxRefunds(true); return null; }); }
+    }
+
     // The Mods menu's toggle swaps Ctrl's part in the tooltips, saves it and tells the game's page;
     // a plugin cannot.
     [Fact]

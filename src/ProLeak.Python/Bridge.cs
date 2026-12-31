@@ -76,6 +76,7 @@ public sealed class CoreServices
     /// <summary>Turns ProLeak's debug controls on or off and saves it (the runtime's).</summary>
     public Action<bool> SetDebugControls { get; set; } = _ => { };
     /// <summary>Turns the detailed tooltips on or off and saves it (the runtime's).</summary>
+    public Action<bool> SetSandboxRefunds { get; set; } = _ => { };
     public Action<bool> SetDetailedTooltips { get; set; } = _ => { };
     /// <summary>Sets a setting of the top bar's waves (a key of WaveBarSettings) and saves it (the runtime's): null, or why not.</summary>
     public Func<string, bool, string?> SetWaveBar { get; set; } = (_, _) => "the top bar's waves cannot be changed here";
@@ -678,6 +679,13 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetDebugControls");
         _s.SetDebugControls(on);
+    }
+
+    /// <summary>Turns the sandbox's free purchases (<c>sandbox_refunds:</c>) on or off and saves it.</summary>
+    public void SetSandboxRefunds(bool on)
+    {
+        RequireModsMenu("SetSandboxRefunds");
+        _s.SetSandboxRefunds(on);
     }
 
     /// <summary>Turns the detailed tooltips (<c>detailed_tooltips:</c>) on or off and saves it.</summary>

@@ -567,7 +567,7 @@ _WAVE_BAR = (
 
 def _settings(status):
     """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens,
-    the grouped cave sends, ProLeak's debug controls and the top bar's waves, all on unless turned
+    the grouped cave sends, ProLeak's debug controls, the sandbox's free purchases and the top bar's waves, all on unless turned
     off, the detailed tooltips, off unless turned on, the game menu's background in a match, and how long a plugin's handler may run.
     Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
@@ -597,6 +597,11 @@ def _settings(status):
                               "set, start or lock a wave on a click. Off, the game keeps its own debug links. Replays "
                               "and plugins' modes keep ProLeak's controls. In the Sandbox, a right click on a fighter "
                               "of the bottom bar also opens the fighters that can take its place."),
+                     ui._help(ui.toggle("Free purchases in the Sandbox", bind=ui.state(status.get("sandbox_refunds", True)),
+                                        on_change=_set_sandbox_refunds),
+                              "After you buy something in the Sandbox, your gold and mythium return to 10000. Several "
+                              "purchases in a row are refunded together after the last one. The mercenary send mode "
+                              "starts at Save, and you can change it during the game."),
                      ui._help(ui.toggle("Detailed tooltips by default", bind=ui.state(status.get("detailed_tooltips", False)),
                                         on_change=_set_detailed_tooltips),
                               "Tooltips of fighters, upgrades and mercenaries show their details at once, and holding "
@@ -729,6 +734,11 @@ def _set_cave_counts(on):
 
 def _set_debug_controls(on):
     _runtime.bridge().SetDebugControls(bool(on))
+    ui.refresh("mods")
+
+
+def _set_sandbox_refunds(on):
+    _runtime.bridge().SetSandboxRefunds(bool(on))
     ui.refresh("mods")
 
 

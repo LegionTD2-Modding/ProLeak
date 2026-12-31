@@ -91,9 +91,10 @@ internal sealed partial class LocalHost
     /// <summary>The local game running hides the map's seasonal decorations (no <c>local_seasonal</c>).</summary>
     internal static bool SeasonalHidden => Active is { _watching: null, _match: not null, _seasonal: false };
 
-    // Whether the local game played is a sandbox game, or null when no local game runs.
-
     private bool _seasonal;
+
+    // The local game played is a sandbox game.
+    private bool _sandbox;
 
     /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
     internal static ISet<string>? OpenLaneNames()
@@ -442,6 +443,7 @@ internal sealed partial class LocalHost
         RushTooltips(o.Map, o.GoldRush);
         o.EveryoneCanPause = lobby?.EveryonePauses ?? true;
         _match = new LocalMatch(o);
+        _sandbox = o.Sandbox;
         _match.WaveSettled += (wave, state) => WaveSettled?.Invoke(wave, state);
         _clock = Stopwatch.StartNew();
         _matchClock = new MatchClock();
@@ -1147,7 +1149,7 @@ internal sealed partial class LocalHost
                     Send(new GameStartedMessage
                     {
                         tick = st.Tick, showPregame = st.ShowPregame, missionId = "",
-                        settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties { customGameModes = GameModes(st.ArcadeModes) },
+                        settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties { customGameModes = GameModes(st.ArcadeModes), sandboxMode = _sandbox },
                     }, st.Connection);
                     break;
                 case EffectOut ef:

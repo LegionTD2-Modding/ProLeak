@@ -113,7 +113,12 @@ internal static class BarPicker
             var build = Swap.Answered(saved);
             if (build == null) { Say("ProLeak could not read the saved build, so the fighter bar stays as it is."); }
             else if (!WaveTimer.IsActive) { Tell("must_be_used_during_build_phase"); }
-            else { NetworkApi.SendMessage(new LoadSavedTowerBuildMessage { serializedBuild = build }); }
+            else
+            {
+                // The server says the wave it loads, which stays the same.
+                SandboxRefunds.Quiet("Set wave to ");
+                NetworkApi.SendMessage(new LoadSavedTowerBuildMessage { serializedBuild = build });
+            }
         }
         else if (Swap.Waiting && Swap.Wait(Time.unscaledDeltaTime, Snapshot.RefreshRate <= 0f))
         {

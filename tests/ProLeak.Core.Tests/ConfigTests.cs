@@ -394,6 +394,20 @@ budgets:
     }
 
     [Fact]
+    public void SandboxRefundsAreOnUnlessTurnedOffAndSavedOnlyWhenOff()
+    {
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).SandboxRefunds);
+        var bad = CoreConfig.Load(Write("bad-refunds.yml", "sandbox_refunds: maybe\n"));
+        Assert.True(bad.SandboxRefunds);
+        Assert.Contains("sandbox_refunds: expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-refunds.yml");
+        new CoreConfig { SandboxRefunds = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).SandboxRefunds);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("sandbox_refunds", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void DebugControlsAreOnUnlessTurnedOffAndSavedOnlyWhenOff()
     {
         Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DebugControls);

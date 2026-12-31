@@ -1265,9 +1265,9 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     special, replays = group_of(pg, "Special settings"), group_of(pg, "Replay settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(special) if n["type"] in ("toggle", "choice")] == [
         ("Optimize split screens", True), ("Group the sends over each cave", True), ("ProLeak's debug controls", True),
-        ("Detailed tooltips by default", False), *[(label, True) for label in WAVE_BAR.values()]]
+        ("Free purchases in the Sandbox", True), ("Detailed tooltips by default", False), *[(label, True) for label in WAVE_BAR.values()]]
     controls = [n for g in (special, replays) for n in walk(g) if n["type"] in ("toggle", "choice")]
-    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[4 + len(WAVE_BAR):]] == [("View at the start", "Overview"),
+    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[5 + len(WAVE_BAR):]] == [("View at the start", "Overview"),
         ("Hide the interface at the start", True), ("Show the timeline at the start", True),
         ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
         ("2v2 overview", "One camera, as the game"), ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
@@ -1280,6 +1280,10 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     change(pg, toggle_in(pg, "Optimize split screens"), False)
     pg = open_mods(bridge)
     change(pg, toggle_in(pg, "ProLeak's debug controls"), False)
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "Free purchases in the Sandbox"), False)
+    assert toggle_in(open_mods(bridge), "Free purchases in the Sandbox")["props"]["value"] is False
+    assert bridge.refund_sets == [False]
     pg = open_mods(bridge)
     change(pg, toggle_in(pg, "Detailed tooltips by default"), True)
     assert toggle_in(open_mods(bridge), "Detailed tooltips by default")["props"]["value"] is True

@@ -239,6 +239,14 @@ work:
 | `-mob` | twenty crabs of the west waves appear at random by your king |
 | `-disablecoop N` | ends coop mode for the rest of the game (see [Recommended value](game-logic.md#recommended-value)) |
 
+Purchases are free in the sandbox, official or local. Half a second after you buy fighters, upgrades,
+workers, mercenaries or king upgrades, ProLeak sets your gold and mythium back to 10000 (`-gold`
+and `-mythium`) without a chat message. Several purchases in a row are refunded together after the
+last one. Amounts above 10000 stay unchanged. The mercenary send mode starts at Save, and you can
+change it during the game. Mercenaries that Auto sends by itself are not refunded. To pay for your
+purchases, disable **Free purchases in the Sandbox** under **Special settings** in
+`Mods > Advanced`.
+
 In debug mode, the waves on the top bar behave like replay controls. Hover to display every
 wave. Left-click a wave to jump to it (`-wave N`), or click the current wave to start it
 (`-start`). During a fight, clicking clears the lanes (`-clear`) and switches to the clicked

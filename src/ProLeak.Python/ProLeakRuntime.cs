@@ -124,6 +124,7 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetDebugControls = runtime.SetDebugControls;
+        services.SetSandboxRefunds = runtime.SetSandboxRefunds;
         services.SetDetailedTooltips = runtime.SetDetailedTooltips;
         services.SetWaveBar = runtime.SetWaveBar;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
@@ -228,6 +229,14 @@ public sealed class ProLeakRuntime
     {
         if (Config.DebugControls == on) { return; }
         Config.DebugControls = on;
+        Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>Main thread. Turns the sandbox's free purchases on or off and saves it. The next purchase follows it.</summary>
+    public void SetSandboxRefunds(bool on)
+    {
+        if (Config.SandboxRefunds == on) { return; }
+        Config.SandboxRefunds = on;
         Config.Save(Paths.CoreConfigPath);
     }
 

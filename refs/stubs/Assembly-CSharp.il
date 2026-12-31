@@ -701,6 +701,7 @@
 .class public abstract auto ansi sealed Assets.Features.Hud.HudAutosend
        extends [mscorlib]System.Object
 {
+  .field public static valuetype [Natives]aag.Natives.SendDecision[] SendDecisionStatus
   .method public hidebysig static valuetype [Natives]aag.Natives.SendDecision
           GetPlayerSendDecision(uint16 player) cil managed
   {

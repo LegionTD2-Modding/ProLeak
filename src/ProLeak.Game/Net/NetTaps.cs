@@ -283,6 +283,12 @@ internal static class NetTaps
         LocalServer.BuildGrids.Received(__instance);
         Requests.ClientRequestFacts.Received(__instance);
         Capture?.Invoke(__instance, CaptureSide.Server);
+        // The answer to a command ProLeak sent by itself: neither the chat nor the recording shows it.
+        if (Ui.SandboxRefunds.Takes(__instance))
+        {
+            r.Cancelled = true;
+            throw NetInCancelled.Instance;
+        }
         Record?.Invoke(__instance, CaptureSide.Server, r.Raw);
         // The save ProLeak asked for: the game would copy it over the player's clipboard.
         if (Ui.BarPicker.Takes(__instance))
@@ -363,6 +369,7 @@ internal static class NetTaps
         try
         {
             ServerViewTap.Rewrite(m);
+            Ui.SandboxRefunds.Sending(m);
             if (!World.StandIns.Sends(m)) { return false; }
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
@@ -378,6 +385,8 @@ internal static class NetTaps
         {
             Capture?.Invoke(m, CaptureSide.Client);
             Record?.Invoke(m, CaptureSide.Client, null);
+            try { Ui.SandboxRefunds.Sent(m); }
+            catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         }
         return send;
     }
