@@ -23,6 +23,8 @@ namespace ProLeak.Game.Ui;
 internal static class GroundLines
 {
     private const float Lift = 0.05f;
+    // Above the king's platform, whose ornaments stand up to 0.25 over the ground units walk on.
+    private const float ClearOfFloors = 0.3f;
     // The ground's height is read at least this often along a line, in map units.
     private const float HeightEvery = 1f;
 
@@ -109,8 +111,14 @@ internal static class GroundLines
             line.Strip.SetActive(false);
             return;
         }
+        // Raised toward the camera, which leaves it where it lies on the screen.
+        var eye = Camera.main is { } camera && camera != null ? camera.transform.position : Vector3.zero;
         line.Mesh.Clear();
-        line.Mesh.vertices = corners.Select(c => new Vector3(c.X, EnvironmentApi.GetRenderPosition(new Point(c.X, c.Z)).y + Lift, c.Z)).ToArray();
+        line.Mesh.vertices = corners.Select(c =>
+        {
+            var (x, y, z) = GroundSight.Raise((c.X, EnvironmentApi.GetRenderPosition(new Point(c.X, c.Z)).y, c.Z), (eye.x, eye.y, eye.z), ClearOfFloors);
+            return new Vector3(x, y, z);
+        }).ToArray();
         line.Mesh.uv = new Vector2[corners.Count];
         line.Mesh.triangles = triangles.ToArray();
         line.Mesh.RecalculateBounds();

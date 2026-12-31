@@ -495,15 +495,7 @@ internal sealed class ScreenPanes
         object? point = null;
         if (camera != null && HudApi.CurrentView == "game")
         {
-            var ray = camera.ScreenPointToRay(mouse);
-            // The ground's height where the ray meets it, found again from where it met the last guess.
-            var height = 0f;
-            for (var i = 0; i < 3 && Mathf.Abs(ray.direction.y) > 1e-4f; i++)
-            {
-                var at = ray.origin + ray.direction * ((height - ray.origin.y) / ray.direction.y);
-                height = Ground(at.x, at.z);
-                if (i == 2) { point = new List<object?> { at.x, at.z }; }
-            }
+            if (MouseAim.Ground(camera, mouse) is { } at) { point = new List<object?> { at.x, at.z }; }
         }
         return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {

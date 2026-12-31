@@ -462,10 +462,6 @@
 {
   .assembly extern UnityEngine.CoreModule
 }
-.class extern forwarder UnityEngine.Physics
-{
-  .assembly extern UnityEngine.PhysicsModule
-}
 .class extern forwarder UnityEngine.PrimitiveType
 {
   .assembly extern UnityEngine.CoreModule
@@ -481,10 +477,6 @@
 .class extern forwarder UnityEngine.Ray
 {
   .assembly extern UnityEngine.CoreModule
-}
-.class extern forwarder UnityEngine.RaycastHit
-{
-  .assembly extern UnityEngine.PhysicsModule
 }
 .class extern forwarder UnityEngine.Rect
 {
