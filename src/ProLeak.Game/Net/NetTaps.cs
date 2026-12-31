@@ -284,6 +284,12 @@ internal static class NetTaps
         Requests.ClientRequestFacts.Received(__instance);
         Capture?.Invoke(__instance, CaptureSide.Server);
         Record?.Invoke(__instance, CaptureSide.Server, r.Raw);
+        // The save ProLeak asked for: the game would copy it over the player's clipboard.
+        if (Ui.BarPicker.Takes(__instance))
+        {
+            r.Cancelled = true;
+            throw NetInCancelled.Instance;
+        }
         CuratedIn.TryGetValue(type, out var maps);
         if (!_bus.PrefixActive("net.in.") && !CuratedActive(maps)) { return; }
         if (!InSpecs.TryGetValue(type, out var spec)) { return; }

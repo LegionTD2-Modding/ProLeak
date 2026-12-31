@@ -568,7 +568,7 @@ _WAVE_BAR = (
 def _settings(status):
     """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens,
     the grouped cave sends, ProLeak's debug controls and the top bar's waves, all on unless turned
-    off, the game menu's background in a match, and how long a plugin's handler may run.
+    off, the detailed tooltips, off unless turned on, the game menu's background in a match, and how long a plugin's handler may run.
     Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up. The
@@ -595,7 +595,12 @@ def _settings(status):
                               "In a game in debug mode (the Sandbox, or -debug in a custom game), ProLeak's tiles and "
                               "speed slider stand on the pause button, and the top bar's waves open on the mouse and "
                               "set, start or lock a wave on a click. Off, the game keeps its own debug links. Replays "
-                              "and plugins' modes keep ProLeak's controls."),
+                              "and plugins' modes keep ProLeak's controls. In the Sandbox, a right click on a fighter "
+                              "of the bottom bar also opens the fighters that can take its place."),
+                     ui._help(ui.toggle("Detailed tooltips by default", bind=ui.state(status.get("detailed_tooltips", False)),
+                                        on_change=_set_detailed_tooltips),
+                              "Tooltips of fighters, upgrades and mercenaries show their details at once, and holding "
+                              "Ctrl shows the short text. Off, holding Ctrl shows the details."),
                      *[ui._help(ui.toggle(label, bind=ui.state(waves.get(key, True)), on_change=_wave_bar_setter(key)), text)
                        for key, label, text in _WAVE_BAR],
                      ui._help(ui.slider("Game menu background", 0, 100, step=5,
@@ -724,6 +729,11 @@ def _set_cave_counts(on):
 
 def _set_debug_controls(on):
     _runtime.bridge().SetDebugControls(bool(on))
+    ui.refresh("mods")
+
+
+def _set_detailed_tooltips(on):
+    _runtime.bridge().SetDetailedTooltips(bool(on))
     ui.refresh("mods")
 
 

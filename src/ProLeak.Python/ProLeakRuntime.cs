@@ -124,12 +124,14 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetDebugControls = runtime.SetDebugControls;
+        services.SetDetailedTooltips = runtime.SetDetailedTooltips;
         services.SetWaveBar = runtime.SetWaveBar;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
         services.SetLocalChoice = runtime.SetLocalChoice;
         services.SetPluginHandlerMs = runtime.SetPluginHandlerMs;
         // Held until the game's page is ready, as every message to it.
         ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(config.GameMenuOpacity));
+        ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.DetailedTooltips.Message(config.DetailedTooltips));
         services.SetReplayCatchUp = runtime.SetReplayCatchUp;
         services.SetModifierKey = runtime.SetModifierKey;
         services.SetReplayView = runtime.SetReplayView;
@@ -227,6 +229,15 @@ public sealed class ProLeakRuntime
         if (Config.DebugControls == on) { return; }
         Config.DebugControls = on;
         Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>Main thread. Makes the HUD's tooltips show their extended text without Ctrl or with it, and saves it.</summary>
+    public void SetDetailedTooltips(bool on)
+    {
+        if (Config.DetailedTooltips == on) { return; }
+        Config.DetailedTooltips = on;
+        Config.Save(Paths.CoreConfigPath);
+        Ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.DetailedTooltips.Message(on));
     }
 
     /// <summary>

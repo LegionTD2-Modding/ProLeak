@@ -218,6 +218,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
                 ["debug_controls"] = Runtime?.Config.DebugControls != false,
+                ["detailed_tooltips"] = Runtime?.Config.DetailedTooltips == true,
                 ["wave_bar"] = ProLeak.Core.Ui.WaveBarSettings.Keys.ToDictionary<string, string, object?>(k => k,
                     k => Runtime == null || ProLeak.Core.Ui.WaveBarSettings.On(Runtime.Config, k)),
                 ["game_menu_opacity"] = Runtime?.Config.GameMenuOpacity ?? ProLeak.Core.Config.CoreConfig.DefaultGameMenuOpacity,
@@ -303,6 +304,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         // A watched game's HUD: whether the overview shows, where the boards go, the players' sends,
         // the waves, and the lanes under the mouse.
         Ui.WatchHud.ToUi += json =>
+        {
+            if (runtime.Ui.Send(LogHub.CoreSource, json) is { } refused) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "HUD message refused: " + refused); }
+        };
+        Ui.BarPicker.ToUi += json =>
         {
             if (runtime.Ui.Send(LogHub.CoreSource, json) is { } refused) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "HUD message refused: " + refused); }
         };

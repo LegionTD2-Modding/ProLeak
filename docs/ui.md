@@ -263,7 +263,8 @@ Hovering a bottom bar action (fighter, mercenary, upgrade or king upgrade) raise
 `tooltip.shown` with the action number and plain text fields: `header`, `subheader`, `text` and
 `long_text` (the extended text shown with Ctrl). `tooltip.hidden` fires when it disappears.
 `ui.extend_tooltip(action)` displays the extended text, like holding Ctrl.
-`ui.extend_tooltip(action, on=False)` restores the short text, as does releasing Ctrl.
+`ui.extend_tooltip(action, on=False)` restores the default text, as does releasing Ctrl. The
+default is the extended text when the [`detailed_tooltips`](settings.md) setting is enabled.
 
 ```python
 from proleak import on, ui

@@ -212,6 +212,7 @@ public static class Surface
         M("debug.wave-number", Game, "Assets.Api.HudApi", "SetWaveNumber", new[] { "System.Int32" }, "ui"),
         M("waves.fighter-bar", Game, "Assets.Api.HudApi", "RefreshHudSource", new[] { "aag.Natives.HudSection" }, "ui"),
         M("waves.next-wave", Game, "Assets.Api.HudApi", "GetNextWaveNumber", Array.Empty<string>(), "ui"),
+        E("bar.mouse-over-hud", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsMouseOverHudCoherent", "ui"),
         E("pov.menu-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsMenuActive", "camera"),
         E("pov.chat-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsChatActive", "camera"),
         E("watch.ping-event", SurfaceKind.Field, Game, "Assets.Features.Hud.MinimapGraphics", "OnPing", "camera"),

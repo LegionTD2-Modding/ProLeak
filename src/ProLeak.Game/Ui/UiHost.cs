@@ -25,7 +25,7 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "players.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js", "lobbygame.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "barpicker.js", "players.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js", "lobbygame.js",
         "debug/sandbox-start.png", "debug/sandbox-start-hover.png", "debug/sandbox-clear.png", "debug/sandbox-clear-hover.png",
         "debug/sandbox-pause.png", "debug/sandbox-pause-hover.png", "debug/sandbox-pause-on.png", "debug/sandbox-pause-on-hover.png",
         "debug/sandbox-unlock.png", "debug/sandbox-unlock-hover.png", "debug/sandbox-lock.png", "debug/sandbox-lock-hover.png",
@@ -133,6 +133,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/hud.js\"></script>"
                    + "<script src=\"proleak/navigate.js\"></script>"
                    + "<script src=\"proleak/tooltips.js\"></script>"
+                   + "<script src=\"proleak/barpicker.js\"></script>"
                    + "<script src=\"proleak/players.js\"></script>"
                    + "<script src=\"proleak/hudchat.js\"></script>"
                    + "<script src=\"proleak/stickers.js\"></script>"
@@ -400,6 +401,18 @@ internal sealed class UiHost
                     else if (int.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "wave"), out var wave)) { WatchHud.DebugWave(wave); }
                     else if (float.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "rate"), System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var rate)) { WatchHud.DebugRate(rate); }
+                }
+                return;
+            }
+            if (m.Op == "bar.open" || m.Op == "bar.tip" || m.Op == "bar.pick")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> bar
+                    && int.TryParse(ProLeak.Core.Text.JsonTree.Str(bar, "place"), out var place))
+                {
+                    var type = ProLeak.Core.Text.JsonTree.Str(bar, "unit") ?? "";
+                    if (m.Op == "bar.open") { BarPicker.Open(place); }
+                    else if (m.Op == "bar.tip") { BarPicker.Tip(place, type); }
+                    else { BarPicker.Pick(place, type); }
                 }
                 return;
             }

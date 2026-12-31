@@ -75,6 +75,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Turns ProLeak's debug controls on or off and saves it (the runtime's).</summary>
     public Action<bool> SetDebugControls { get; set; } = _ => { };
+    /// <summary>Turns the detailed tooltips on or off and saves it (the runtime's).</summary>
+    public Action<bool> SetDetailedTooltips { get; set; } = _ => { };
     /// <summary>Sets a setting of the top bar's waves (a key of WaveBarSettings) and saves it (the runtime's): null, or why not.</summary>
     public Func<string, bool, string?> SetWaveBar { get; set; } = (_, _) => "the top bar's waves cannot be changed here";
     /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
@@ -676,6 +678,13 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetDebugControls");
         _s.SetDebugControls(on);
+    }
+
+    /// <summary>Turns the detailed tooltips (<c>detailed_tooltips:</c>) on or off and saves it.</summary>
+    public void SetDetailedTooltips(bool on)
+    {
+        RequireModsMenu("SetDetailedTooltips");
+        _s.SetDetailedTooltips(on);
     }
 
     /// <summary>

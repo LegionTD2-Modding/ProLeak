@@ -142,6 +142,23 @@ public class WatchBridgeTests
         finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(CoreConfig.DefaultGameMenuOpacity); return null; }); }
     }
 
+    // The Mods menu's toggle swaps Ctrl's part in the tooltips, saves it and tells the game's page;
+    // a plugin cannot.
+    [Fact]
+    public void OnlyTheModsMenuSetsTheDetailedTooltipsAndThePageHearsIt()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetDetailedTooltips(true));
+        Assert.False(_f.Runtime.Config.DetailedTooltips);
+        try
+        {
+            _f.Game.UiSent.Clear();
+            AsCore(() => { _f.Runtime.Bridge.SetDetailedTooltips(true); return null; });
+            Assert.True(CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).DetailedTooltips);
+            Assert.Contains(DetailedTooltips.Message(true), _f.Game.UiSent);
+        }
+        finally { AsCore(() => { _f.Runtime.Bridge.SetDetailedTooltips(false); return null; }); }
+    }
+
     // The Mods menu's slider sets every plugin's slow call limit and saves it; a plugin cannot.
     [Fact]
     public void OnlyTheModsMenuSetsThePluginsTimeLimit()

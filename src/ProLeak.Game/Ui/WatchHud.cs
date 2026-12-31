@@ -216,6 +216,7 @@ internal static class WatchHud
         Guard(ContinuousPlay.Tick);
         Guard(SellPrices.Tick);
         Guard(LegionChange.Tick);
+        Guard(BarPicker.Tick);
         if (gameGoesOn != _gameGoesOn)
         {
             _gameGoesOn = gameGoesOn;
@@ -228,6 +229,7 @@ internal static class WatchHud
                 SendIcons.Hidden.Clear();
                 ContinuousPlay.Forget();
                 Guard(LegionChange.Forget);
+                BarPicker.Forget();
             }
         }
         if (inGame) { Guard(Waves); }
@@ -284,6 +286,9 @@ internal static class WatchHud
     // ProLeak's debug controls show in debug mode unless the setting turns them off. A plugin's mode
     // keeps them whatever the setting.
     private static bool Controls => DebugControls() || LocalHost.PluginMode;
+
+    /// <summary>The game played is in debug mode, with ProLeak's debug controls.</summary>
+    public static bool DebugShown => Debug.On && Controls;
 
     /// <summary>
     /// A click on wave <paramref name="wave"/> of the top bar while debug mode is on: the game goes

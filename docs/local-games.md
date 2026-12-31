@@ -247,6 +247,13 @@ lock or unlock a wave (`-lockwave`), indicated by a padlock on the current wave.
 enabled in the sandbox, or by `-debug` in a custom game or a [game mode](modes.md#chat-commands)
 that allows it. The official sandbox uses the same controls.
 
+In debug mode, right-click a fighter on the bottom bar to list every fighter that is not already
+on the bar, one row per tier. Hover over a fighter to display its bottom bar tooltip, including
+the details shown with Ctrl. Click a fighter to put it in place of the one you right-clicked.
+Right-click again, or click elsewhere, to close the list. You can change the bar during the build
+phase only. ProLeak saves your build (`-save`) and loads it back (`-load`) with the new bar, which
+restores your fighters, gold, mythium and wave.
+
 In debug mode, five buttons replace the top bar's pause button: Start, Clear, Pause, Lock and
 Help. Pause and Lock indicate whether the game is paused or the wave is locked. The commands
 reach the server without appearing in chat. Below them, a speed slider sets game speed

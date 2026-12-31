@@ -96,6 +96,12 @@ public sealed class CoreConfig
     /// </summary>
     public bool DebugControls { get; set; } = true;
 
+    /// <summary>
+    /// Ctrl's part in the HUD's tooltips is swapped (<c>detailed_tooltips:</c>, off unless set to
+    /// true): they show their extended text, and their short text while Ctrl is held.
+    /// </summary>
+    public bool DetailedTooltips { get; set; }
+
     /// <summary>The settings of the top bar's waves set to false (<see cref="ProLeak.Core.Ui.WaveBarSettings"/>, each on unless listed).</summary>
     public HashSet<string> WaveBarOff { get; } = new(StringComparer.Ordinal);
 
@@ -327,6 +333,10 @@ public sealed class CoreConfig
                 case "debug_controls":
                     if (scalar == "true" || scalar == "false") { c.DebugControls = scalar == "true"; }
                     else { c._warnings.Add("debug_controls: expected true or false"); }
+                    break;
+                case "detailed_tooltips":
+                    if (scalar == "true" || scalar == "false") { c.DetailedTooltips = scalar == "true"; }
+                    else { c._warnings.Add("detailed_tooltips: expected true or false"); }
                     break;
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
@@ -567,6 +577,7 @@ public sealed class CoreConfig
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (!DebugControls) { root.Add("debug_controls", "false"); }
+        if (DetailedTooltips) { root.Add("detailed_tooltips", "true"); }
         foreach (var key in ProLeak.Core.Ui.WaveBarSettings.Keys.Where(WaveBarOff.Contains)) { root.Add(key, "false"); }
         if (PluginHandlerMs != Budget.Default.HandlerMs) { root.Add("plugin_handler_ms", PluginHandlerMs.ToString(CultureInfo.InvariantCulture)); }
         if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }

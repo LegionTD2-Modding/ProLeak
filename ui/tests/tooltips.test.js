@@ -41,3 +41,94 @@ test('a plugin opens the extended text as Ctrl does, and closes it', () => {
   p.t.extend({ action: 0 });
   assert.deepStrictEqual(p.triggered, [['showExtendedTooltip', 7, true], ['showExtendedTooltip', 7, false]]);
 });
+
+// The game's side of its tooltips: its handlers run before ProLeak's, as they are registered first.
+function gamePage(option) {
+  const handlers = {};
+  const on = (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); };
+  const trigger = (name, ...args) => (handlers[name] || []).slice().forEach((fn) => fn(...args));
+  const state = { alwaysShowExtendedTooltips: option, isCtrlHeld: false };
+  let opened = false;
+  let reroll = false;
+  let drawn = '';
+  const draw = () => { drawn = opened || state.alwaysShowExtendedTooltips ? 'long' : 'short'; };
+  const bindings = {
+    showExtendedActionTooltip: { 7: (v) => { opened = v; draw(); } },
+    refreshRerollShowExtended: (v) => { reroll = v; },
+  };
+  on('showExtendedTooltip', (id, v) => { if (bindings.showExtendedActionTooltip[id]) { bindings.showExtendedActionTooltip[id](v); } });
+  on('enableCtrlHeld', (v) => { state.isCtrlHeld = v; });
+  on('refreshRerollShowExtended', (v) => bindings.refreshRerollShowExtended(v));
+  on('alwaysShowExtendedTooltips', (v) => { state.alwaysShowExtendedTooltips = v; });
+  const t = ProLeakTooltips.create({ on, trigger }, null, () => {}, state, bindings);
+  return {
+    t, state, trigger, text: () => drawn, reroll: () => reroll || state.alwaysShowExtendedTooltips,
+    hover: () => { trigger('enableActionTooltip', 7, true); draw(); if (state.isCtrlHeld) { trigger('showExtendedTooltip', 7, true); } },
+    leave: () => { trigger('enableActionTooltip', 7, false); opened = false; },
+    // As the game orders them, and the other way round.
+    ctrl: (v, tooltipFirst) => {
+      const events = [() => trigger('enableCtrlHeld', v), () => { trigger('showExtendedTooltip', 7, v); trigger('refreshRerollShowExtended', v); }];
+      (tooltipFirst ? events.reverse() : events).forEach((fn) => fn());
+    },
+  };
+}
+
+test('detailed tooltips show the extended text, and the short one while Ctrl is held', () => {
+  [false, true].forEach((tooltipFirst) => {
+    const p = gamePage(false);
+    p.t.detailed({ on: true });
+    p.hover();
+    assert.strictEqual(p.text(), 'long');
+    p.ctrl(true, tooltipFirst);
+    assert.strictEqual(p.text(), 'short');
+    assert.strictEqual(p.reroll(), false);
+    p.leave();
+    p.hover();
+    assert.strictEqual(p.text(), 'short');
+    p.ctrl(false, tooltipFirst);
+    assert.strictEqual(p.text(), 'long');
+    assert.strictEqual(p.reroll(), true);
+  });
+});
+
+test('without the setting, Ctrl and the game\'s own option work as the game has them', () => {
+  const p = gamePage(false);
+  p.t.detailed({ on: false });
+  p.hover();
+  assert.strictEqual(p.text(), 'short');
+  p.ctrl(true);
+  assert.strictEqual(p.text(), 'long');
+  assert.strictEqual(p.reroll(), true);
+  p.ctrl(false);
+  assert.strictEqual(p.text(), 'short');
+  p.trigger('alwaysShowExtendedTooltips', true);
+  p.ctrl(true);
+  p.ctrl(false);
+  assert.strictEqual(p.text(), 'long');
+});
+
+test('the game sending its options leaves the setting as it is, and turned off the option is the game\'s again', () => {
+  const p = gamePage(true);
+  p.t.detailed({ on: true });
+  p.trigger('alwaysShowExtendedTooltips', false);
+  p.hover();
+  assert.strictEqual(p.text(), 'long');
+  p.t.detailed({ on: false });
+  assert.strictEqual(p.state.alwaysShowExtendedTooltips, false);
+});
+
+test('a plugin still opens the extended text while Ctrl shows the short one', () => {
+  const p = gamePage(false);
+  p.t.detailed({ on: true });
+  p.hover();
+  p.ctrl(true);
+  p.t.extend({ action: 7 });
+  assert.strictEqual(p.text(), 'long');
+});
+
+test('a button whose tooltip is hidden is no tooltip shown', () => {
+  const p = page();
+  p.draw({ actionId: 1001, header: 'Peewee', hideTooltip: true });
+  p.hover(1001, true);
+  assert.deepStrictEqual(p.sent, []);
+});

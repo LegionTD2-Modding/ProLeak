@@ -379,6 +379,21 @@ budgets:
     }
 
     [Fact]
+    public void DetailedTooltipsAreOffUnlessTurnedOnAndSavedOnlyWhenOn()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DetailedTooltips);
+        Assert.True(CoreConfig.Load(Write("tooltips.yml", "detailed_tooltips: true\n")).DetailedTooltips);
+        var bad = CoreConfig.Load(Write("bad-tooltips.yml", "detailed_tooltips: maybe\n"));
+        Assert.False(bad.DetailedTooltips);
+        Assert.Contains("detailed_tooltips: expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-tooltips.yml");
+        new CoreConfig { DetailedTooltips = true }.Save(path);
+        Assert.True(CoreConfig.Load(path).DetailedTooltips);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("detailed_tooltips", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void DebugControlsAreOnUnlessTurnedOffAndSavedOnlyWhenOff()
     {
         Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DebugControls);

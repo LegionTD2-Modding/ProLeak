@@ -5247,6 +5247,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method StringListTimeline::Get
+  .method public hidebysig instance class [mscorlib]System.Collections.Generic.IList`1<string>
+          Get(int64 tick) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method StringListTimeline::Get
   .property instance callconv(8) class [mscorlib]System.Collections.Generic.IList`1<string>
           Values()
   {
@@ -5416,6 +5423,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Localization::set_Language
+  .method public hidebysig static string
+          Fetch(string apexId) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Localization::Fetch
   .method public hidebysig static string
           FetchAttackTypeProperName(valuetype aag.Natives.AttackType attackType) cil managed
   {
@@ -5999,6 +6013,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::GetBuildableTypesCombined
+  .method public hidebysig static class [mscorlib]System.Collections.Generic.List`1<string>[]
+          GetBuildableTypes(bool returnClone) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::GetBuildableTypes
 } // end of class aag.Natives.Api.MapApi
 .class public abstract auto ansi sealed aag.Natives.Api.PlayerApi
        extends [mscorlib]System.Object

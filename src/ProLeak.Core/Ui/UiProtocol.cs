@@ -64,6 +64,9 @@ public static class UiProtocol
         ["overview.go"] = new[] { "id" },
         ["overview.point"] = new[] { "id" },
         ["waves.cheat"] = new[] { "id" },
+        ["bar.open"] = new[] { "id" },
+        ["bar.tip"] = new[] { "id" },
+        ["bar.pick"] = new[] { "id" },
         ["waves.signal"] = new[] { "id" },
         ["waves.hover"] = new[] { "id" },
         ["chat.muted"] = new[] { "id" },
@@ -134,6 +137,10 @@ public static class UiProtocol
         ["hud.left"] = new[] { "id" },
         ["menu.go"] = new[] { "id" },
         ["tooltip.extend"] = new[] { "id" },
+        ["tooltip.detailed"] = new[] { "id" },
+        ["bar.units"] = new[] { "id" },
+        ["bar.tip"] = new[] { "id" },
+        ["bar.close"] = new[] { "id" },
     };
 
     /// <summary>The ops the game's page may send ProLeak.</summary>

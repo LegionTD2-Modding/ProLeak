@@ -56,7 +56,9 @@
   // Plugins going to a place in the game's menus.
   var Navigate = window.ProLeakNavigate ? ProLeakNavigate.create(window, engine, Redraw) : null;
   // The HUD actions' tooltips, reported to plugins, which may open their extended text.
-  var Tooltips = window.ProLeakTooltips ? ProLeakTooltips.create(engine, Redraw, function (m) { send(m); }) : null;
+  var Tooltips = window.ProLeakTooltips ? ProLeakTooltips.create(engine, Redraw, function (m) { send(m); }, window.globalState, window.bindings) : null;
+  // The list a right click on the bottom bar's fighters opens in debug mode.
+  var BarPicker = window.ProLeakBarPicker ? ProLeakBarPicker.create(window.document, window, engine, function (m) { send(m); }) : null;
   // The players on profiles and loading screens, reported to plugins.
   if (window.ProLeakPlayers && Redraw) {
     ProLeakPlayers.create(Redraw, function () { return window.globalState ? globalState.matchmakerQueue : ''; }, function (m) { send(m); });
@@ -532,6 +534,7 @@
       if (m.id !== 'core/waves') { return; }
       if (Waves) { Waves.debug(!!m.on, !!m.locked); }
       if (Hud) { Hud.debug(m); }
+      if (BarPicker) { BarPicker.debug(!!m.on); }
     },
     'waves.looks': function (m) { if (Waves && m.id === 'core/waves') { Waves.looks(m); } },
     'waves.vote': function (m) { if (Waves && m.id === 'core/waves') { Waves.vote(m); } },
@@ -546,11 +549,18 @@
     'hud.continuous': function (m) { if (Hud && m.id === 'core/continuous') { Hud.continuous(); } },
     'hud.announce': function (m) { if (Hud) { Hud.announce(m); } },
     'hud.image_popup': function (m) { if (Hud) { Hud.imagePopup(m); } },
-    'hud.left': function () { if (Hud) { Hud.left(); } },
+    'hud.left': function () {
+      if (Hud) { Hud.left(); }
+      if (BarPicker) { BarPicker.debug(false); }
+    },
+    'bar.units': function (m) { if (BarPicker && m.id === 'core/bar') { BarPicker.units(m); } },
+    'bar.tip': function (m) { if (BarPicker && m.id === 'core/bar') { BarPicker.tip(m); } },
+    'bar.close': function (m) { if (BarPicker && m.id === 'core/bar') { BarPicker.close(); } },
     'hud.end_line': function (m) { if (Hud) { Hud.endLine(m); } },
     'hud.end_banner': function (m) { if (Hud) { Hud.endBanner(m); } },
     'menu.go': function (m) { if (Navigate) { Navigate.go(m); } },
     'tooltip.extend': function (m) { if (Tooltips) { Tooltips.extend(m); } },
+    'tooltip.detailed': function (m) { if (Tooltips && m.id === 'core/tooltip') { Tooltips.detailed(m); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },

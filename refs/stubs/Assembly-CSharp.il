@@ -573,6 +573,131 @@
 {
   .field public static class [System.Core]System.Collections.Generic.HashSet`1<int16> MonumentUnits
 } // end of class Assets.Features.Hud.CardEquips
+.class public abstract auto ansi sealed Assets.Features.Hud.HudActions
+       extends [mscorlib]System.Object
+{
+  .class auto ansi nested public beforefieldinit HudActionProperties
+         extends [mscorlib]System.Object
+  {
+    .method public hidebysig specialname
+            instance string  get_header() cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::get_header
+    .method public hidebysig specialname
+            instance void  set_header(string 'value') cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::set_header
+    .method public hidebysig specialname
+            instance string  get_subheader() cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::get_subheader
+    .method public hidebysig specialname
+            instance void  set_subheader(string 'value') cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::set_subheader
+    .method public hidebysig specialname
+            instance string  get_description() cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::get_description
+    .method public hidebysig specialname
+            instance void  set_description(string 'value') cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::set_description
+    .method public hidebysig specialname
+            instance string  get_longDescription() cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::get_longDescription
+    .method public hidebysig specialname
+            instance void  set_longDescription(string 'value') cil managed
+    {
+      .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+               = {}
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::set_longDescription
+    .method public hidebysig static class Assets.Features.Hud.HudActions/HudActionProperties
+            CreateFromUnit(int32 actionId,
+                           int32 buttonPosition,
+                           string unitType,
+                           string headerPrefix,
+                           int32 waveNumber,
+                           int32 nextWaveNumber,
+                           [opt] bool skipCacheOthers,
+                           [opt] bool isUpgrade) cil managed
+    {
+      .param [7] = bool(false)
+      .param [8] = bool(false)
+      .maxstack  8
+      IL_0000:  ldnull
+      IL_0001:  throw
+    } // end of method HudActionProperties::CreateFromUnit
+    .property instance callconv(8) string
+            header()
+    {
+      .get instance string Assets.Features.Hud.HudActions/HudActionProperties::get_header()
+      .set instance void Assets.Features.Hud.HudActions/HudActionProperties::set_header(string)
+    } // end of property HudActionProperties::header
+    .property instance callconv(8) string
+            subheader()
+    {
+      .get instance string Assets.Features.Hud.HudActions/HudActionProperties::get_subheader()
+      .set instance void Assets.Features.Hud.HudActions/HudActionProperties::set_subheader(string)
+    } // end of property HudActionProperties::subheader
+    .property instance callconv(8) string
+            description()
+    {
+      .get instance string Assets.Features.Hud.HudActions/HudActionProperties::get_description()
+      .set instance void Assets.Features.Hud.HudActions/HudActionProperties::set_description(string)
+    } // end of property HudActionProperties::description
+    .property instance callconv(8) string
+            longDescription()
+    {
+      .get instance string Assets.Features.Hud.HudActions/HudActionProperties::get_longDescription()
+      .set instance void Assets.Features.Hud.HudActions/HudActionProperties::set_longDescription(string)
+    } // end of property HudActionProperties::longDescription
+  } // end of class HudActionProperties
+  .field public static literal int32 DashboardSize = int32(0x00000006)
+  .field public static literal int32 WindshieldSize = int32(0x00000018)
+  .field public static literal int32 GloveboxSize = int32(0x00000002)
+  .field public static literal int32 LeftboxSize = int32(0x00000003)
+  .field public static literal int32 NumberOfActions = int32(0x00000023)
+} // end of class Assets.Features.Hud.HudActions
 .class public abstract auto ansi sealed Assets.Features.Hud.HudAutosend
        extends [mscorlib]System.Object
 {
@@ -735,6 +860,13 @@
 {
   .field public static int64 endTick
   .method public hidebysig specialname static
+          bool  get_IsActive() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method WaveTimer::get_IsActive
+  .method public hidebysig specialname static
           bool  get_IsPaused() cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -743,6 +875,10 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method WaveTimer::get_IsPaused
+  .property callconv(8) bool IsActive()
+  {
+    .get bool Assets.Features.Hud.WaveTimer::get_IsActive()
+  } // end of property WaveTimer::IsActive
   .property callconv(8) bool IsPaused()
   {
     .get bool Assets.Features.Hud.WaveTimer::get_IsPaused()

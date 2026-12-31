@@ -222,6 +222,11 @@ li.Action.proleak-cooling .action-gold-cost-inner img { -webkit-filter: grayscal
 .proleak-unit-spell .tooltip { display: none; left: 0; bottom: 100%; margin-bottom: 0.6rem; }
 .proleak-unit-spell:hover .tooltip { display: block; }
 .proleak-unit-spell .tooltip .subheader img { width: 1rem; height: 1rem; vertical-align: middle; }
+
+/* The fighters that can take a place of the bottom bar (barpicker.js), in the look of the game's tooltips. */
+#proleak-bar-picker { position: absolute; z-index: 4; pointer-events: auto; background: rgba(30, 38, 37, 0.95); border: 1px solid #7e91a2;
+  border-radius: 4px; }
+#proleak-bar-picker img.icon { -webkit-filter: none; cursor: pointer; }
 /* The speed slider: a notch for each rate, the knob on one of them. */
 /* The Sandbox's buttons in place of the top bar's pause button (hud.js sets the row's top), at its
    size: each tile lights up while the mouse is on it, and Pause and Lock show toggled. */
