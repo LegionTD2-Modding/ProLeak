@@ -17,6 +17,9 @@ internal static class InputHooks
     private static readonly ConcurrentDictionary<KeyCode, int> Watched = new();
     private static short _hovered = -1;
 
+    /// <summary>The unit the game last put the cursor on, or -1 since it left it.</summary>
+    public static short Hovered => _hovered;
+
     public static void Attach(ProLeakRuntime rt) => _rt = rt;
 
     /// <summary>True while a unit view holds the camera.</summary>
@@ -41,9 +44,13 @@ internal static class InputHooks
             Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
             return;
         }
+        if (target.Id == "input.click")
+        {
+            Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(typeof(InputHooks), nameof(Press)), postfix: new HarmonyMethod(typeof(InputHooks), nameof(Click)));
+            return;
+        }
         var postfix = target.Id switch
         {
-            "input.click" => nameof(Click),
             "input.hover" => nameof(Hover),
             "input.unhover" => nameof(Unhover),
             _ => throw new ArgumentException("not an input hook: " + target.Id),
@@ -127,6 +134,74 @@ internal static class InputHooks
         if (_hovered == unit) { _hovered = -1; }
     }
 
+    // How far the mouse moves with a button held before the game draws a selection box, in pixels.
+    private const float DragPixels = 10f;
+
+    // Each pressed button's place on the screen, until it comes up or drags.
+    private static readonly Dictionary<int, Vector3> Pressed = new();
+    private static bool _cancelled;
+
+    // The click before the game takes it: a handler that cancels it keeps it from the game.
+    [PatchBody]
+    private static bool Press(object[] __args, MethodBase __originalMethod)
+    {
+        _cancelled = false;
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try
+        {
+            if (!(__args[1] is Vector3 at)) { return true; }
+            var button = Convert.ToInt32(__args[0]);
+            Pressed[button] = at;
+            if (!_rt.Bus.HasHandlers("input.click", Phase.Pre)) { return true; }
+            _cancelled = _rt.Bus.Pre("input.click", new DictionaryPayload(ClickAt(button, at)), _rt.Frame)?.Cancelled == true;
+            return !_cancelled;
+        }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    private static Dictionary<string, object?> ClickAt(int button, Vector3 screen)
+    {
+        var ground = Ui.MouseAim.Ground(screen);
+        var (shift, ctrl, alt) = Modifiers();
+        return new Dictionary<string, object?>
+        {
+            ["button"] = button, ["screen_x"] = screen.x, ["screen_y"] = screen.y,
+            ["world_x"] = ground?.x ?? float.NaN, ["world_z"] = ground?.z ?? float.NaN, ["unit"] = Convert.ToInt32(_hovered),
+            ["shift"] = shift, ["ctrl"] = ctrl, ["alt"] = alt,
+        };
+    }
+
+    private static (bool Shift, bool Ctrl, bool Alt) Modifiers() => (
+        Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+        Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl),
+        Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
+
+    // The buttons pressed on the world: one that comes up where it went down was a click.
+    private static void Releases()
+    {
+        foreach (var (button, from) in Pressed.Select(p => (p.Key, p.Value)).ToList())
+        {
+            var mouse = Input.mousePosition;
+            if (Mathf.Abs(mouse.x - from.x) > DragPixels || Mathf.Abs(mouse.y - from.y) > DragPixels)
+            {
+                Pressed.Remove(button);
+                continue;
+            }
+            if (Input.GetMouseButton(button)) { continue; }
+            Pressed.Remove(button);
+            if (!Input.GetMouseButtonUp(button) || !_rt.Bus.HasHandlers("input.release", Phase.Post) || Ui.MouseAim.OverHud) { continue; }
+            var ground = Ui.MouseAim.Ground(mouse);
+            Post("input.release", new Dictionary<string, object?>
+            {
+                ["button"] = button, ["world_x"] = ground?.x ?? float.NaN, ["world_z"] = ground?.z ?? float.NaN, ["unit"] = Convert.ToInt32(_hovered),
+            });
+        }
+    }
+
     // MouseButtonType is a game enum; take the arguments untyped.
     [PatchBody]
     private static void Click(object[] __args, MethodBase __originalMethod)
@@ -134,32 +209,19 @@ internal static class InputHooks
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            var clickType = __args[0];
-            if (!(__args[1] is Vector3 screenPosition)) { return; }
+            if (_cancelled || !(__args[1] is Vector3 screenPosition)) { return; }
             if (!_rt.Bus.HasHandlers("input.click", Phase.Post)) { return; }
-            float wx = float.NaN, wz = float.NaN;
-            var cam = Camera.main;
-            if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPosition), out var hit, 1000f))
-            {
-                wx = hit.point.x;
-                wz = hit.point.z;
-            }
-            Post("input.click", new Dictionary<string, object?>
-            {
-                ["button"] = Convert.ToInt32(clickType), ["screen_x"] = screenPosition.x, ["screen_y"] = screenPosition.y,
-                ["world_x"] = wx, ["world_z"] = wz, ["unit"] = Convert.ToInt32(_hovered),
-            });
+            Post("input.click", ClickAt(Convert.ToInt32(__args[0]), screenPosition));
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
-    /// <summary>Frame pump: raise input.key for watched keys only.</summary>
+    /// <summary>Frame pump: the mouse buttons that came up, and input.key for watched keys only.</summary>
     public static void Poll()
     {
+        if (Pressed.Count > 0) { Releases(); }
         if (Watched.IsEmpty) { return; }
-        bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-        bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+        var (shift, ctrl, alt) = Modifiers();
         foreach (var key in Watched.Keys)
         {
             if (Input.GetKeyDown(key))

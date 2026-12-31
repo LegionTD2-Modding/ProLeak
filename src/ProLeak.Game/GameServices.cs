@@ -268,6 +268,8 @@ internal sealed class GameServices : IGameServices
         World.UnitSelect.Deselect(units);
     }
 
+    public bool UnitReaches(short unit, double x, double z) => Started && Ui.GroundLines.Reaches(unit, Convert.ToSingle(x), Convert.ToSingle(z));
+
     public string RegionJson(string name) => World.Regions.Json(name, Started);
 
     private ProLeak.Core.Ui.KeptPanels<Ui.UnitPanels.Taken>? _panels;

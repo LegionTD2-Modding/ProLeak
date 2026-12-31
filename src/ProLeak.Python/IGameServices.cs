@@ -232,6 +232,8 @@ public interface IGameServices
 
     /// <summary>Main thread. A named region of the map as JSON <c>[left, bottom, right, top]</c>, or <c>null</c>.</summary>
     string RegionJson(string name);
+    /// <summary>Whether a living unit can walk to a map point around the map's walls.</summary>
+    bool UnitReaches(short unit, double x, double z);
 
     /// <summary>The path of the recording playing, or null.</summary>
     string? WatchingPath();
@@ -421,6 +423,7 @@ public sealed class NullGameServices : IGameServices
     public IReadOnlyList<short> SelectUnits(IReadOnlyList<short> units, bool add) => throw new InvalidOperationException("not in game");
     public void DeselectUnits(IReadOnlyList<short>? units) => throw new InvalidOperationException("not in game");
     public string RegionJson(string name) => "null";
+    public bool UnitReaches(short unit, double x, double z) => false;
     public long UnitPanelTake(short unit, bool follow) => 0;
     public void UnitPanelShow(long handle) { }
     public void UnitPanelHide() { }

@@ -161,10 +161,10 @@ class _Plugin:
                 self.any_sent.add("told")
             else:
                 self.sent.setdefault(("told", name), (file, call))
-        elif what == "proleak.input.click":
+        elif what in ("proleak.input.click", "proleak.input.release"):
             for kw in call.keywords:
                 if kw.arg == "on" and _literal(kw.value) not in _TARGETS:
-                    self.add(file, call, f"input.click: on is 'unit', 'ground' or None, not {_literal(kw.value)!r}")
+                    self.add(file, call, f"{what[len('proleak.'):]}: on is 'unit', 'ground' or None, not {_literal(kw.value)!r}")
         elif what == "proleak.settings.add" and (key := _text(call)) is not None:
             if not _KEY.match(key):
                 self.add(file, call, f"settings.add({key!r}): a key is lowercase letters, digits and _, starting with a letter")
@@ -182,7 +182,7 @@ class _Plugin:
             if what in _NO_ARGUMENTS and needed > 0:
                 self.add(file, fn, f"{fn.name}: @{what[len('proleak.'):]} calls it without arguments, it needs {needed}")
             handler = what in _ON or what in ("proleak.modes.on", "proleak.modes.told", "proleak.modes.heard",
-                                             "proleak.input.click", "proleak.input.key", "proleak.input.hover")
+                                             "proleak.input.click", "proleak.input.release", "proleak.input.key", "proleak.input.hover")
             if handler and isinstance(deco, ast.Call) and most == 0 and not varargs:
                 self.add(file, fn, f"{fn.name}: its handler is called with the event; take it as an argument (ev)")
 

@@ -44,6 +44,9 @@
   .method public hidebysig static bool  GetMouseButtonDown(int32 button) cil managed internalcall
   {
   } // end of method Input::GetMouseButtonDown
+  .method public hidebysig static bool  GetMouseButtonUp(int32 button) cil managed internalcall
+  {
+  } // end of method Input::GetMouseButtonUp
   .method public hidebysig static bool  GetKey(valuetype [UnityEngine.CoreModule]UnityEngine.KeyCode key) cil managed
   {
     .maxstack  8

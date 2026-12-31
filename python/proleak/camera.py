@@ -9,6 +9,7 @@ from typing import TypedDict
 from . import _runtime
 from .errors import mapped
 from .world import Unit
+from .world import unit as _unit_of
 
 
 class CameraDict(TypedDict):
@@ -615,10 +616,17 @@ class MouseDict(TypedDict):
     the mouse is between panes."""
     map: tuple[float, float] | None
     """The map point `(x, z)` it points at, through the camera under it; None off the map."""
+    unit: Unit | None
+    """The living [Unit][proleak.world.Unit] under it, None when there is none."""
+    over_hud: bool
+    """Whether it is over the game's HUD or a popup, where a click does not reach the map."""
+    aiming: bool
+    """Whether the player is placing a fighter or aiming a spell or an ability, which the next click
+    confirms or cancels."""
 
 
 def mouse() -> MouseDict:
-    """Where the mouse is, the pane of a split screen it is over and the map point it points at.
+    """Where the mouse is, the pane of a split screen it is over, and the map point and unit it points at.
     Reading it changes nothing in the game, so it works on any server. While a mouse-look
     [third_person][proleak.camera.third_person] view has the cursor, the mouse is the screen's
     centre, under the crosshair.
@@ -638,6 +646,9 @@ def mouse() -> MouseDict:
         state = json.loads(str(_runtime.bridge().MouseJson()))
     if state.get("map") is not None:
         state["map"] = tuple(state["map"])
+    state["unit"] = _unit_of(state.get("unit"))
+    state["over_hud"] = bool(state.get("over_hud"))
+    state["aiming"] = bool(state.get("aiming"))
     return state
 
 

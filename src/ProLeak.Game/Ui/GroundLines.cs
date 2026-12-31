@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Assets.Api;
 using ProLeak.Core.Ui;
 using ProLeak.Game.World;
 using UnityEngine;
 using aag.Natives;
+using aag.Natives.Api;
 using aag.Natives.Lib.Primitives;
 
 namespace ProLeak.Game.Ui;
@@ -13,12 +15,16 @@ namespace ProLeak.Game.Ui;
 /// <summary>
 /// Plugins' lines on the map's ground (GroundMarks of kind line): each a thin strip from a unit or a
 /// map point to another, or to the first unit's attack target, laid again each frame where its ends
-/// stand, so it follows units as they walk. It lies under the units, as the name cards do, and
-/// hides while an end is missing (a unit dead or not shown, no target). Main thread.
+/// stand, so it follows units as they walk, at the ground's height all along. Its far end may also be what the mouse points at, and it
+/// may go around the map's walls as an ordered unit walks (WalkPaths). It lies under the units, as
+/// the name cards do, and hides while an end is missing (a unit dead or not shown, no target, the
+/// mouse over the HUD) or out of the unit's reach. Main thread.
 /// </summary>
 internal static class GroundLines
 {
     private const float Lift = 0.05f;
+    // The ground's height is read at least this often along a line, in map units.
+    private const float HeightEvery = 1f;
 
     private sealed class Line
     {
@@ -26,7 +32,16 @@ internal static class GroundLines
         public IReadOnlyDictionary<string, object?> To = new Dictionary<string, object?>();
         public float Width;
         public GameObject? Strip;
+        // The way of a line around the walls.
+        public WalkPaths.Way? Way;
+        public Mesh? Mesh;
     }
+
+    private static WalkPaths? _paths;
+    private static bool _warned;
+
+    /// <summary>Why ways around the walls cannot be found, reported once.</summary>
+    public static event Action<string>? Problem;
 
     private static readonly Dictionary<long, Line> Lines = new();
     private static Mesh? _strip;
@@ -42,6 +57,10 @@ internal static class GroundLines
         };
         var color = data.TryGetValue("color", out var c) && c is string hex && ColorUtility.TryParseHtmlString(hex, out var parsed) ? parsed : Color.white;
         line.Strip = NewStrip(color with { a = color.a * Mathf.Clamp01(opacity) });
+        line.Mesh = new Mesh { name = "ProLeak.Ground.Path" };
+        line.Mesh.MarkDynamic();
+        line.Strip.GetComponent<MeshFilter>().sharedMesh = line.Mesh;
+        if (data.TryGetValue("walls", out var w) && w is true) { line.Way = new WalkPaths.Way(); }
         Lines[handle] = line;
         Place(line);
     }
@@ -51,11 +70,14 @@ internal static class GroundLines
         if (!Lines.TryGetValue(handle, out var line)) { return; }
         Lines.Remove(handle);
         if (line.Strip != null) { UnityEngine.Object.Destroy(line.Strip); }
+        if (line.Mesh != null) { UnityEngine.Object.Destroy(line.Mesh); }
     }
 
     public static void Clear()
     {
         foreach (var handle in new List<long>(Lines.Keys)) { Remove(handle); }
+        // The next game may be on another map.
+        _paths = null;
     }
 
     /// <summary>Each frame: every line goes where its ends stand now.</summary>
@@ -66,10 +88,63 @@ internal static class GroundLines
 
     private static void Place(Line line)
     {
-        if (line.Strip == null) { return; }
-        var from = End(line.From, null);
-        var to = from == null ? null : End(line.To, Unit(line.From));
-        Lay(line.Strip, from, to, line.Width);
+        if (line.Strip == null || line.Mesh == null) { return; }
+        if (End(line.From, null) is not { } a || End(line.To, Unit(line.From)) is not { } b)
+        {
+            line.Strip.SetActive(false);
+            return;
+        }
+        // From where its first end stands, straight to the other or through the turns of its way.
+        var points = new List<(float X, float Z)> { (a.x, a.z) };
+        if (line.Way == null) { points.Add((b.x, b.z)); }
+        else
+        {
+            var (radius, air) = Body(Unit(line.From));
+            Paths.Look(line.Way, a.x, a.z, radius, air, b.x, b.z);
+            if (line.Way.Points is { } turns) { points.AddRange(turns); }
+        }
+        var (corners, triangles) = Ribbon.Of(Ribbon.Split(points, HeightEvery), line.Width);
+        if (corners.Count == 0)
+        {
+            line.Strip.SetActive(false);
+            return;
+        }
+        line.Mesh.Clear();
+        line.Mesh.vertices = corners.Select(c => new Vector3(c.X, EnvironmentApi.GetRenderPosition(new Point(c.X, c.Z)).y + Lift, c.Z)).ToArray();
+        line.Mesh.uv = new Vector2[corners.Count];
+        line.Mesh.triangles = triangles.ToArray();
+        line.Mesh.RecalculateBounds();
+        line.Strip.SetActive(true);
+    }
+
+    private static WalkPaths Paths => _paths ??= new WalkPaths(ReadWalls, Failed);
+
+    // How wide a unit is and whether it flies; a small walking one for a line from a map point.
+    private static (float Radius, bool Air) Body(short? unit)
+    {
+        var properties = unit is { } id && GameWorld.UnitSlot(id) ? Snapshot.UnitProperties[id] : null;
+        return ((properties?.Size ?? Size.Default).Radius, properties?.MoveType == MoveType.Air);
+    }
+
+    /// <summary>Whether a living unit can walk to a map point around the walls: where a line that goes around them shows.</summary>
+    public static bool Reaches(short unit, float x, float z)
+    {
+        if (Feet(unit) is not { } at) { return false; }
+        var (radius, air) = Body(unit);
+        return Paths.Reaches(at.x, at.z, radius, air, x, z);
+    }
+
+    // The walls of the map loaded now, as the game keeps them.
+    private static ProLeak.Server.WallGrid ReadWalls() => WalkPaths.Grid(
+        (x, z) => (SquareApi.GetSquareFlags(new Point(x, z)) & SquareFlag.BlocksGround) != 0,
+        (x, z) => (SquareApi.GetSquareFlags(new Point(x, z)) & SquareFlag.BlocksAir) != 0);
+
+    // Heard away from the frame.
+    private static void Failed(string problem)
+    {
+        if (_warned) { return; }
+        _warned = true;
+        Problem?.Invoke(problem);
     }
 
     /// <summary>
@@ -95,8 +170,8 @@ internal static class GroundLines
         strip.SetActive(true);
     }
 
-    // Where an end stands in the scene now, or null: a unit shown, a map point, or the target of the
-    // line's first unit (`owner`).
+    // Where an end stands in the scene now, or null: a unit shown, a map point, the target of the
+    // line's first unit (`owner`), or the unit or ground under the mouse.
     private static Vector3? End(IReadOnlyDictionary<string, object?> end, short? owner)
     {
         if (end.ContainsKey("target"))
@@ -104,6 +179,7 @@ internal static class GroundLines
             if (owner is not { } unit || !GameWorld.UnitSlot(unit)) { return null; }
             return Feet(Snapshot.UnitProperties[unit].AttackTarget.Get());
         }
+        if (end.ContainsKey("mouse")) { return MouseAim.Now is var aim && aim.Unit >= 0 ? Feet(aim.Unit) : aim.Ground; }
         if (Unit(end) is { } id) { return Feet(id); }
         if (end.TryGetValue("x", out var x) && end.TryGetValue("z", out var z))
         {

@@ -1492,6 +1492,13 @@
     IL_0001:  throw
   } // end of method Mesh::GetTriangles
   .method public hidebysig instance void
+          Clear() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mesh::Clear
+  .method public hidebysig instance void
           RecalculateBounds() cil managed
   {
     .maxstack  8
@@ -1505,6 +1512,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Mesh::RecalculateNormals
+  .method public hidebysig instance void
+          MarkDynamic() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mesh::MarkDynamic
   .property instance callconv(8) bool isReadable()
   {
     .get instance bool UnityEngine.Mesh::get_isReadable()

@@ -8,9 +8,10 @@ namespace ProLeak.Core.Tests;
 public class CuratedConsistencyTests
 {
     [Fact]
-    public void AnEventHasAPrePhaseExactlyWhenAMessageRaisesIt()
+    public void AnEventHasAPrePhaseExactlyWhenAMessageOrTheClickHookRaisesIt()
     {
-        var mapped = CuratedEvents.Mappings.Select(m => m.Event).ToHashSet();
+        // InputHooks.Press raises the click before the game takes it.
+        var mapped = CuratedEvents.Mappings.Select(m => m.Event).Append("input.click").ToHashSet();
         foreach (var s in CuratedEvents.Specs)
         {
             Assert.True(s.PostOnly != mapped.Contains(s.Name), $"{s.Name}: post only {s.PostOnly}, mapped {mapped.Contains(s.Name)}");

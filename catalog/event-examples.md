@@ -110,6 +110,18 @@ def right_click(ev):
         log.info(f"{ev.unit.name}: {ev.unit.hp:.0f} HP")
 ```
 
+## input.release
+
+```python
+from proleak import log, on
+
+
+@on("input.release", button=0)
+def flag(ev):
+    if ev.unit is None:
+        log.info(f"clicked at {ev.world_x:.0f}, {ev.world_z:.0f}")
+```
+
 ## input.hover
 
 ```python

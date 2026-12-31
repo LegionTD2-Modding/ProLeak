@@ -67,6 +67,8 @@ public static class ServerEvents
             Text("message", "The message's name."), Json("data", "Its data, sent as JSON text."), Int("sender", "The player who sent it.", "player"));
         yield return Post("unit.order_done", "A unit finished the mode's last order: a move reached its point, or an attack's target is gone.",
             Int("unit", "Unit id.", "unit"), Text("order", "\"move\" or \"attack\"."));
+        yield return Post("unit.targeted", "A unit goes for or attacks another target than before, by its own AI or by an order.",
+            Int("unit", "Unit id.", "unit"), Int("target", "Its target, None when it has none now.", "unit"));
         yield return Post("lane.cleared", "A lane's fighters killed the last of its wave without a leak: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
         yield return Post("wave.spawned", "The last unit of a lane's wave has spawned: once a wave and lane.", Int("lane", "Lane slot."), Int("wave", "Wave number."),
             Json("units", "The wave's unit ids on the lane, in spawn order."));

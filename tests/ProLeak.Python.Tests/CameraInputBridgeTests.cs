@@ -167,6 +167,19 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void AUnitsReachIsReadAndABadPointOrUnitIsOutOfIt()
+    {
+        Kind("Normal");
+        bool Reaches(int unit, double x) => _f.Main.Run(() => _f.Runtime.Bridge.UnitReaches(unit, x, 80));
+        Assert.True(Reaches(7, 12));
+        Assert.False(Reaches(7, 60));
+        Assert.False(Reaches(7, double.NaN));
+        Assert.False(Reaches(-1, 12));
+        Assert.False(Reaches(70000, 12));
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void TheMouseIsReadInOfficialGames()
     {
         Kind("Normal");

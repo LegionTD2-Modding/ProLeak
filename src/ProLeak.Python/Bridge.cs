@@ -1134,6 +1134,15 @@ public sealed partial class Bridge
         return _s.Game.RegionJson(name);
     }
 
+    /// <summary>Main thread. Whether a living unit can walk to a map point around the map's walls.</summary>
+    public bool UnitReaches(int unit, double x, double z)
+    {
+        RequireMain("Unit.can_reach");
+        Require();
+        return unit is >= 0 and <= short.MaxValue && ProLeak.Core.Ui.GroundMarkSpec.Place(x, z, 1, 1, 1) == null
+            && _s.Game.UnitReaches(Convert.ToInt16(unit), x, z);
+    }
+
     public string WeeklyWinnerJson()
     {
         RequireMain("game.weekly_winner");
@@ -1805,6 +1814,7 @@ public sealed partial class Bridge
         ["WeeklyWinnerJson"] = "world",
         ["TabBuildJson"] = "world",
         ["RegionJson"] = "world",
+        ["UnitReaches"] = "camera",
         ["UnitPanelTake"] = "ui",
         ["UnitPanelShow"] = "ui",
         ["UnitPanelHide"] = "ui",

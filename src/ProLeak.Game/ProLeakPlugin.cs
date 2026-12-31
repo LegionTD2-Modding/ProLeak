@@ -281,6 +281,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         };
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
+        Ui.GroundLines.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "ground lines cannot go around the walls: " + problem);
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
         Hooks.InputHooks.EndView = () => services.Pov?.Leave();
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);

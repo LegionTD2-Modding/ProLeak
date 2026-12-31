@@ -335,11 +335,13 @@ def right_click(ev):
 | Decorator | Fires |
 |---|---|
 | `input.key(name, shift=False, ctrl=False, alt=False)` | On a Unity KeyCode with exactly the specified modifiers, even when chat has focus. Mouse buttons use `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` can be a `"key"` [setting](plugin-settings.md), which automatically uses the player's current key choice. |
-| `input.click(button=0, on=None)` | On a mouse click in the game world (0 left, 1 right). `ev` contains screen and map coordinates (`ev.world_x`, `ev.world_z`). `on="unit"` filters clicks to units, and `on="ground"` to ground with no unit under the cursor. |
+| `input.click(button=0, on=None, pre=False)` | On a mouse click in the game world (0 left, 1 right). `ev` contains screen and map coordinates (`ev.world_x`, `ev.world_z`). `on="unit"` filters clicks to units, and `on="ground"` to ground with no unit under the cursor. With `pre=True` the handler runs before the game handles the click, and `ev.cancel()` prevents the game from selecting, deselecting or placing anything. |
+| `input.release(button=0, on=None)` | On the release of a mouse button after a click that did not drag. Use it for actions on the left button, which also draws the selection box. |
 | `input.hover(fn)` | When the cursor moves onto a unit. |
 
 `ev.unit` is a [world](world.md) `Unit`, or None if no unit is under the cursor. Handlers
-observe input without preventing the game's own handling. `input.held(name)` reports whether a
+observe input without preventing the game's own handling, except for a click cancelled by a
+`pre=True` handler. `input.held(name)` reports whether a
 key or mouse button is currently held, for example to check movement keys every frame.
 
 A [mouse-look view](#third-person) takes control of mouse and keyboard input while active.

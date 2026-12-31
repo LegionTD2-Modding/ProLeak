@@ -50,7 +50,8 @@
                                                                               bool(true)}
   .method public hidebysig static bool  Raycast(valuetype [UnityEngine.CoreModule]UnityEngine.Ray ray,
                                                 [out] valuetype UnityEngine.RaycastHit& hitInfo,
-                                                float32 maxDistance) cil managed
+                                                float32 maxDistance,
+                                                int32 layerMask) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull

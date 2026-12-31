@@ -22,8 +22,6 @@ internal static class BarPicker
 {
     private const string Id = "core/bar";
 
-    private static readonly System.Reflection.PropertyInfo? MouseOverHud = GameSurface.Property("bar.mouse-over-hud");
-
     private static readonly BarSwap Swap = new();
     // The page shows the list.
     private static bool _open;
@@ -137,7 +135,7 @@ internal static class BarPicker
     }
 
     // True when the property cannot be read, so that a click never closes the list by mistake.
-    private static bool OverHud => MouseOverHud?.GetValue(null) is not false;
+    private static bool OverHud => MouseAim.OverHud;
 
     private static string LegionOf(string type) => MapApi.Get("units", type, "legion");
 

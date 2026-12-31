@@ -78,8 +78,21 @@ public class GroundMarkSpecTests
     }
 
     [Fact]
+    public void ALineMayEndAtTheMouseAndGoAroundTheWalls()
+    {
+        var (data, error) = GroundMarkSpec.Data("line", "{\"from\":{\"unit\":12},\"to\":{\"mouse\":true},\"walls\":true}", Share);
+        Assert.Null(error);
+        Assert.Equal(true, Assert.IsType<Dictionary<string, object?>>(data!["to"])["mouse"]);
+        Assert.Equal(true, data["walls"]);
+        var (straight, _) = GroundMarkSpec.Data("line", "{\"from\":{\"unit\":12},\"to\":{\"unit\":3}}", Share);
+        Assert.Equal(false, straight!["walls"]);
+    }
+
+    [Fact]
     public void ALineWithoutTwoEndsOrWithTheTargetFirstIsRefused()
     {
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"mouse\":true},\"to\":{\"unit\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":1},\"to\":{\"mouse\":false}}", Share).Error);
         Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":1}}", Share).Error);
         Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"target\":true},\"to\":{\"unit\":1}}", Share).Error);
         Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":-1},\"to\":{\"unit\":1}}", Share).Error);

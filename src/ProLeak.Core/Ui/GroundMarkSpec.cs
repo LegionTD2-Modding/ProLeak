@@ -9,8 +9,8 @@ namespace ProLeak.Core.Ui;
 
 /// <summary>
 /// What a plugin may lay on the map's ground: a text, a picture or a black board, centred on a map
-/// point, a size in map units, or a line from a unit or a point to another, or to the unit's
-/// target. Each is checked here and given in the form it is drawn in; every text stays text.
+/// point, a size in map units, or a line from a unit or a point to another, to the unit's target or
+/// to what the mouse points at. Each is checked here and given in the form it is drawn in; every text stays text.
 /// </summary>
 public static class GroundMarkSpec
 {
@@ -41,8 +41,9 @@ public static class GroundMarkSpec
     /// The data of a mark of <paramref name="kind"/> as the page draws it, from the plugin's JSON:
     /// text {text, color, size}; image {image (a game HUD image)} or {file (in the plugin's
     /// folder)}, given to the page as {src}, <paramref name="share"/> handing a plugin file to the
-    /// page; board {columns: [title], rows: [[text or {text, color}]]}; line {from, to, color},
-    /// each end {unit} or {x, z}, and the line's far end {target} for the first end's target. Or
+    /// page; board {columns: [title], rows: [[text or {text, color}]]}; line {from, to, color, walls},
+    /// each end {unit} or {x, z}, the line's far end also {target} for the first end's target or
+    /// {mouse} for what the mouse points at, and walls true for the way around the map's walls. Or
     /// why it is refused.
     /// </summary>
     public static (Dictionary<string, object?>? Data, string? Error) Data(string kind, string json, Func<string, string> share)
@@ -94,16 +95,18 @@ public static class GroundMarkSpec
 
     private static Dictionary<string, object?> Line(IReadOnlyDictionary<string, object?> d) => new()
     {
-        ["from"] = End(d, "from", target: false), ["to"] = End(d, "to", target: true), ["color"] = ColorOf(d),
+        ["from"] = End(d, "from", far: false), ["to"] = End(d, "to", far: true), ["color"] = ColorOf(d),
+        ["walls"] = d.TryGetValue("walls", out var walls) && walls is "true",
     };
 
     // A line's end: a unit {unit: id}, a map point {x, z}, or for its far end the first end's
-    // target {target: true}.
-    private static Dictionary<string, object?> End(IReadOnlyDictionary<string, object?> d, string key, bool target)
+    // target {target: true} or what the mouse points at {mouse: true}.
+    private static Dictionary<string, object?> End(IReadOnlyDictionary<string, object?> d, string key, bool far)
     {
+        var kinds = $"a ground line's {key} is a unit, a map point{(far ? ", the target or the mouse" : "")}";
         if (!d.TryGetValue(key, out var e) || e is not IReadOnlyDictionary<string, object?> end)
         {
-            throw new ArgumentException($"a ground line's {key} is a unit, a map point{(target ? " or the target" : "")}");
+            throw new ArgumentException(kinds);
         }
         if (end.TryGetValue("unit", out var u) && u is string unit)
         {
@@ -111,12 +114,15 @@ public static class GroundMarkSpec
                 ? new Dictionary<string, object?> { ["unit"] = id }
                 : throw new ArgumentException($"a ground line's {key} unit is a unit id");
         }
-        if (target && end.TryGetValue("target", out var t) && t is "true") { return new Dictionary<string, object?> { ["target"] = true }; }
+        foreach (var followed in far ? new[] { "target", "mouse" } : Array.Empty<string>())
+        {
+            if (end.TryGetValue(followed, out var f) && f is "true") { return new Dictionary<string, object?> { [followed] = true }; }
+        }
         if (end.TryGetValue("x", out var x) && end.TryGetValue("z", out var z) && Finite(x, out var px) && Finite(z, out var pz))
         {
             return new Dictionary<string, object?> { ["x"] = px, ["z"] = pz };
         }
-        throw new ArgumentException($"a ground line's {key} is a unit, a map point{(target ? " or the target" : "")}");
+        throw new ArgumentException(kinds);
     }
 
     private static bool Finite(object? value, out double number) =>

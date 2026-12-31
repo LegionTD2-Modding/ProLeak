@@ -1780,22 +1780,29 @@ def ground_board(name: str, x: float, z: float, columns: list[str], rows: list[l
 
 
 def ground_line(name: str, start: Unit | int | tuple[float, float], end: Unit | int | tuple[float, float] | str, *,
-                color: str = "#ffcc00", width: float = 0.08, opacity: float = 1.0) -> GroundMark:
+                color: str = "#ffcc00", width: float = 0.08, opacity: float = 1.0,
+                avoid_walls: bool = False) -> GroundMark:
     """Lay a line on the map's ground from `start` to `end`. Returns a [GroundMark][proleak.ui.GroundMark].
 
     Each end is a unit (a [Unit][proleak.world.Unit] or its id) or a map point `(x, z)`. `end`
-    may also be `"target"`: the unit that `start` attacks. The line follows its units as they walk,
-    and its far end follows the target as it changes. It lies under the units, as the game's name
-    cards do. It hides while an end is missing (a unit dead or not shown, no target) and shows again
-    once the end is back. Calling it again with the same name replaces that line.
+    may also be `"target"` (the unit that `start` attacks) or `"mouse"` (the unit or the point of the
+    ground under the mouse). The line follows its units as they walk, and its far end follows the
+    target or the mouse. It lies under the units, as the game's name cards do. It hides while an end
+    is missing (a unit dead or not shown, no target, the mouse over the HUD) and shows again once the
+    end is back. Calling it again with the same name replaces that line.
 
     Args:
         name: The line's name within the plugin.
         start: Where it starts: a unit or a map point.
-        end: Where it ends: a unit, a map point, or `"target"` when `start` is a unit.
+        end: Where it ends: a unit, a map point, `"target"` when `start` is a unit, or `"mouse"`.
         color: The colour as `"#rrggbb"`.
         width: How wide it is in map units, above 0 and at most 64.
         opacity: From 0 (unseen) to 1 (solid).
+        avoid_walls: False: a straight line. True: the path `start` walks around the map's walls
+            under an [order_move][proleak.modes.Unit.order_move] or
+            [order_attack][proleak.modes.Unit.order_attack] with `avoid_walls=True`, for its size
+            and whether it flies. The line hides while its end is out of the unit's reach (see
+            [Unit.can_reach][proleak.world.Unit.can_reach]).
 
     Example:
         from proleak import timers, ui, world
@@ -1807,18 +1814,20 @@ def ground_line(name: str, start: Unit | int | tuple[float, float], end: Unit | 
                 ui.ground_line("aim", chosen[0], "target", color="#ff4040")
     """
     def side(value, key, target):
-        if target and value == "target":
-            return {"target": True}
+        if target and value in ("target", "mouse"):
+            return {value: True}
         if isinstance(value, tuple) and len(value) == 2:
             return {"x": float(value[0]), "z": float(value[1])}
         if isinstance(value, int) and not isinstance(value, bool):
             return {"unit": int(value)}
         if hasattr(value, "id") and isinstance(value.id, int):
             return {"unit": int(value.id)}
-        kinds = 'a unit, a map point (x, z) or "target"' if target else "a unit or a map point (x, z)"
+        kinds = 'a unit, a map point (x, z), "target" or "mouse"' if target else "a unit or a map point (x, z)"
         raise ValueError(f"a ground line's {key} is {kinds}")
 
     data = {"from": side(start, "start", False), "to": side(end, "end", True), "color": color}
+    if avoid_walls:
+        data["walls"] = True
     return _ground_mark("ui.ground_line", name, "line", 0.0, 0.0, width, width, opacity, data)
 
 

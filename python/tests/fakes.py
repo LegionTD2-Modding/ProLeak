@@ -571,7 +571,7 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "WorldHeaderJson": "world", "WorldUnitJson": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera", "UnitReaches": "camera",
              "KeyHeld": "camera", "LobbyJson": "local-server", "LobbyAct": "local-server", "FriendsPickerJson": "local-server", "LobbyInstallJson": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "StandIn": "world", "PingsHold": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
@@ -1084,6 +1084,9 @@ class FakeBridge:
     def ModeTell(self, owner, name, data):
         self.tells.append((owner, name, json.loads(data)))
 
+    def UnitReaches(self, unit, x, z):
+        return unit in self.__dict__.get("reaching", ()) and x < 50
+
     def RegionJson(self, name):
         return json.dumps([11.5, 97.5, 13.5, 99.5]) if name == "Spawn1" else "null"
 
@@ -1105,7 +1108,7 @@ class FakeBridge:
         return json.dumps([{"unit": 31, "type": "peewee_unit_id", "x": 12.5, "z": 20.0, "placed_at": 64000}])
 
     def MouseJson(self):
-        return json.dumps({"x": 0.75, "y": 0.5, "pane": 1, "map": [22.5, 48.0]})
+        return json.dumps({"x": 0.75, "y": 0.5, "pane": 1, "map": [22.5, 48.0], "over_hud": False, "aiming": True, "unit": self.__dict__.get("mouse_unit")})
 
     def SplitAlive(self, token):
         return bool(self.split) and self.split[0] == token

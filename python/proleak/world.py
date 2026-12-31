@@ -302,6 +302,29 @@ class Unit:
         owner = self.owner
         return owner is not None and owner.is_enemy
 
+    def can_reach(self, x: float, z: float) -> bool:
+        """Whether the unit can walk to map point `(x, z)` around the map's walls. False for a point
+        inside a wall or closed off by walls, where a [ground_line][proleak.ui.ground_line] with
+        `avoid_walls=True` hides. The first call of a game reads the map's walls, which takes some
+        milliseconds.
+
+        Args:
+            x: The map point's x.
+            z: The map point's z.
+
+        Example:
+            from proleak import input, ui, world
+
+            @input.click(button=1, on="ground")
+            def walk(ev):
+                for unit in world.selected():
+                    if not unit.can_reach(ev.world_x, ev.world_z):
+                        ui.toast(f"{unit.name} cannot go there")
+        """
+        _runtime.require_main("Unit.can_reach")
+        with mapped():
+            return bool(_runtime.bridge().UnitReaches(self.id, float(x), float(z)))
+
     @property
     def hp(self) -> float:
         """Health now."""

@@ -3,7 +3,7 @@ using ProLeak.Core.Events;
 
 namespace ProLeak.Core.Curated;
 
-/// <summary>Mouse and keyboard events, and what the game's page shows. Handlers observe; the game's own input still runs.</summary>
+/// <summary>Mouse and keyboard events, and what the game's page shows. Handlers observe, and the game's own input still runs, save for a click a pre handler cancels.</summary>
 public static class InputSpecs
 {
     public static readonly EventSpec Click = new("input.click", EventOrigin.Curated, new[]
@@ -14,7 +14,18 @@ public static class InputSpecs
         CuratedFields.Field("world_x", FieldType.Float, typeof(float), doc: "Map x under the cursor (NaN when nothing is hit)."),
         CuratedFields.Field("world_z", FieldType.Float, typeof(float), doc: "Map z under the cursor (NaN when nothing is hit)."),
         CuratedFields.Field("unit", FieldType.Integer, typeof(int), doc: "Unit under the cursor, None when there is none."),
-    }, cancellable: false, postOnly: true, doc: "The player clicks.");
+        CuratedFields.Field("shift", FieldType.Bool, typeof(bool), doc: "Shift held."),
+        CuratedFields.Field("ctrl", FieldType.Bool, typeof(bool), doc: "Control held."),
+        CuratedFields.Field("alt", FieldType.Bool, typeof(bool), doc: "Alt held."),
+    }, cancellable: true, doc: "The player presses a mouse button. Cancelled, the click selects, deselects and places nothing.");
+
+    public static readonly EventSpec Release = new("input.release", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("button", FieldType.Integer, typeof(int), doc: "0 left, 1 right, 2 middle."),
+        CuratedFields.Field("world_x", FieldType.Float, typeof(float), doc: "Map x under the cursor (NaN when nothing is hit)."),
+        CuratedFields.Field("world_z", FieldType.Float, typeof(float), doc: "Map z under the cursor (NaN when nothing is hit)."),
+        CuratedFields.Field("unit", FieldType.Integer, typeof(int), doc: "Unit under the cursor, None when there is none."),
+    }, cancellable: false, postOnly: true, doc: "The player releases a mouse button over the map after a click that did not drag, cancelled or not.");
 
     public static readonly EventSpec Hover = new("input.hover", EventOrigin.Curated, new[]
     {
@@ -83,5 +94,5 @@ public static class InputSpecs
         CuratedFields.Field("queue", FieldType.String, typeof(string), doc: "The game's queue, for example Normal (ranked), Classic or Custom."),
     }, cancellable: false, postOnly: true, doc: "A player's card shows on the loading screen. It fires again when the card's name or the queue changes.");
 
-    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked, TooltipShown, TooltipHidden, ProfileShown, ProfileHidden, LoadingPlayerShown };
+    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Release, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked, TooltipShown, TooltipHidden, ProfileShown, ProfileHidden, LoadingPlayerShown };
 }

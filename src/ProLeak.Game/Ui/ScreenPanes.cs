@@ -473,7 +473,8 @@ internal sealed class ScreenPanes
     /// Where the mouse is, as plugins read it: its place on the screen (fractions from the top
     /// left), the pane under it (null when the screen is not split, or between panes) and the map
     /// point it points at through that pane's camera (null off the map). While a mouse-look view
-    /// has the cursor, the mouse is the screen's centre, under the view's crosshair.
+    /// has the cursor, the mouse is the screen's centre, under the view's crosshair. The unit is the
+    /// living one under the cursor, null when there is none or the mouse is over the HUD.
     /// </summary>
     public string MouseJson()
     {
@@ -507,6 +508,7 @@ internal sealed class ScreenPanes
         return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
             ["x"] = mouse.x / Mathf.Max(Screen.width, 1), ["y"] = 1f - mouse.y / Mathf.Max(Screen.height, 1), ["pane"] = pane, ["map"] = point,
+            ["over_hud"] = MouseAim.OverHud, ["aiming"] = MouseAim.Aiming, ["unit"] = !MouseAim.OverHud && MouseAim.Unit is var unit && unit >= 0 ? unit : null,
         });
     }
 

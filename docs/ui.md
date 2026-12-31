@@ -177,8 +177,23 @@ units. Reusing the same name replaces the mark. `mark.move(x, z)` moves it and `
 removes it. All marks are removed when the player leaves the game.
 
 A ground line connects a unit or map point to another unit or point, or to the first unit's
-attack target (`"target"`). It follows moving units and renders below them. It hides when an
-endpoint is unavailable (a dead or invisible unit, or no target).
+attack target (`"target"`), or to the unit or ground under the mouse (`"mouse"`). It follows moving
+units and renders below them. It hides when an endpoint is unavailable (a dead or invisible unit,
+no target, or the mouse over the HUD).
+
+With `avoid_walls=True`, the line follows the path the unit walks around the map's walls when a
+[mode](modes.md) orders it with `avoid_walls=True`. The line hides when the unit cannot reach the endpoint, for
+example inside a wall. [`unit.can_reach(x, z)`](world.md) returns the same answer. To preview an order before the player clicks, draw a faint line to
+the mouse:
+
+```python
+ui.ground_line("preview", unit, "mouse", opacity=0.25,
+               avoid_walls=True)
+```
+
+`camera.mouse()` returns the unit under the mouse (`unit`), whether the mouse is over the HUD
+(`over_hud`) and whether the player is placing a fighter or aiming a spell or an ability
+(`aiming`). Use them to choose the line's color or to hide it.
 
 ## Boards and the waves bar
 

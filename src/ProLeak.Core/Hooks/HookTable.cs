@@ -54,9 +54,9 @@ public static class HookTable
         new HookTarget("unit.built", "Assets.Features.NewTower", "ShowTowerOnScoreboard", new[] { "unit.built" }, afterGameStart: true),
         new HookTarget("unit.removed", "Assets.Api.UnitApi", "ForceHideUnit", new[] { "unit.sold" }, afterGameStart: true),
         new HookTarget("hud.name", "Assets.States.Objects.HudUnitProperties", "Create", System.Array.Empty<string>(), afterGameStart: true),
-        new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }, afterGameStart: true),
+        new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click", "input.release" }, afterGameStart: true),
         new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }, afterGameStart: true),
-        new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
+        new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click", "input.release" }, afterGameStart: true),
         // The overload the two-argument one calls.
         new HookTarget("input.unitmenu", "Assets.Api.HudApi", "EnablePingChooser", Array.Empty<string>(), afterGameStart: true,
             parameters: new[] { "System.Boolean", "aag.Natives.Lib.Primitives.Point", "System.Boolean" }),

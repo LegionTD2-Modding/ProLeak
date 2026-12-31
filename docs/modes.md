@@ -652,6 +652,7 @@ filter matching events just like [`@on`](events-guide.md#only-some-dispatches):
 | `mercenary.hired` | `player`, `type`: when a player or bot hires a mercenary | |
 | `king.upgraded` | `player`, `side`, `upgrade` (`attack`, `regen` or `spell`), `stacks` (the king's count of that upgrade, this one included): when a player buys a king upgrade | |
 | `unit.order_done` | `unit`, `order` (`move` or `attack`): a move order (`order_move`, `order_route`) reaches its final point, or the target of an `order_attack` disappears. A new order or `controlled = False` cancels the previous order without raising this event | |
+| `unit.targeted` | `unit`, `target`: the unit starts moving toward or attacking a different target, chosen by its AI or set by an order. `target` is None when the unit no longer has a target | |
 
 `game.tick` and `unit.damaged` are raised only while a handler is subscribed.
 

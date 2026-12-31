@@ -220,6 +220,8 @@ public sealed class FakeGame : IGameServices
     }
     public void Unsplit() => Panes = null;
     public string MouseJson() => "{\"x\": 0.75, \"y\": 0.5, \"pane\": 1, \"map\": [22.5, 48.0]}";
+    /// <summary>Unit 7 reaches what stands left of x 50; no other unit reaches anything.</summary>
+    public bool UnitReaches(short unit, double x, double z) => unit == 7 && x < 50;
     public string RegionJson(string name) => name == "Spawn1" ? "[11.5, 97.5, 13.5, 99.5]" : "null";
     public Dictionary<long, short> Panels { get; } = new();
     public List<long> PanelsShown { get; } = new();

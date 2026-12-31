@@ -1,4 +1,5 @@
-"""Mouse and keyboard hooks. Handlers observe the input, and the game still handles it."""
+"""Mouse and keyboard hooks. Handlers observe the input, and the game still handles it unless a
+`pre` click handler cancels it."""
 from __future__ import annotations
 
 import math
@@ -17,9 +18,10 @@ _TARGETS = {
 }
 
 
-def click(fn: Handler | None = None, button: int = 0, on: str | None = None) -> Callable:
+def click(fn: Handler | None = None, button: int = 0, on: str | None = None, pre: bool = False) -> Callable:
     """Call `fn(ev)` on clicks of `button`. `ev` has screen and world positions and `ev.unit`, a
-    [Unit][proleak.world.Unit] (None when no unit is under the cursor).
+    [Unit][proleak.world.Unit] (None when no unit is under the cursor). `ev.shift`, `ev.ctrl` and
+    `ev.alt` are the modifiers held.
 
     Args:
         fn: Called with the click's event. None: `click` returns a decorator.
@@ -27,6 +29,12 @@ def click(fn: Handler | None = None, button: int = 0, on: str | None = None) -> 
         on: `"unit"`: only clicks on a unit. `"ground"`: only clicks on the map with no unit
             under the cursor (`ev.world_x` and `ev.world_z` the point). None: every click,
             off the map included.
+        pre: True runs the handler before the game handles the click. `ev.cancel()` there keeps
+            the click from the game: it selects, deselects and places nothing. The player can
+            still draw a selection box from that point.
+
+    The handler runs when the button is pressed, which may also start a selection box. Use
+    [release][proleak.input.release] to act only on a click that did not drag.
 
     The game reports these clicks, so none come while a
     [mouse-look view][proleak.camera.third_person] has the cursor. Watch `"Mouse0"` and
@@ -53,7 +61,44 @@ def click(fn: Handler | None = None, button: int = 0, on: str | None = None) -> 
             if wanted(ev):
                 f(ev)
         handler.__module__ = getattr(f, "__module__", handler.__module__)
-        _api.on("input.click", button=int(button))(handler)
+        _api.on("input.click", pre=pre, button=int(button))(handler)
+        return f
+    return register(fn) if fn is not None else register
+
+
+def release(fn: Handler | None = None, button: int = 0, on: str | None = None) -> Callable:
+    """Call `fn(ev)` when `button` is released over the map after a click that did not drag. A drag
+    draws the game's selection box and calls nothing. It also follows a click that a `pre`
+    [click][proleak.input.click] handler cancelled.
+
+    Args:
+        fn: Called with the event. `ev.unit`, `ev.world_x` and `ev.world_z` are what is under the
+            cursor. None: `release` returns a decorator.
+        button: The mouse button: 0 left, 1 right.
+        on: `"unit"`, `"ground"` or None, as for [click][proleak.input.click].
+
+    Example:
+        from proleak import input, log, world
+
+        @input.click(button=0, on="ground", pre=True)
+        def keep_selection(ev):
+            if world.selected():
+                ev.cancel()
+
+        @input.release(button=0, on="ground")
+        def send(ev):
+            log.info(f"to {ev.world_x:.0f}, {ev.world_z:.0f}")
+    """
+    if on not in _TARGETS:
+        raise ValueError(f"input.release: on is 'unit', 'ground' or None, not {on!r}")
+    wanted = _TARGETS[on]
+
+    def register(f):
+        def handler(ev):
+            if wanted(ev):
+                f(ev)
+        handler.__module__ = getattr(f, "__module__", handler.__module__)
+        _api.on("input.release", button=int(button))(handler)
         return f
     return register(fn) if fn is not None else register
 

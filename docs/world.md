@@ -109,6 +109,7 @@ expressed as a percentage. Leaked mercenaries also count, so it can exceed 100%.
 | `info` | the `UnitInfo` of the unit's type |
 | `name`, `legion`, `tier`, `role`, `attack_type`, `armor_type`, `evolves_to` | read from `info` |
 | `owner` | the owning `Player`, or None |
+| `can_reach(x, z)` | whether the unit can walk to the map point around the map's walls |
 | `is_mine`, `is_ally`, `is_enemy` | whether its owner is you (`world.me()`), a player of your team (you included) or a player of another team. All three are False for the wave's units and the kings, which no player owns |
 | `hp`, `max_hp`, `mana`, `max_mana`, `x`, `z`, `alive` | current state |
 | `upgrades` | the unit's upgrade ids |

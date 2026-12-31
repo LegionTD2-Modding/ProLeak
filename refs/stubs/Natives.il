@@ -935,6 +935,44 @@
   .field public static literal valuetype aag.Natives.TargetFilter Ranged = int32(0x08000000)
   .field public static literal valuetype aag.Natives.TargetFilter CannotBeHealed = int32(0x10000000)
 } // end of class aag.Natives.TargetFilter
+.class public auto ansi sealed aag.Natives.SquareFlag
+       extends [mscorlib]System.Enum
+{
+  .custom instance void [mscorlib]System.FlagsAttribute::.ctor() = {}
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype aag.Natives.SquareFlag None = int32(0x00000000)
+  .field public static literal valuetype aag.Natives.SquareFlag IsGround = int32(0x00000002)
+  .field public static literal valuetype aag.Natives.SquareFlag BlocksGround = int32(0x00000004)
+  .field public static literal valuetype aag.Natives.SquareFlag BlocksAir = int32(0x00000008)
+  .field public static literal valuetype aag.Natives.SquareFlag BlocksVision = int32(0x00000010)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable0 = int32(0x00000020)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable1 = int32(0x00000040)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable2 = int32(0x00000080)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable3 = int32(0x00000100)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable4 = int32(0x00000200)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable5 = int32(0x00000400)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable6 = int32(0x00000800)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable7 = int32(0x00001000)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable8 = int32(0x00002000)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable9 = int32(0x00004000)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable10 = int32(0x00008000)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable11 = int32(0x00010000)
+  .field public static literal valuetype aag.Natives.SquareFlag Buildable12 = int32(0x00020000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible0 = int32(0x00040000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible1 = int32(0x00080000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible2 = int32(0x00100000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible3 = int32(0x00200000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible4 = int32(0x00400000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible5 = int32(0x00800000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible6 = int32(0x01000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible7 = int32(0x02000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible8 = int32(0x04000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible9 = int32(0x08000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible10 = int32(0x10000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible11 = int32(0x20000000)
+  .field public static literal valuetype aag.Natives.SquareFlag Visible12 = int32(0x40000000)
+  .field public static literal valuetype aag.Natives.SquareFlag BlocksConstruction = int32(0x80000000)
+} // end of class aag.Natives.SquareFlag
 .class public auto ansi sealed aag.Natives.HudSection
        extends [mscorlib]System.Enum
 {
@@ -990,6 +1028,16 @@
   .field public static literal valuetype aag.Natives.ArmorType Arcane = int32(0x00000003)
   .field public static literal valuetype aag.Natives.ArmorType Fortified = int32(0x00000004)
 } // end of class aag.Natives.ArmorType
+.class public auto ansi sealed aag.Natives.MoveType
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype aag.Natives.MoveType None = int32(0x00000000)
+  .field public static literal valuetype aag.Natives.MoveType Ground = int32(0x00000001)
+  .field public static literal valuetype aag.Natives.MoveType Hover = int32(0x00000002)
+  .field public static literal valuetype aag.Natives.MoveType Air = int32(0x00000003)
+  .field public static literal valuetype aag.Natives.MoveType Ghost = int32(0x00000004)
+} // end of class aag.Natives.MoveType
 .class public auto ansi sealed aag.Natives.AttachmentPoint
        extends [mscorlib]System.Enum
 {
@@ -2222,6 +2270,24 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method UnitProperties::set_FighterUnit
+  .method public hidebysig specialname instance valuetype aag.Natives.MoveType
+          get_MoveType() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method UnitProperties::get_MoveType
+  .method public hidebysig specialname instance class aag.Natives.Lib.Primitives.Size
+          get_Size() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method UnitProperties::get_Size
   .method public hidebysig specialname instance float32
           get_VfxScaleMultiplier() cil managed
   {
@@ -2258,6 +2324,16 @@
     .get instance int16 aag.Natives.Lib.Properties.UnitProperties::get_FighterUnit()
     .set instance void aag.Natives.Lib.Properties.UnitProperties::set_FighterUnit(int16)
   } // end of property UnitProperties::FighterUnit
+  .property instance callconv(8) valuetype aag.Natives.MoveType
+          MoveType()
+  {
+    .get instance valuetype aag.Natives.MoveType aag.Natives.Lib.Properties.UnitProperties::get_MoveType()
+  } // end of property UnitProperties::MoveType
+  .property instance callconv(8) class aag.Natives.Lib.Primitives.Size
+          Size()
+  {
+    .get instance class aag.Natives.Lib.Primitives.Size aag.Natives.Lib.Properties.UnitProperties::get_Size()
+  } // end of property UnitProperties::Size
   .property instance callconv(8) float32 VfxScaleMultiplier()
   {
     .get instance float32 aag.Natives.Lib.Properties.UnitProperties::get_VfxScaleMultiplier()
@@ -6146,6 +6222,13 @@
 .class public abstract auto ansi sealed aag.Natives.Api.SquareApi
        extends [mscorlib]System.Object
 {
+  .method public hidebysig static valuetype aag.Natives.SquareFlag
+          GetSquareFlags(valuetype aag.Natives.Lib.Primitives.Point point) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SquareApi::GetSquareFlags
   .method public hidebysig static bool  IsSquareBuildable(uint16 player,
                                                           valuetype aag.Natives.Lib.Primitives.Point point) cil managed
   {

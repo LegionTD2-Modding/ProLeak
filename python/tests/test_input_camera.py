@@ -1,6 +1,6 @@
 import pytest
 
-from proleak import _runtime, camera, input as pl_input
+from proleak import _runtime, camera, input as pl_input, world
 
 
 def as_plugin(owner, fn):
@@ -190,10 +190,18 @@ def test_the_mouse_is_read_anywhere_with_its_pane_and_map_point(bridge):
     bridge.kind = "official_ranked"
     m = as_plugin("p.m", camera.mouse)
     assert (m["pane"], m["map"]) == (1, (22.5, 48.0))
+    assert (m["unit"], m["over_hud"], m["aiming"]) == (None, False, True)
     bridge.kind = "local"
     lanes, king = as_plugin("p.m", lambda: camera.split(2))
     assert (lanes.has_controls, king.has_controls) == (True, False)
     as_plugin("p.m", camera.unsplit)
+
+
+def test_a_unit_tells_whether_it_can_walk_to_a_point(bridge):
+    bridge.kind = "official_ranked"
+    bridge.reaching = {7}
+    reach = lambda unit, x: as_plugin("p.r", lambda: world.Unit(unit, 1).can_reach(x, 80))  # noqa: E731
+    assert (reach(7, 12.0), reach(7, 60.0), reach(8, 12.0)) == (True, False, False)
 
 
 def test_camera_invert_turns_the_games_inverted_camera_on_and_off(bridge):
@@ -278,4 +286,15 @@ def test_a_click_can_be_only_on_a_unit_or_only_on_the_ground(bridge):
     assert got == ["ground"]
     with pytest.raises(ValueError):
         pl_input.click(lambda ev: None, on="sky")
+    bridge.release_owner("p.cl")
+
+
+def test_a_click_is_heard_before_the_game_or_as_the_button_comes_up(bridge):
+    as_plugin("p.cl", lambda: pl_input.click(lambda ev: ev.cancel(), pre=True))
+    as_plugin("p.cl", lambda: pl_input.click(lambda ev: None))
+    as_plugin("p.cl", lambda: pl_input.release(lambda ev: None, on="ground"))
+    assert [(s[1], s[2]) for s in bridge.subscriptions.values() if s[0] == "p.cl"] == [
+        ("input.click", True), ("input.click", False), ("input.release", False)]
+    with pytest.raises(ValueError):
+        pl_input.release(lambda ev: None, on="sky")
     bridge.release_owner("p.cl")

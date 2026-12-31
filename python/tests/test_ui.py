@@ -364,9 +364,11 @@ def test_a_ground_line_runs_from_a_unit_or_a_point_to_another_or_to_the_target(b
     path = as_plugin("p.gl", lambda: ui.ground_line("aim", (1, 2), 9))
     assert not line.alive and bridge.ground[path._token]["data"]["from"] == {"x": 1.0, "z": 2.0}
     assert bridge.ground[path._token]["data"]["to"] == {"unit": 9}
+    aim = as_plugin("p.gl", lambda: ui.ground_line("way", 7, "mouse", opacity=0.3, avoid_walls=True))
+    assert bridge.ground[aim._token]["data"] == {"from": {"unit": 7}, "to": {"mouse": True}, "color": "#ffcc00", "walls": True}
     with pytest.raises(ValueError):
         as_plugin("p.gl", lambda: path.move(0, 0))
-    for start, end in (("target", 1), (1, "there"), (True, 1), (1, (1, 2, 3))):
+    for start, end in (("target", 1), ("mouse", 1), (1, "there"), (True, 1), (1, (1, 2, 3))):
         with pytest.raises(ValueError):
             as_plugin("p.gl", lambda s=start, e=end: ui.ground_line("bad", s, e))
     bridge.release_owner("p.gl")
