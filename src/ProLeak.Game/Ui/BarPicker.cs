@@ -14,8 +14,8 @@ using UnityEngine;
 namespace ProLeak.Game.Ui;
 
 /// <summary>
-/// In debug mode, a right click on a fighter of the bottom bar opens the fighters that are not on it
-/// (ui/barpicker.js), and a click on one puts it in that place (<see cref="BarSwap"/>). A right click
+/// In debug mode, a right click on a fighter of the bottom bar opens every fighter, those on it
+/// greyed out (ui/barpicker.js), and a click on another puts it in that place (<see cref="BarSwap"/>). A right click
 /// on anything else there stays the game's ping. Main thread.
 /// </summary>
 internal static class BarPicker
@@ -33,7 +33,7 @@ internal static class BarPicker
     /// <summary>A message for the game's page (JSON).</summary>
     public static event Action<string>? ToUi;
 
-    /// <summary>A right click on place <paramref name="place"/> of the bar: the page hears the fighters to offer, or none when the click is the game's.</summary>
+    /// <summary>A right click on place <paramref name="place"/> of the bar: the page hears the fighters to show, or none when the click is the game's.</summary>
     public static void Open(int place)
     {
         var bar = Bar();
@@ -50,28 +50,34 @@ internal static class BarPicker
         var player = ClientApi.GetLocalPlayer();
         var units = new List<object?>();
         var tiers = MapApi.GetBuildableTypes(returnClone: true);
+        // The legions in the game's order, the fighters only the Mastermind has last.
+        var legions = tiers.SelectMany(t => t).Select(LegionOf).Distinct().Select<string, object?>(legion =>
+        {
+            string name = MapApi.Get("legions", legion, "name");
+            string icon = MapApi.Get("legions", legion, "iconpath");
+            return new Dictionary<string, object?> { ["legion"] = legion, ["name"] = name, ["image"] = icon };
+        }).ToList();
         for (var tier = 0; tier < tiers.Length; tier++)
         {
-            foreach (var type in BarSwap.Offered(bar, tiers[tier]))
+            foreach (var type in tiers[tier])
             {
                 string icon = MapApi.Get(player, "units", type, "iconpath");
                 string role = MapApi.Get("units", type, "inforole");
-                int gold = MapApi.Get("units", type, "goldcost");
                 units.Add(new Dictionary<string, object?>
                 {
-                    ["unit"] = type, ["row"] = tier, ["image"] = icon, ["role"] = role == "role_none" ? "" : role,
-                    ["gold"] = gold,
+                    ["unit"] = type, ["row"] = tier, ["legion"] = LegionOf(type), ["image"] = icon, ["role"] = role == "role_none" ? "" : role,
+                    ["taken"] = bar.Contains(type),
                 });
             }
         }
         _open = true;
-        Send("bar.units", place, ("units", units));
+        Send("bar.units", place, ("units", units), ("legions", legions));
     }
 
     /// <summary>The mouse is on fighter <paramref name="type"/> of the list: the page hears the texts of the tooltip the bar would show for it.</summary>
     public static void Tip(int place, string type)
     {
-        if (Bar() is not { } bar || place < 1 || place > bar.Count || !BarSwap.Offered(bar, Pool()).Contains(type)) { return; }
+        if (Bar() is not { } bar || place < 1 || place > bar.Count || !Pool().Contains(type)) { return; }
         // Without the texts of the waves to come, which the bar prepares for its own fighters.
         var p = HudActions.HudActionProperties.CreateFromUnit(place, place, type, Localization.Fetch("deploy") + " ",
             HudApi.GetWaveNumber(), HudApi.GetNextWaveNumber(), skipCacheOthers: true);
@@ -132,6 +138,8 @@ internal static class BarPicker
 
     // True when the property cannot be read, so that a click never closes the list by mistake.
     private static bool OverHud => MouseOverHud?.GetValue(null) is not false;
+
+    private static string LegionOf(string type) => MapApi.Get("units", type, "legion");
 
     private static List<string> Pool() => MapApi.GetBuildableTypesCombined(returnClone: true);
 

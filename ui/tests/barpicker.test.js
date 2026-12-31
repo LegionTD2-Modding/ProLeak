@@ -5,6 +5,13 @@ const ProLeakBarPicker = require('../barpicker.js');
 
 const rect = (left, top, bottom) => () => ({ left, top, bottom });
 
+// The elements of a drawn tree that match, in order.
+function find(el, match) {
+  if (Array.isArray(el)) { return [].concat(...el.map((e) => find(e, match))); }
+  if (!el || !el.props) { return []; }
+  return (match(el) ? [el] : []).concat(find(el.children, match));
+}
+
 function node(parent) {
   const n = {
     parentNode: null, children: [], style: {}, attrs: {}, listeners: {},
@@ -56,19 +63,21 @@ function page() {
     return e;
   };
   return {
-    picker, sent, pinged, engine, win, box, press, unmounted: () => unmounted, buttons: () => drawn.children.map((c) => c.children.props),
-    size: () => drawn.props.style, outside: () => capture({ target: node(), button: 0 }), later: () => timers.splice(0).forEach((fn) => fn()),
+    picker, sent, pinged, engine, win, box, press, unmounted: () => unmounted, buttons: () => find(drawn, (e) => e.type === 'Action').map((e) => e.props),
+    rows: () => drawn.children, outside: () => capture({ target: node(), button: 0 }), later: () => timers.splice(0).forEach((fn) => fn()),
   };
 }
 
-const UNITS = [{ unit: 'a', row: 0, image: 'A.png', role: 'tank', gold: 15 }, { unit: 'b', row: 0, image: 'B.png', role: '', gold: 20 },
-  { unit: 'c', row: 2, image: 'C.png', role: '', gold: 50 }];
+const UNITS = [{ unit: 'a', row: 0, legion: 'grove', image: 'A.png', role: 'tank' },
+  { unit: 'b', row: 0, legion: 'mastermind', image: 'B.png', role: '' }, { unit: 'c', row: 2, legion: 'mastermind', image: 'C.png', role: '' },
+  { unit: 'd', row: 2, legion: 'mastermind', image: 'D.png', role: '', taken: true }];
+const LEGIONS = [{ legion: 'grove', image: 'Grove.png' }, { legion: 'mech', image: 'Mech.png' }, { legion: 'mastermind', image: 'Mastermind.png' }];
 
 function opened() {
   const p = page();
   p.picker.debug(true);
   p.win.bindings.rightClickAction(2);
-  p.picker.units({ place: 2, units: UNITS });
+  p.picker.units({ place: 2, units: UNITS, legions: LEGIONS });
   return p;
 }
 
@@ -87,12 +96,26 @@ test('a right click on the bar asks for the fighters in debug mode, and pings ot
   assert.strictEqual(p.box(), null);
 });
 
-test('the fighters stand over the bar, a row a tier, as the game\'s buttons without a tooltip yet', () => {
+test('the fighters stand over the bar, a row a tier and a column a legion, without a tooltip yet', () => {
   const p = opened();
-  assert.deepStrictEqual([p.box().style.left, p.box().style.bottom], ['100px', '100px']);
-  assert.deepStrictEqual(p.buttons().map((b) => [b.actionId, b.index, b.actionsPerRow, b.image, b.hideTooltip]),
-    [[1000, 1, 2, 'A.png', true], [1001, 2, 2, 'B.png', true], [1002, 3, 2, 'C.png', true]]);
-  assert.deepStrictEqual([p.size().width, p.size().height], ['124px', '124px']);
+  assert.deepStrictEqual([p.box().style.left, p.box().style.bottom], ['100px', '126px']);
+  assert.deepStrictEqual(p.buttons().map((b) => [b.actionId, b.image, b.hideTooltip]),
+    [[1000, 'A.png', true], [1001, 'B.png', true], [1002, 'C.png', true], [1003, 'D.png', true]]);
+  const images = (row) => find(row, (e) => e.type === 'img').map((e) => e.props.src);
+  // The legions with a fighter to offer, the last as wide as its two fighters of tier 3.
+  assert.deepStrictEqual(images(p.rows()[0]), ['hud/img/Grove.png', 'hud/img/Mastermind.png']);
+  assert.deepStrictEqual(find(p.rows()[0], (e) => /^legion/.test(e.props.className)).map((e) => e.props.style.width), ['3rem', '6rem']);
+  assert.deepStrictEqual(p.rows().slice(1).map(images), [['hud/img/small-icons/tier_1.png'], ['hud/img/small-icons/tier_3.png']]);
+  // The fighter on the bar is greyed out, and no fighter shows a price.
+  assert.deepStrictEqual(p.buttons().map((b) => [b.grayedOut, b.goldCost]), [[false, undefined], [false, undefined], [false, undefined], [true, undefined]]);
+});
+
+test('the list keeps clear of the bar at every interface scale', () => {
+  const p = page();
+  p.win.getUiScale = () => 2;
+  p.picker.debug(true);
+  p.picker.units({ place: 2, units: UNITS, legions: LEGIONS });
+  assert.strictEqual(p.box().style.bottom, '162px');
 });
 
 test('the mouse on a fighter asks for its tooltip once and opens it when it comes', () => {
@@ -125,6 +148,13 @@ test('a click picks the fighter, closes the list and never reaches the game\'s b
   assert.strictEqual(p.win.bindings.enableActionTooltip[1000], undefined);
 });
 
+test('a click on a fighter already on the bar picks nothing and leaves the list open', () => {
+  const p = opened();
+  assert.ok(p.press('d', 0).stopped);
+  assert.strictEqual(p.sent.length, 1);
+  assert.notStrictEqual(p.box(), null);
+});
+
 test('a click between the fighters does nothing, and a right click closes the list without a pick', () => {
   const p = opened();
   p.press(null, 0);
@@ -143,10 +173,10 @@ test('a click elsewhere closes the list, and the right click that closed it does
   p.win.bindings.rightClickAction(2);
   assert.strictEqual(p.sent.length, 2);
   // Another place opens at once, and so does the same place later.
-  p.picker.units({ place: 2, units: UNITS });
+  p.picker.units({ place: 2, units: UNITS, legions: LEGIONS });
   p.outside();
   p.win.bindings.rightClickAction(3);
-  p.picker.units({ place: 3, units: UNITS });
+  p.picker.units({ place: 3, units: UNITS, legions: LEGIONS });
   p.outside();
   p.later();
   p.win.bindings.rightClickAction(3);
@@ -157,6 +187,6 @@ test('debug mode ending closes the list, and an answer that comes later opens no
   const p = opened();
   p.picker.debug(false);
   assert.strictEqual(p.box(), null);
-  p.picker.units({ place: 2, units: UNITS });
+  p.picker.units({ place: 2, units: UNITS, legions: LEGIONS });
   assert.strictEqual(p.box(), null);
 });
