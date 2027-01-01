@@ -714,7 +714,8 @@ li.Action.proleak-cooling .action-gold-cost-inner img { -webkit-filter: grayscal
 .proleak-setup .proleak-setup-controls .button { box-sizing: border-box; margin: 0; padding: 0 1vh; height: 3.5vh; line-height: 3.4vh;
   font-size: 1.7vh; text-align: center; white-space: nowrap; background: rgba(38, 52, 60, 0.9); border: 1px solid rgba(181, 246, 241, 0.25);
   color: #b8c4c6; }
-.proleak-setup .proleak-setup-controls .button:hover { color: white; border-color: rgba(181, 246, 241, 0.84); }
+/* The game outlines a hovered button. It shows whole above its neighbors, the picked one included. */
+.proleak-setup .proleak-setup-controls .button:hover { position: relative; z-index: 2; color: white; border-color: rgba(181, 246, 241, 0.84); }
 .proleak-setup-segments { display: flex; }
 .proleak-setup .proleak-setup-segments .button { flex: 1; margin-left: -1px; }
 .proleak-setup .proleak-setup-segments .button.picked { position: relative; background: rgba(72, 122, 118, 0.95); border-color: #f3d36b; color: white; }

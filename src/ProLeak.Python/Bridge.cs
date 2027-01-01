@@ -789,7 +789,7 @@ public sealed partial class Bridge
     {
         RequireModsMenu("PlayLocally");
         Require();
-        if (ClassicCard(ClassicSeats(_s.Config.LocalTeams)) is { Enabled: false } card) { return card.Reason; }
+        if (ClassicCard(ClassicSeats(_s.Config.LocalTeams, _s.Config.LocalSettings.Experimental)) is { Enabled: false } card) { return card.Reason; }
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
 
@@ -803,7 +803,7 @@ public sealed partial class Bridge
         Require();
         var (choice, error) = LocalChoice.Parse(json);
         if (choice == null) { return error; }
-        if (ClassicCard(ClassicSeats(choice.Teams)) is { Enabled: false } card) { return card.Reason; }
+        if (ClassicCard(ClassicSeats(choice.Teams, choice.Experimental)) is { Enabled: false } card) { return card.Reason; }
         _s.SetLocalChoice(choice);
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
@@ -947,15 +947,18 @@ public sealed partial class Bridge
         ["subtitle"] = "Play on a local ProLeak server any mode you want.", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
         ["tooltip"] = "", ["hue"] = ClassicHue, ["info"] = "", ["info_popup"] = "", ["playing"] = false, ["setup"] = LocalChoice.Of(_s.Config).ToCard(),
         // The card opens the window that chooses the table, so it is judged on the largest one.
-        ["card"] = CardJson(ClassicCard(ClassicSeats(ProLeak.Server.SlotOption.LastWestSlot))),
+        ["card"] = CardJson(ClassicCard(ClassicSeats(ProLeak.Server.SlotOption.LastWestSlot, Array.Empty<string>()))),
     };
 
     private ProLeak.Core.Lobby.CardState ClassicCard(ProLeak.Core.Lobby.ModeSeats seats) =>
         ProLeak.Core.Lobby.CardStates.For(GameModes.LobbyView(), "ProLeak Local", seats, null);
 
-    // The classic game seats the player alone, or with players a side has open seats on both sides.
-    private static ProLeak.Core.Lobby.ModeSeats ClassicSeats(int? teams) => Modes.ModeHost.SeatsOf(
-        teams is { } perSide ? ProLeak.Server.MatchOptions.Teams(perSide) : Array.Empty<ProLeak.Server.SlotOption>());
+    // The classic game seats the player alone, or with players a side has open seats on each side
+    // that plays. A player of every lane has the west to themselves.
+    private static ProLeak.Core.Lobby.ModeSeats ClassicSeats(int? teams, IReadOnlyList<string> experimental) => Modes.ModeHost.SeatsOf(
+        teams is { } perSide
+            ? ProLeak.Server.MatchOptions.Teams(perSide, !experimental.Contains(CoreConfig.NoEnemyTeam), experimental.Contains(CoreConfig.EveryLane))
+            : Array.Empty<ProLeak.Server.SlotOption>());
 
     /// <summary>
     /// Starts a local game with a mode: the Mods menu plays any, a plugin its own by name. The
@@ -967,7 +970,7 @@ public sealed partial class Bridge
         Require();
         if (name == ProLeak.Python.Modes.ModeCatalog.ClassicId)
         {
-            return ClassicCard(ClassicSeats(_s.Config.LocalTeams)) is { Enabled: false } classic ? classic.Reason : _s.Game.PlayLocally(_s.Config.LocalSettings);
+            return ClassicCard(ClassicSeats(_s.Config.LocalTeams, _s.Config.LocalSettings.Experimental)) is { Enabled: false } classic ? classic.Reason : _s.Game.PlayLocally(_s.Config.LocalSettings);
         }
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
         if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }

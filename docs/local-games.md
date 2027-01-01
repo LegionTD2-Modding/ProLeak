@@ -296,7 +296,7 @@ games allow all players to build there from the start.
 ## Experimental features
 
 ```yaml
-local_experimental: [random_spawns, shared_luck]
+local_experimental: [random_spawns, shared_luck, no_enemy_team, every_lane]
 ```
 
 **Experimental features** in the game setup changes rules that the official game keeps fixed.
@@ -306,6 +306,8 @@ Select any number of them. Plugin game modes ignore them.
 |---|---|
 | `random_spawns` | [Random wave spawns](#random-wave-spawns) |
 | `shared_luck` | [Shared luck](#shared-luck) |
+| `no_enemy_team` | [No enemy team](#no-enemy-team) |
+| `every_lane` | [Control every lane](#control-every-lane) |
 
 ProLeak converts the former `local_random_spawns: true` setting to this list.
 
@@ -348,6 +350,39 @@ starts and saves it in the game's [recording](replay-your-games.md).
 
 With this feature, waves start on a whole second of game time, so a build phase can last up to one
 second longer.
+
+### No enemy team
+
+Only your team plays. In 2v2 and 4v4, ProLeak bots or [friends](#playing-with-friends) play your
+teammates' lanes. Each player's mercenaries attack that player's own lane.
+
+### Control every lane
+
+You play your whole team alone. Build in any of its lanes. Each lane has its own wave and is
+defended by the fighters standing in it.
+
+- Your starting gold, mythium, workers, supply, income and mercenary stock are multiplied by the
+  number of lanes, and so are the sandbox's grant and the Gold Rush payments. Worker and
+  mercenary prices do not change.
+- The recommended value is the total for your lanes. Your power score is the average of one lane,
+  so it compares with the scores of the other players.
+- Each wave, your mercenaries go to the enemy lanes one by one, in the order you hired them. In
+  4v4, four Snails send one Snail to each enemy lane, and a fifth goes to the first lane again.
+  Without an enemy team, they go to your own lanes the same way.
+- On the 4v4 map, building in a middle closes its two lanes, as it does online.
+- In a lobby, the player on the West team controls its lanes, and friends can play on the East team.
+  If nobody picks a team, ProLeak chooses the West player at random.
+
+Combine both features to practice two or four lanes without opponents, with or without the
+[sandbox](#sandbox):
+
+```yaml
+local_teams: 2v2
+local_experimental: [no_enemy_team, every_lane]
+```
+
+With **Solo** selected, neither feature changes the game. In 1v1, **Control every lane** has no
+effect, and **No enemy team** is the same as **Solo**.
 
 ## Special modes
 

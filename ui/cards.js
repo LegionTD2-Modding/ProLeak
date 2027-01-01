@@ -190,7 +190,8 @@ var ProLeakCards = (function () {
     x2: 'X2', no_t1s: 'No T1s', duel: 'Duel', chaos: 'Chaos', all_visible: 'All Visible', hybrid: 'Hybrid', prophet: 'Prophet',
     team_mercenaries: 'Team Mercenaries', fog: 'Fog', no_saving: 'No Saving', extra_gold: 'Extra Gold', mastermind: 'Mastermind',
   };
-  var ExperimentalNames = { random_spawns: 'Random wave spawns', shared_luck: 'Shared luck' };
+  var ExperimentalNames = { random_spawns: 'Random wave spawns', shared_luck: 'Shared luck', no_enemy_team: 'No enemy team',
+    every_lane: 'Control every lane' };
   // Each row's text in its "?" tooltip.
   var Help = {
     players: 'In Solo you play alone. 1v1 seats one ProLeak bot against you; 2v2 and 4v4 fill every other seat '
@@ -199,7 +200,9 @@ var ProLeakCards = (function () {
       + '(greedisgood, -wave N, -builder N and more).',
     experimental: 'Any number of them play together. Random wave spawns: each row of a wave and each boss comes at a random '
       + 'spot across the cave, the same on every lane and every wave. Shared luck: in each wave, units of the same type roll '
-      + 'the same dodges, damage and procs in the same order on every lane, and a wave played again with the same build rolls the same.',
+      + 'the same dodges, damage and procs in the same order on every lane, and a wave played again with the same build rolls the same. '
+      + 'No enemy team: only your team plays, and your mercenaries attack your own side. Control every lane: you play your whole '
+      + 'team alone, with the gold, mythium, workers and supply of every lane, and your mercenaries go to the enemy lanes one by one. Together they make a sandbox of two or four lanes.',
     modes: 'The special and arcade modes of the game\'s own queues, Gold Rush and Income and Chill. Off, the game plays its '
       + 'plain rules.',
     special: 'One special mode of the classic rotation, such as Giga Mercs or Leak 2 Win. None plays the plain rules.',

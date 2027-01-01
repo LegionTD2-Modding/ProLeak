@@ -128,6 +128,23 @@ public class LocalPlayBridgeTests : IDisposable
     }
 
     [Fact]
+    public void TheLaneFeaturesDecideTheSeatsOfTheLobby()
+    {
+        string? Play(int teams, string features) => AsCore(() => _f.Runtime.Bridge.PlayClassic(
+            Plain.Replace("\"teams\":null", "\"teams\":" + teams).Replace("\"experimental\":[]", "\"experimental\":[" + features + "]")));
+        InLobby(others: 2);
+        Assert.Equal("ProLeak Local is for 2 players. The lobby has 3.", Play(2, "\"no_enemy_team\""));
+        Assert.Equal("ProLeak Local is for 1 player. The lobby has 3.", Play(4, "\"no_enemy_team\",\"every_lane\""));
+        Assert.Equal(0, _f.Game.LocalPlays);
+        // One player has the west, and friends may play the east.
+        Assert.Null(Play(2, "\"every_lane\""));
+        Assert.Equal(new[] { "every_lane" }, _f.Game.Local!.Experimental);
+        InLobby(others: 1);
+        Assert.Null(Play(2, "\"no_enemy_team\""));
+        Assert.Equal(2, _f.Game.LocalPlays);
+    }
+
+    [Fact]
     public void TwoFriendsMayBothPlayEast()
     {
         InLobby(others: 1, team: Team.East);

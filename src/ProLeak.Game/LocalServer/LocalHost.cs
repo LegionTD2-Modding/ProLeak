@@ -177,7 +177,7 @@ internal sealed partial class LocalHost
         // Unnamed, the map is the one the lanes call for. A mode seats its lanes as it is set up,
         // so it is set up on the classic map, and again on the 2v2 map when its lanes fit there.
         var maps = settings.Map is { } named ? new[] { named }
-            : prepare == null ? new[] { MatchOptions.MapFor(settings.Teams is { } teams ? MatchOptions.Teams(teams) : Array.Empty<SlotOption>()) }
+            : prepare == null ? new[] { MatchOptions.MapFor(TableOf(settings)) }
             : new[] { LocalMatch.DefaultMap, MatchOptions.TwoVersusTwoMap };
         var files = maps.Select(m => (Name: m, File: MapPath(m))).ToList();
         AwayFromFrame("start", () => files.Select(f => Prepare(settings, f.Name, f.File)).ToList(), setups => Start(playFabId, setups, mode, prepare, connect));
@@ -321,6 +321,12 @@ internal sealed partial class LocalHost
         public string? Timing;
     }
 
+    // Who plays which lane. No team size is the player alone.
+    private static IReadOnlyList<SlotOption> TableOf(ProLeak.Core.Config.LocalSettings settings) => settings.Teams is not { } perSide
+        ? Array.Empty<SlotOption>()
+        : MatchOptions.Teams(perSide, !settings.Experimental.Contains(ProLeak.Core.Config.CoreConfig.NoEnemyTeam),
+            settings.Experimental.Contains(ProLeak.Core.Config.CoreConfig.EveryLane));
+
     private Setup Prepare(ProLeak.Core.Config.LocalSettings settings, string mapName, string mapFile)
     {
         var setup = new Setup { Name = mapName };
@@ -374,8 +380,8 @@ internal sealed partial class LocalHost
             var before = clock.ElapsedMilliseconds;
             o.RollTables = RollTables(setup.Warnings);
             tablesMs = clock.ElapsedMilliseconds - before;
-            // The player and idle lanes on both sides.
-            if (settings.Teams is { } teams) { o.Slots = MatchOptions.Teams(teams); }
+            o.Slots = TableOf(settings);
+            o.EveryLane = o.Slots.Any(s => s.HeldBy > 0);
         }
         catch (MapDataException e)
         {

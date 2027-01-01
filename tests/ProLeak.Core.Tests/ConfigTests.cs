@@ -717,7 +717,7 @@ budgets:
         Assert.Equal(new[] { "shared_luck", "random_spawns" }, CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.Experimental);
         var bad = CoreConfig.Load(Write("bad.yml", "local_experimental: [luck]\n"));
         Assert.Empty(bad.LocalSettings.Experimental);
-        Assert.Contains("local_experimental: expected a list of random_spawns, shared_luck", bad.Warnings);
+        Assert.Contains("local_experimental: expected a list of random_spawns, shared_luck, no_enemy_team, every_lane", bad.Warnings);
     }
 
     [Theory]

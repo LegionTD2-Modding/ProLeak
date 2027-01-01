@@ -290,6 +290,24 @@ test('Gold Rush turns on whatever the players, the 2v2 map included', () => {
   }
 });
 
+test('a hovered control shows whole above the picked one beside it', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = (selector) => css.slice(css.indexOf(selector + ' {')).split('}')[0];
+  const layer = (text) => Number((/z-index: (\d+)/.exec(text) || [0, 0])[1]);
+  const hovered = rule('.proleak-setup .proleak-setup-controls .button:hover');
+  assert.match(hovered, /position: relative/);
+  assert.ok(layer(hovered) > layer(rule('.proleak-setup .proleak-setup-segments .button.picked')));
+  assert.ok(layer(hovered) < layer(rule('.proleak-setup-dropdown .dropdown-panel')));
+});
+
+test('the experimental features of the lanes show by name and play with any team size', () => {
+  const names = ['random_spawns', 'shared_luck', 'no_enemy_team', 'every_lane'];
+  const t = setupWindow(Object.assign({}, SETUP, { teams: 2, experimental_names: names, experimental: ['no_enemy_team', 'every_lane'] }));
+  assert.ok(t.byText('No enemy team, Control every lane'));
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual([t.played[0][0].teams, t.played[0][0].cheats, t.played[0][0].experimental], [2, false, ['no_enemy_team', 'every_lane']]);
+});
+
 test('the experimental features tick in a dropdown with the game modes off, open as last set, and Reset unticks them', () => {
   const t = setupWindow(SETUP);
   assert.ok(t.byText('Experimental features'));

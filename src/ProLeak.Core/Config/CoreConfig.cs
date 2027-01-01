@@ -253,8 +253,12 @@ public sealed class CoreConfig
     public const string RandomSpawns = "random_spawns";
     /// <summary>Every unit of a type rolls the same random effects in a wave, on every lane, all from the game's seed.</summary>
     public const string SharedLuck = "shared_luck";
+    /// <summary>The player's team plays without an enemy team, and each lane's mercenaries come down the lanes of its own side.</summary>
+    public const string NoEnemyTeam = "no_enemy_team";
+    /// <summary>The player plays every lane of their team, with that many times one player's economy.</summary>
+    public const string EveryLane = "every_lane";
     /// <summary>The experimental features a local game can play with.</summary>
-    public static readonly IReadOnlyList<string> LocalExperimentalNames = new[] { RandomSpawns, SharedLuck };
+    public static readonly IReadOnlyList<string> LocalExperimentalNames = new[] { RandomSpawns, SharedLuck, NoEnemyTeam, EveryLane };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>What every bot of a local game picks (<c>forsaken</c>, <c>mastermind:aristocrat</c>...); none, the Mastermind with a playstyle at random.</summary>
