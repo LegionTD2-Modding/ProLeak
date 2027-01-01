@@ -1012,7 +1012,7 @@ public sealed partial class Bridge
             catch (PythonException e) { return $"the mode {entry.Id} could not pick its map: {e.Message}"; }
         }
         var settings = new LocalSettings(s.GameElo, map, s.AutoPick, s.AutoPickSeconds, null, sandbox: false,
-            maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
+            maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal, seed: s.Seed);
         // The mode's assets load while its server starts.
         _s.Game.AssetPrecache(entry.Assets, screen: false);
         return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o, seated, values));

@@ -660,14 +660,12 @@ budgets:
     [InlineData("local_maphack_shows_king")]
     [InlineData("local_show_all_ready")]
     [InlineData("local_seasonal")]
-    [InlineData("local_random_spawns")]
     public void AWayPastTheGamesIsOffUnlessReadSavedAndGivenToLocalGames(string key)
     {
         bool Of(LocalSettings s) => key switch
         {
             "local_show_all_ready" => s.ShowAllReady,
             "local_seasonal" => s.Seasonal,
-            "local_random_spawns" => s.RandomSpawns,
             _ => s.MaphackShowsKing,
         };
         Assert.False(Of(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings));
@@ -706,6 +704,50 @@ budgets:
         Assert.Contains(bad.Warnings, w => w.StartsWith("local_special_mode: expected one of super_fiesta, ordered_chaos", StringComparison.Ordinal));
         Assert.Equal("leak_2_win", CoreConfig.Load(Write("leak.yml", "local_special_mode: leak_2_win\n")).LocalSettings.SpecialMode);
         Assert.Equal("lizard_invasion", CoreConfig.Load(Write("lizards.yml", "local_special_mode: lizard_invasion\n")).LocalSettings.SpecialMode);
+    }
+
+    [Fact]
+    public void LocalExperimentalFeaturesAreReadSavedAndGivenToLocalGames()
+    {
+        Assert.Empty(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.Experimental);
+        var c = CoreConfig.Load(Write("features.yml", "local_experimental: [shared_luck, random_spawns, shared_luck]\n"));
+        Assert.Empty(c.Warnings);
+        Assert.Equal(new[] { "shared_luck", "random_spawns" }, c.LocalSettings.Experimental);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.Equal(new[] { "shared_luck", "random_spawns" }, CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.Experimental);
+        var bad = CoreConfig.Load(Write("bad.yml", "local_experimental: [luck]\n"));
+        Assert.Empty(bad.LocalSettings.Experimental);
+        Assert.Contains("local_experimental: expected a list of random_spawns, shared_luck", bad.Warnings);
+    }
+
+    [Theory]
+    [InlineData("local_random_spawns: true\n", new[] { "random_spawns" })]
+    [InlineData("local_random_spawns: false\n", new string[0])]
+    [InlineData("local_random_spawns: true\nlocal_experimental: [random_spawns, shared_luck]\n", new[] { "random_spawns", "shared_luck" })]
+    [InlineData("local_experimental: [random_spawns]\nlocal_random_spawns: true\n", new[] { "random_spawns" })]
+    public void TheFormerRandomSpawnsKeyBecomesAnExperimentalFeature(string yml, string[] features)
+    {
+        var c = CoreConfig.Load(Write("former.yml", yml));
+        Assert.Empty(c.Warnings);
+        Assert.Equal(features, c.LocalSettings.Experimental);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.DoesNotContain("local_random_spawns", File.ReadAllText(Path.Combine(_dir, "saved.yml")));
+        Assert.Equal(features, CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.Experimental);
+        Assert.Contains("local_random_spawns: expected true or false", CoreConfig.Load(Write("bad.yml", "local_random_spawns: often\n")).Warnings);
+    }
+
+    [Fact]
+    public void ALocalSeedIsReadSavedAndGivenToLocalGames()
+    {
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.Seed);
+        var c = CoreConfig.Load(Write("seed.yml", "local_seed: -2112370840\n"));
+        Assert.Empty(c.Warnings);
+        Assert.Equal(-2112370840, c.LocalSettings.Seed);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.Equal(-2112370840, CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.Seed);
+        var bad = CoreConfig.Load(Write("bad.yml", "local_seed: lucky\n"));
+        Assert.Null(bad.LocalSettings.Seed);
+        Assert.Contains(bad.Warnings, w => w.StartsWith("local_seed: expected a whole number", StringComparison.Ordinal));
     }
 
     [Fact]

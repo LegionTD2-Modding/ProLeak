@@ -714,9 +714,14 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
         try
         {
             c.LocalSeasonal = c.LocalShowAllReady = c.LocalMaphackShowsKing = true;
+            c.LocalSeed = 77;
+            c.LocalExperimental.Add(ProLeak.Core.Config.CoreConfig.SharedLuck);
             Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:any")));
             Assert.Null(_f.Game.Local!.Map);
             Assert.True(_f.Game.Local.Seasonal && _f.Game.Local.ShowAllReady && _f.Game.Local.MaphackShowsKing);
+            // A mode plays from the seed set, and without the experimental features.
+            Assert.Equal(77, _f.Game.Local.Seed);
+            Assert.Empty(_f.Game.Local.Experimental);
             c.LocalMap = "legiontd2";
             Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:any")));
             Assert.Equal("legiontd2", _f.Game.Local!.Map);
@@ -726,6 +731,8 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
         finally
         {
             c.LocalSeasonal = c.LocalShowAllReady = c.LocalMaphackShowsKing = false;
+            c.LocalSeed = null;
+            c.LocalExperimental.Clear();
             c.LocalMap = null;
         }
     }

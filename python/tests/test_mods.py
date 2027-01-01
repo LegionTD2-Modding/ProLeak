@@ -926,7 +926,7 @@ def test_a_friends_steam_change_redraws_only_the_open_invite_list(bridge):
 SETUP = {
     "teams": 2,
     "cheats": True,
-    "random_spawns": False,
+    "experimental": ["shared_luck"],
     "special_mode": None,
     "arcade_modes": ["fog"],
     "gold_rush": False,

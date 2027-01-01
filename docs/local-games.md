@@ -15,14 +15,14 @@ teams against bots using the official rules, the sandbox, special modes or custo
    rules. Each other card is a plugin's [game mode](modes.md).
 3. The ProLeak Local card opens the game setup. Choose a team size (**Solo**, **1v1**, **2v2**
    or **4v4**, see [Teams and bots](#teams-and-bots)). Enable **Cheats** for the
-   [sandbox](#sandbox), **Random wave spawns** for
-   [random spawn positions](#random-wave-spawns), or **Game modes** to select a
+   [sandbox](#sandbox), select [experimental features](#experimental-features), or enable
+   **Game modes** to select a
    [special mode, arcade modes](#special-modes), Gold Rush or Income and Chill. The "?" beside
    each row explains it. Press **Play**.
 4. ProLeak prepares the game, and the loading screen opens with ProLeak's logo.
 
 The setup window saves and restores your choices using `local_teams`, `local_sandbox`,
-`local_random_spawns`, `local_special_mode`, `local_arcade_modes`, `local_gold_rush` and
+`local_experimental`, `local_special_mode`, `local_arcade_modes`, `local_gold_rush` and
 `local_income_and_chill` in `ProLeak/config/proleak.yml`. Other `local_*` keys configure
 additional options. ProLeak reads the file at startup, so manual edits require a restart.
 Example: a 2v2 sandbox against bots:
@@ -293,11 +293,23 @@ games allow all players to build there from the start.
 - When partners build in the middle, both waves move there, and the partners leak and clear
   together.
 
-## Random wave spawns
+## Experimental features
 
 ```yaml
-local_random_spawns: true
+local_experimental: [random_spawns, shared_luck]
 ```
+
+**Experimental features** in the game setup changes rules that the official game keeps fixed.
+Select any number of them. Plugin game modes ignore them.
+
+| Name | Feature |
+|---|---|
+| `random_spawns` | [Random wave spawns](#random-wave-spawns) |
+| `shared_luck` | [Shared luck](#shared-luck) |
+
+ProLeak converts the former `local_random_spawns: true` setting to this list.
+
+### Random wave spawns
 
 Wave units normally spawn in rows of two, one on each side of the cave's center. With this option,
 each row spawns at two random positions across the cave, so both units can be on the same side.
@@ -306,7 +318,36 @@ walls. The two units of a row always keep a small distance from each other.
 
 ProLeak draws the positions once per game. Every lane gets the same positions, and each row keeps
 its positions on every wave, so wave 1 shows what to expect. Spawn times and order do not change,
-and mercenaries spawn as usual. Plugin game modes ignore this option.
+and mercenaries spawn as usual.
+
+### Shared luck
+
+In each wave, all units of the same type get the same random results in the same order, on every
+lane. If one player's Yozora dodges the first two attacks and takes the next four, every Yozora
+does. This covers dodges, damage ranges, chance-based stuns and bonus damage, clones and the Rift
+Trader's items, for fighters, wave units, mercenaries and kings.
+
+Effects that depend on the surrounding units, such as an attack on a random unit nearby, still
+differ from unit to unit.
+
+Each game has one seed. ProLeak derives a seed for each wave from it, then one for each unit type.
+The same build against the same wave and mercenaries therefore always fights the same way, random
+targets included. It does not matter when the wave starts, which waves came before, what the other
+lanes do or in which order you placed your fighters. In the [sandbox](#sandbox), use `-wave N` to
+replay a wave with the same build.
+
+To replay a wave in another game, set the seed of the first one:
+
+```yaml
+local_seed: 123456
+```
+
+Every local game then uses this seed, including games started from plugin game modes. Remove the
+setting to get a new seed for each game. ProLeak writes the seed to its log when a local game
+starts and saves it in the game's [recording](replay-your-games.md).
+
+With this feature, waves start on a whole second of game time, so a build phase can last up to one
+second longer.
 
 ## Special modes
 

@@ -344,7 +344,9 @@ internal sealed partial class LocalHost
             o.Sandbox = settings.Sandbox;
             o.GoldRush = settings.GoldRush;
             o.IncomeAndChill = settings.IncomeAndChill;
-            o.RandomSpawns = settings.RandomSpawns;
+            o.RandomSpawns = settings.Experimental.Contains(ProLeak.Core.Config.CoreConfig.RandomSpawns);
+            o.SharedLuck = settings.Experimental.Contains(ProLeak.Core.Config.CoreConfig.SharedLuck);
+            o.RandomSeed = settings.Seed;
             o.ShowAllReady = settings.ShowAllReady;
             o.SpecialMode = OfficialModes.SpecialMode(settings.SpecialMode);
             o.ArcadeModes = OfficialModes.ArcadeModesOf(settings.ArcadeModes);
@@ -434,8 +436,8 @@ internal sealed partial class LocalHost
         // The starting workers and income are the client's constant and ProLeak's own (no data file holds them).
         o.StartingWorkers = Constants.StartingWorkers;
         o.Income = 0;
-        // Each game's own seed, from its mode, its players and its start; a recording names it.
-        o.RandomSeed = MatchSeed.Of(mode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
+        // Each game's own seed, from its mode, its players and its start, unless the settings give one; a recording names it.
+        o.RandomSeed ??= MatchSeed.Of(mode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
         Mode = o.Mode?.Id;
         Seed = o.RandomSeed;
         _map = map;
@@ -449,7 +451,7 @@ internal sealed partial class LocalHost
         _matchClock = new MatchClock();
         _server = server;
         Active = this;
-        Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}, seed {o.RandomSeed}");
         GameLogMarks.MarkServerLog();
         if (lobby != null)
         {

@@ -228,8 +228,10 @@ public sealed class CoreConfig
     public bool LocalGoldRush { get; set; }
     /// <summary>Local games play the classic rotation's Income and Chill mode (<c>local_income_and_chill:</c>).</summary>
     public bool LocalIncomeAndChill { get; set; }
-    /// <summary>Local games draw where each row of a wave comes at random, once for the game and the same on every lane (<c>local_random_spawns:</c>).</summary>
-    public bool LocalRandomSpawns { get; set; }
+    /// <summary>The experimental features local games play with (<c>local_experimental: [random_spawns, shared_luck]</c>); none by default.</summary>
+    public IList<string> LocalExperimental { get; } = new List<string>();
+    /// <summary>The seed every local game starts from (<c>local_seed:</c>); none, each game gets its own.</summary>
+    public int? LocalSeed { get; set; }
     /// <summary>Under a local game's maphack the enemy king stays in view through the build phases (<c>local_maphack_shows_king:</c>).</summary>
     public bool LocalMaphackShowsKing { get; set; }
     /// <summary>A local game shows the full ready count before the wave starts (<c>local_show_all_ready:</c>).</summary>
@@ -247,6 +249,12 @@ public sealed class CoreConfig
     {
         "x2", "no_t1s", "duel", "chaos", "all_visible", "hybrid", "prophet", "team_mercenaries", "fog", "no_saving", "extra_gold", "mastermind",
     };
+    /// <summary>Each row of a wave, and its boss, comes at spots drawn at random for the whole game, the same on every lane.</summary>
+    public const string RandomSpawns = "random_spawns";
+    /// <summary>Every unit of a type rolls the same random effects in a wave, on every lane, all from the game's seed.</summary>
+    public const string SharedLuck = "shared_luck";
+    /// <summary>The experimental features a local game can play with.</summary>
+    public static readonly IReadOnlyList<string> LocalExperimentalNames = new[] { RandomSpawns, SharedLuck };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>What every bot of a local game picks (<c>forsaken</c>, <c>mastermind:aristocrat</c>...); none, the Mastermind with a playstyle at random.</summary>
@@ -258,7 +266,7 @@ public sealed class CoreConfig
 
     /// <summary>The settings a local game starts with.</summary>
     public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode, LocalGoldRush,
-        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal, LocalArcadeModes.ToList(), LocalRandomSpawns);
+        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal, LocalArcadeModes.ToList(), LocalExperimental.ToList(), LocalSeed);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -483,8 +491,23 @@ public sealed class CoreConfig
                     else { c._warnings.Add("local_income_and_chill: expected true or false"); }
                     break;
                 case "local_random_spawns":
-                    if (scalar == "true" || scalar == "false") { c.LocalRandomSpawns = scalar == "true"; }
-                    else { c._warnings.Add("local_random_spawns: expected true or false"); }
+                    // Read from older configs and saved as local_experimental.
+                    if (scalar == "true" && !c.LocalExperimental.Contains(RandomSpawns)) { c.LocalExperimental.Add(RandomSpawns); }
+                    else if (scalar is not ("true" or "false")) { c._warnings.Add("local_random_spawns: expected true or false"); }
+                    break;
+                case "local_experimental":
+                    if (kv.Value is YamlSequenceNode features && features.Children.All(m => m is YamlScalarNode { Value: { } name } && LocalExperimentalNames.Contains(name)))
+                    {
+                        foreach (var m in features.Children.OfType<YamlScalarNode>())
+                        {
+                            if (!c.LocalExperimental.Contains(m.Value!)) { c.LocalExperimental.Add(m.Value!); }
+                        }
+                    }
+                    else { c._warnings.Add("local_experimental: expected a list of " + string.Join(", ", LocalExperimentalNames)); }
+                    break;
+                case "local_seed":
+                    if (int.TryParse(scalar, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var seed)) { c.LocalSeed = seed; }
+                    else { c._warnings.Add("local_seed: expected a whole number from -2147483648 to 2147483647"); }
                     break;
                 case "local_special_mode":
                     if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
@@ -619,7 +642,8 @@ public sealed class CoreConfig
         if (LocalArcadeModes.Count > 0) { root.Add("local_arcade_modes", new YamlSequenceNode(LocalArcadeModes.Select(m => new YamlScalarNode(m)))); }
         if (LocalGoldRush) { root.Add("local_gold_rush", "true"); }
         if (LocalIncomeAndChill) { root.Add("local_income_and_chill", "true"); }
-        if (LocalRandomSpawns) { root.Add("local_random_spawns", "true"); }
+        if (LocalExperimental.Count > 0) { root.Add("local_experimental", new YamlSequenceNode(LocalExperimental.Select(m => new YamlScalarNode(m)))); }
+        if (LocalSeed is { } localSeed) { root.Add("local_seed", localSeed.ToString(CultureInfo.InvariantCulture)); }
         if (LocalMaphackShowsKing) { root.Add("local_maphack_shows_king", "true"); }
         if (LocalShowAllReady) { root.Add("local_show_all_ready", "true"); }
         if (LocalSeasonal) { root.Add("local_seasonal", "true"); }

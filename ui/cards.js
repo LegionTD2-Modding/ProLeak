@@ -190,14 +190,16 @@ var ProLeakCards = (function () {
     x2: 'X2', no_t1s: 'No T1s', duel: 'Duel', chaos: 'Chaos', all_visible: 'All Visible', hybrid: 'Hybrid', prophet: 'Prophet',
     team_mercenaries: 'Team Mercenaries', fog: 'Fog', no_saving: 'No Saving', extra_gold: 'Extra Gold', mastermind: 'Mastermind',
   };
+  var ExperimentalNames = { random_spawns: 'Random wave spawns', shared_luck: 'Shared luck' };
   // Each row's text in its "?" tooltip.
   var Help = {
     players: 'In Solo you play alone. 1v1 seats one ProLeak bot against you; 2v2 and 4v4 fill every other seat '
       + 'with ProLeak bots. Two players a side or fewer play on the 2v2 map, four on the classic map.',
     cheats: 'The sandbox: 10000 gold and mythium, an hour to build before wave 1, and its chat commands '
       + '(greedisgood, -wave N, -builder N and more).',
-    randomSpawns: 'Each row of a wave comes at random spots across the cave, and so do the bosses. The spots are drawn once '
-      + 'at the start: every lane gets the same ones, and they stay the same on every wave. Wave 1 shows them.',
+    experimental: 'Any number of them play together. Random wave spawns: each row of a wave and each boss comes at a random '
+      + 'spot across the cave, the same on every lane and every wave. Shared luck: in each wave, units of the same type roll '
+      + 'the same dodges, damage and procs in the same order on every lane, and a wave played again with the same build rolls the same.',
     modes: 'The special and arcade modes of the game\'s own queues, Gold Rush and Income and Chill. Off, the game plays its '
       + 'plain rules.',
     special: 'One special mode of the classic rotation, such as Giga Mercs or Leak 2 Win. None plays the plain rules.',
@@ -213,7 +215,7 @@ var ProLeakCards = (function () {
   // What the window sends: the game modes off leave every mode out.
   function choiceOf(s) {
     return {
-      teams: s.teams, cheats: s.cheats, random_spawns: s.randomSpawns, special_mode: s.modes ? s.special : null,
+      teams: s.teams, cheats: s.cheats, experimental: s.experimental.slice(), special_mode: s.modes ? s.special : null,
       arcade_modes: s.modes ? s.arcade.slice() : [],
       gold_rush: s.modes && s.goldRush, income_and_chill: s.modes && s.incomeAndChill,
     };
@@ -319,7 +321,7 @@ var ProLeakCards = (function () {
         var arcade = (c.arcade_modes || []).slice();
         var teams = Teams.some(function (t) { return t[0] === c.teams; }) ? c.teams : null;
         return {
-          teams: teams, cheats: !!c.cheats, randomSpawns: !!c.random_spawns, special: c.special_mode || null, arcade: arcade,
+          teams: teams, cheats: !!c.cheats, experimental: (c.experimental || []).slice(), special: c.special_mode || null, arcade: arcade,
           goldRush: !!c.gold_rush, incomeAndChill: !!c.income_and_chill, open: null,
           modes: !!(c.special_mode || arcade.length || c.gold_rush || c.income_and_chill),
         };
@@ -334,11 +336,23 @@ var ProLeakCards = (function () {
           return ui.dropdown(s.open === name, function (on) { self.setState({ open: on ? name : null }); }, label, items, pick, ticks);
         }
 
+        // A row whose dropdown ticks any number of `names` into the state's `key`, in the order they are listed.
+        function ticks(label, help, key, names, shown) {
+          var items = names.map(function (m) { return [m, nameOf(shown, m), s[key].indexOf(m) >= 0]; });
+          var ticked = items.filter(function (i) { return i[2]; }).map(function (i) { return i[1]; });
+          return row(label, help, dropdown(key, ticked.length ? ticked.join(', ') : 'None', items, function (m) {
+            var on = self.state[key].indexOf(m) < 0;
+            var change = {};
+            change[key] = names.filter(function (n) { return n === m ? on : self.state[key].indexOf(n) >= 0; });
+            self.setState(change);
+          }, true));
+        }
+
         var rows = [
           row('Players', Help.players, ui.segments(Teams.map(function (t) { return [t[0], t[1], s.teams === t[0]]; }),
             function (teams) { self.setState({ teams: teams }); })),
           row('Cheats', Help.cheats, toggle(s.cheats, flip('cheats'))),
-          row('Random wave spawns', Help.randomSpawns, toggle(s.randomSpawns, flip('randomSpawns'))),
+          ticks('Experimental features', Help.experimental, 'experimental', c.experimental_names || [], ExperimentalNames),
           row('Game modes', Help.modes, toggle(s.modes, flip('modes'))),
         ];
         if (s.modes) {
@@ -347,19 +361,12 @@ var ProLeakCards = (function () {
           });
           rows.push(row('Special mode', Help.special, dropdown('special', s.special ? nameOf(SpecialNames, s.special) : 'None', specials,
             function (m) { self.setState({ special: m, open: null }); }, false)));
-          // Ticked in the order the modes are listed.
-          var names = c.arcade_mode_names || [];
-          var arcade = names.map(function (m) { return [m, nameOf(ArcadeNames, m), s.arcade.indexOf(m) >= 0]; });
-          var ticked = arcade.filter(function (a) { return a[2]; }).map(function (a) { return a[1]; });
-          rows.push(row('Arcade modes', Help.arcade, dropdown('arcade', ticked.length ? ticked.join(', ') : 'None', arcade, function (m) {
-            var on = self.state.arcade.indexOf(m) < 0;
-            self.setState({ arcade: names.filter(function (n) { return n === m ? on : self.state.arcade.indexOf(n) >= 0; }) });
-          }, true)));
+          rows.push(ticks('Arcade modes', Help.arcade, 'arcade', c.arcade_mode_names || [], ArcadeNames));
           rows.push(row('Gold Rush', Help.goldRush, toggle(s.goldRush, flip('goldRush'))));
           rows.push(row('Income and Chill', Help.incomeAndChill, toggle(s.incomeAndChill, flip('incomeAndChill'))));
         }
         return ui.frame('ProLeakLocalSetup', 'ProLeak Local', rows, close, function () {
-          self.setState({ teams: null, cheats: false, randomSpawns: false, special: null, arcade: [], goldRush: false, incomeAndChill: false,
+          self.setState({ teams: null, cheats: false, experimental: [], special: null, arcade: [], goldRush: false, incomeAndChill: false,
             modes: false, open: null });
         }, function () { play(choiceOf(self.state), self.props.mode); });
       },
