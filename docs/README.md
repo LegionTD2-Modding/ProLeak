@@ -50,9 +50,10 @@ challenge winner. You can also create your own mode in Python.
 ## [:material-replay: Replay your games](replay-your-games.md){ .pl-card-link }
 
 Save your official or local games into files you can keep and share. Press **Watch** in
-your match history to replay a game as a spectator.
+your match history to replay a game as a spectator. Anyone can watch a shared file in their
+browser with Demo Viewer, without the game.
 
-<p class="pl-videos" markdown>[:fontawesome-brands-youtube: 4v4 replay](https://youtu.be/KSjOvbaCy_k) [:fontawesome-brands-youtube: 2v2 replay](https://youtu.be/I8v5h-Vilj8)</p>
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: 4v4 replay](https://youtu.be/KSjOvbaCy_k) [:fontawesome-brands-youtube: 2v2 replay](https://youtu.be/I8v5h-Vilj8) [:material-map-search: Demo Viewer](https://viewer.proleak.org/)</p>
 
 </div>
 

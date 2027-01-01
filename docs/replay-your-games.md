@@ -402,6 +402,8 @@ A recording plays as recorded on the game version that created it. On a differen
 - All messages sent by the game server or your client during the game, including chat.
 - The game version, the map, the queue, the players' names and account ids, and their legions.
 - The game result and your row on the end screen.
+- The game's unit, effect and wave names, their icon names and the map layout, as of the version
+  played. [Demo Viewer](#watching-a-recording-in-a-browser) uses them.
 - For local games: the server state at the end of each wave and its hash chain.
 
 ProLeak never writes your login or session ticket.
@@ -441,6 +443,22 @@ Removed account IDs are replaced with slot-specific placeholders.
 
     Names typed in chat using another form, such as a nickname, remain unchanged. The card
     reports how many messages still contain a player name in text ProLeak could not rewrite.
+
+### Watching a recording in a browser
+
+[Demo Viewer](https://viewer.proleak.org/) plays a shared recording in a browser, without
+the game or ProLeak. Drop the `.ltd2demo` file on the page, or select it with **choose a file**.
+The page shows the map from above with every lane, and each player's gold, income, sends and
+leaks. Use the timeline to go to any wave, and change the speed up to 8x. If the recording
+includes the end screen, the page also shows each player's build, economy, sends and leaks at every
+wave, graphs such as win chance and net worth, and the final table. For official games, it links to
+the game's page on [Drachbot](https://drach.bot).
+
+The file stays on your computer. The browser reads it locally and uploads nothing.
+
+Demo Viewer needs game data that older versions of ProLeak did not record. To watch an older
+recording, use **Share** and open the copy. **Share** adds the data from the version of the game
+you have installed, so recent changes to names and icons may appear in an older game.
 
 ## For tool authors
 
@@ -499,6 +517,8 @@ The header's keys are:
 - `game_files` (each game assembly's SHA-256)
 - `mode` and `mode_version` (the local game mode as `plugin:name`, and its plugin version, empty
   otherwise)
+- `tables` (the [game data](#the-game-data) of the version played, absent when ProLeak could not
+  read it)
 
 The footer's keys are:
 
@@ -515,6 +535,26 @@ The footer's keys are:
 - `chain` for a local game: `salt` and `links` (each wave's link in order, as lowercase hex)
 
 Readers ignore unknown keys.
+
+#### The game data
+
+`tables` is the base64 form of a raw deflate stream that contains a JSON object in UTF-8. **Share**
+adds it to copies of recordings without it, from the installed version of the game. Its keys are:
+
+- `format` (1), `game_version` (the version the data comes from) and `map`
+- `units`: each unit's `id`, `name`, `icon`, `class`, `legion` and `mythium` (its cost as a mercenary, or 0)
+- `buffs`: each effect's `id`, `name`, `icon`, `tooltip` and `good`
+- `spells`: each legion spell's `id`, `name`, `icon`, `tooltip`, `marks` (the numbers of the
+  abilities it adds to a unit) and `buff` (the number of its effect, or -1)
+- `researches`: each one's `id`, `name`, `icon` and `mythium` (its cost)
+- `masterminds` and `legions`: each one's `id`, `name` and `icon`
+- `waves`: each wave's `number`, `name`, `unit` and `amount`
+- `regions`: each map region by name, as its lowest x and z, then its highest x and z
+
+The position of an entry in `units`, `buffs` and `researches` is the number that game messages use
+for it.
+
+#### Wave states
 
 A wave state (layout 1) starts with `u8(1) i32(wave) i32(players)`. For each player in slot
 order, it contains

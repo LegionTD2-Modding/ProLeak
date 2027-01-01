@@ -197,7 +197,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var unresolved = HookTable.Unresolved(HookTable.All,
             (type, method) => HookTable.Exists(GameSurface.ByName(type), method));
         // The page hears ProLeak from its first message on, which ProLeak sends while it starts.
-        var services = new GameServices(UiHost == null ? null : UiHost.Send) { Features = Features };
+        var services = new GameServices(UiHost == null ? null : UiHost.Send) { Features = Features, MapTables = map => MapTables(paths, map) };
         Runtime = ProLeakRuntime.Create(new RuntimeOptions
         {
             Root = paths.Root,
@@ -775,6 +775,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var failed = new HashSet<string>(StringComparer.Ordinal);
         _recording = session;
         session.Broken = () => Net.NetTaps.Unknown.Broken;
+        session.Tables = map => MapTables(paths, map);
         // The player hears once the game is saved whole, or why it is not (shown on the main thread).
         session.Saved += saved => runtime.MainQueue.Enqueue(() => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
@@ -872,6 +873,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (failed.Add(name)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"recording {name}: {e.GetBaseException().Message}; this message is left out"); }
             }
         };
+    }
+
+    // The game data a recording carries for readers without the game (any thread). A map that cannot
+    // be read leaves the recording without it.
+    private string MapTables(GamePaths paths, string map)
+    {
+        try { return ProLeak.Core.Recording.GameTables.ReadPacked(paths.Maps, map, _gameRunning); }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"the recording has no game data of the map '{map}': {e.Message}");
+            return "";
+        }
     }
 
     private void CheckGameVersion(GamePaths paths)

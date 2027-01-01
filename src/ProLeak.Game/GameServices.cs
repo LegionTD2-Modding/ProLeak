@@ -404,6 +404,9 @@ internal sealed class GameServices : IGameServices
 
     private bool _sharing;
 
+    /// <summary>The packed game data of a map, for a shared recording that has none.</summary>
+    internal Func<string, string> MapTables { get; set; } = _ => "";
+
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep)
     {
         if (_runtime is not { } runtime) { return "ProLeak is not running"; }
@@ -428,7 +431,7 @@ internal sealed class GameServices : IGameServices
             }
             try
             {
-                var result = Recording.RecordingShare.Write(path, to, keep, messages);
+                var result = Recording.RecordingShare.Write(path, to, keep, messages, MapTables);
                 var still = result.StillNamed > 0 ? $" {result.StillNamed} message(s) still hold a name inside a text ProLeak could not rewrite." : "";
                 Done("Recording shared", $"Saved to {to}.{still}", false);
             }

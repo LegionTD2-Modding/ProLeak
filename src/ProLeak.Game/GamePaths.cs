@@ -16,6 +16,7 @@ public sealed class GamePaths
         Logs = Path.Combine(Root, "logs");
         GameVersionFile = Path.Combine(gameRoot, "gameversion.txt");
         Managed = Path.Combine(gameRoot, "Legion TD 2_Data", "Managed");
+        Maps = Path.Combine(gameRoot, "Legion TD 2_Data", "StreamingAssets", "Maps");
     }
 
     public string GameRoot { get; }
@@ -27,4 +28,6 @@ public sealed class GamePaths
     public string GameVersionFile { get; }
     /// <summary>The game's own assemblies.</summary>
     public string Managed { get; }
+    /// <summary>The game's maps, one zip archive each.</summary>
+    public string Maps { get; }
 }

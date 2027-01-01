@@ -87,6 +87,12 @@ public sealed class RecordingSession
     /// <summary>The message types the game has read short this session, read when a game's file closes.</summary>
     public Func<IReadOnlyList<string>> Broken { get; set; } = () => Array.Empty<string>();
 
+    /// <summary>
+    /// The packed game data of a map by name (<see cref="GameTables"/>), or "" when it cannot be
+    /// read. Called on the writing thread, before a game's header is written.
+    /// </summary>
+    public Func<string, string> Tables { get; set; } = _ => "";
+
     /// <summary>Whether the current game already holds the format of the message type <paramref name="fullName"/>.</summary>
     public bool HasFormat(string fullName)
     {
@@ -238,7 +244,7 @@ public sealed class RecordingSession
         game.Writer = new DemoWriter(path, game.Header, _capacity, _background,
             _warn == null ? null : message => _warn($"recording {path}: {message}; the rest of this game is not recorded"),
             w => Saved?.Invoke(new RecordingSaved(path, w.Footer.Records, w.Footer.Waves, w.Error)),
-            game.Header.Local ? GameChain.Start() : null);
+            game.Header.Local ? GameChain.Start() : null, header => header.Tables = Tables(header.Map));
         foreach (var r in game.Held) { game.Writer.Add(r); }
         game.Held.Clear();
         game.Writer.Drop(game.HeldDropped);

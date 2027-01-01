@@ -33,6 +33,7 @@ public sealed class DemoWriter : IDisposable
     private Stream? _file;
     private DemoFooter _footer = new();
     private readonly GameChain? _chain;
+    private readonly Action<DemoHeader>? _prepare;
     private string? _error;
     private long _position;
     private long _chunkFirst;
@@ -43,20 +44,22 @@ public sealed class DemoWriter : IDisposable
     private int _closed;
 
     public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true, Action<string>? onError = null,
-        Action<DemoWriter>? onClosed = null, GameChain? chain = null)
-        : this(() => OpenFile(path), path, header, capacity, background, onError, onClosed, chain)
+        Action<DemoWriter>? onClosed = null, GameChain? chain = null, Action<DemoHeader>? prepare = null)
+        : this(() => OpenFile(path), path, header, capacity, background, onError, onClosed, chain, prepare)
     {
     }
 
     /// <summary>
     /// A writer to the stream <paramref name="open"/> gives, called on the writing thread. With a
     /// <paramref name="chain"/>, the records it writes extend it and the footer holds it, unless a
-    /// record was left out (the chain would no longer match the file).
+    /// record was left out (the chain would no longer match the file). <paramref name="prepare"/>
+    /// completes the header on the writing thread, before it is written; it must not throw.
     /// </summary>
     public DemoWriter(Func<Stream> open, string path, DemoHeader header, int capacity = 100_000, bool background = true,
-        Action<string>? onError = null, Action<DemoWriter>? onClosed = null, GameChain? chain = null)
+        Action<string>? onError = null, Action<DemoWriter>? onClosed = null, GameChain? chain = null, Action<DemoHeader>? prepare = null)
     {
         _chain = chain;
+        _prepare = prepare;
         _onClosed = onClosed;
         _open = open;
         FilePath = path;
@@ -137,6 +140,7 @@ public sealed class DemoWriter : IDisposable
         try
         {
             _file = _open();
+            _prepare?.Invoke(_header);
             Put(DemoFormat.Magic);
             Put(BitConverter.GetBytes(DemoFormat.Version));
             var json = Encoding.UTF8.GetBytes(DemoFormat.HeaderJson(_header));

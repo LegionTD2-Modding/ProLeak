@@ -21,7 +21,7 @@ internal static class RecordingShare
     private const int MostDepth = 8;
 
     /// <summary>Away from the frame: writes the copy of <paramref name="from"/> to <paramref name="to"/>.</summary>
-    public static ShareResult Write(string from, string to, ShareKeep keep, IReadOnlyList<MessageInfo> messages)
+    public static ShareResult Write(string from, string to, ShareKeep keep, IReadOnlyList<MessageInfo> messages, Func<string, string> tables)
     {
         var types = messages.GroupBy(m => (m.Tag, m.Subject)).ToDictionary(g => g.Key, g => g.First().Type);
         DemoHeader header;
@@ -38,7 +38,7 @@ internal static class RecordingShare
             }
         }
         var plan = SharePlan.Of(header, names, keep);
-        return DemoShare.Copy(from, to, plan, r => Rewrite(r, types, plan));
+        return DemoShare.Copy(from, to, plan, r => Rewrite(r, types, plan), tables);
     }
 
     // Each slot's name: the name the match gives the slot's account id, else the welcome's

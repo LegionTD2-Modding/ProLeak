@@ -103,14 +103,18 @@ public sealed class SharePlan
         return new SharePlan(nameMap, idMap);
     }
 
-    /// <summary>The recording's header with the account ids replaced.</summary>
-    public DemoHeader Header(DemoHeader header) => new()
+    /// <summary>
+    /// The recording's header with the account ids replaced. A recording without game data gets
+    /// what <paramref name="tables"/> gives for its map.
+    /// </summary>
+    public DemoHeader Header(DemoHeader header, Func<string, string>? tables = null) => new()
     {
         Format = header.Format, GameVersion = header.GameVersion, ProLeakVersion = header.ProLeakVersion, Map = header.Map,
         Queue = header.Queue, Slot = header.Slot,
         SlotIds = header.SlotIds.Select(id => Ids.TryGetValue(id ?? "", out var other) ? other : id ?? "").ToList(),
         Local = header.Local, Dev = false, BuilderTypes = header.BuilderTypes, Seed = header.Seed, GameFiles = header.GameFiles,
         Mode = header.Mode, ModeVersion = header.ModeVersion,
+        Tables = header.Tables.Length > 0 ? header.Tables : tables?.Invoke(header.Map) ?? "",
     };
 }
 
@@ -231,9 +235,10 @@ public static class DemoShare
     /// returns null when it cannot; then each whole string is swapped in the bytes. The developer
     /// lines, which hold decoded messages, are left out. The file appears whole or not at all. A
     /// local game whose chain holds gets the chain again, on the same salt, over the copy's
-    /// messages; one whose chain no longer holds keeps none.
+    /// messages; one whose chain no longer holds keeps none. <paramref name="tables"/> gives
+    /// the packed game data of a map (<see cref="GameTables"/>) for a recording that has none.
     /// </summary>
-    public static ShareResult Copy(string from, string to, SharePlan plan, Func<DemoRecord, byte[]?> rewrite)
+    public static ShareResult Copy(string from, string to, SharePlan plan, Func<DemoRecord, byte[]?> rewrite, Func<string, string>? tables = null)
     {
         var result = new ShareResult();
         var all = plan.All;
@@ -251,7 +256,7 @@ public static class DemoShare
         using (var reader = DemoReader.Open(File.OpenRead(from)))
         {
             if (reader.Problem != null && !reader.Cut) { throw new InvalidDataException(reader.Problem); }
-            var writer = new DemoWriter(partial, plan.Header(reader.Header), chain: chain);
+            var writer = new DemoWriter(partial, plan.Header(reader.Header, tables), chain: chain);
             foreach (var record in reader.Records())
             {
                 if (record.Kind == DemoKind.Dev)

@@ -57,6 +57,8 @@ public sealed class DemoHeader
     public string Mode { get; set; } = "";
     /// <summary>The version of the plugin whose mode it played.</summary>
     public string ModeVersion { get; set; } = "";
+    /// <summary>The game data the messages refer to (<c>tables</c>), packed by <see cref="GameTables"/>; empty when the file has none.</summary>
+    public string Tables { get; set; } = "";
 }
 
 /// <summary>How a recording ended.</summary>
@@ -158,13 +160,20 @@ public static class DemoFormat
     public const int FirstLaterKind = 3;
     public const int LastKind = 15;
 
-    public static string HeaderJson(DemoHeader h) => Json.Write(new Dictionary<string, object?>
+    public static string HeaderJson(DemoHeader h)
+    {
+        var o = HeaderMap(h);
+        if (h.Tables.Length > 0) { o["tables"] = h.Tables; }
+        return Json.Write(o);
+    }
+
+    private static Dictionary<string, object?> HeaderMap(DemoHeader h) => new()
     {
         ["format"] = h.Format, ["game_version"] = h.GameVersion, ["proleak_version"] = h.ProLeakVersion, ["map"] = h.Map,
         ["queue"] = h.Queue, ["slot"] = h.Slot, ["slot_ids"] = h.SlotIds.ToList(), ["local"] = h.Local, ["dev"] = h.Dev,
         ["builder_types"] = h.BuilderTypes.ToList(), ["seed"] = h.Seed, ["mode"] = h.Mode, ["mode_version"] = h.ModeVersion,
         ["game_files"] = new SortedDictionary<string, string>(h.GameFiles.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal),
-    });
+    };
 
     public static DemoHeader ParseHeader(string json)
     {
@@ -176,6 +185,7 @@ public static class DemoFormat
             Queue = JsonTree.Str(o, "queue") ?? "", Slot = Int(o, "slot"), SlotIds = Strings(o, "slot_ids"),
             Local = JsonTree.Str(o, "local") == "true", Dev = JsonTree.Str(o, "dev") == "true",
             BuilderTypes = Strings(o, "builder_types"), Mode = JsonTree.Str(o, "mode") ?? "", ModeVersion = JsonTree.Str(o, "mode_version") ?? "",
+            Tables = JsonTree.Str(o, "tables") ?? "",
             Seed = long.TryParse(JsonTree.Str(o, "seed"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed) ? seed : null,
             GameFiles = o.TryGetValue("game_files", out var files) && files is IReadOnlyDictionary<string, object?> map
                 ? map.Where(kv => kv.Value is string).ToDictionary(kv => kv.Key, kv => (kv.Value as string)!, StringComparer.Ordinal)
