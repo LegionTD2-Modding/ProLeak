@@ -50,7 +50,7 @@ python -m proleak.check path/to/my.wave-toast
 ```
 
 [Your first plugin](https://proleak.org/first-plugin/) explains this example step by step. The
-[documentation](https://proleak.org/) also covers game modes, events, menus and every module.
+[documentation](https://proleak.org/api/) also covers game modes, events, menus and every module.
 
 ## Reading the leak stream
 
